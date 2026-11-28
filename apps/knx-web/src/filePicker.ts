@@ -35,13 +35,20 @@ export function subscribeFileDialogs(listener: () => void): () => void {
   return () => { dialogListeners.delete(listener); };
 }
 
+/** Tells every listener, isolating a throwing one so the count and the pick result stay intact. */
+function notifyDialogListeners(): void {
+  dialogListeners.forEach((listener) => { try { listener(); } catch { /* a bad listener must not break the picker */ } });
+}
+
 /** Counts `pick` as an open dialog until it settles; the count never goes below zero. */
 async function counted<T>(pick: () => Promise<T>): Promise<T> {
   openDialogs += 1;
-  dialogListeners.forEach((listener) => listener());
-  try { return await pick(); } finally {
+  try {
+    notifyDialogListeners();
+    return await pick();
+  } finally {
     openDialogs = Math.max(0, openDialogs - 1);
-    dialogListeners.forEach((listener) => listener());
+    notifyDialogListeners();
   }
 }
 

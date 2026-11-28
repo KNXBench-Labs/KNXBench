@@ -694,3 +694,32 @@ it("says readiness could not be checked instead of marking nothing silently", as
   expect(text("[data-support-guidance=transient]")).toContain(en["deviceDownload.help.reason.transient"]);
   expect([...deviceSelect().options].map((option) => option.textContent)).toContain("1.1.67 — Push button 2-fold");
 });
+
+/** WP-51.3e: a blank name in the hand-off and in the server's status shows the unnamed fallback. */
+function blankNamed(tree: ProjectTree): ProjectTree {
+  const copy = structuredClone(tree);
+  const inst = copy.installations[0];
+  for (const device of [...inst.topology[0].lines[0].devices, ...inst.unassigned]) device.name = "  \t";
+  return copy;
+}
+
+it("shows the unnamed fallback for a blank hand-off name and keeps a named device unchanged", async () => {
+  await render({ handoff: downloadHandoff(project(), 10, 1), tree: blankNamed(project()) });
+  expect(text("[data-handoff]")).toContain("1.1.67 — Unnamed device (ID 10)");
+  await render({ handoff: downloadHandoff(blankNamed(project()), 12, 2), tree: blankNamed(project()) });
+  expect(text("[data-handoff]")).toContain("Unnamed device (ID 12) has no individual address");
+});
+
+it("labels a blank server-provided download name by its one project device, else leaves it", async () => {
+  apiMock.pollDeviceDownload.mockResolvedValue({ ...running(), deviceName: "" });
+  await render({ tree: blankNamed(project()) });
+  expect(text(".device-download-progress h3")).toBe("Download to 1.1.3 — Unnamed device (ID 11)");
+  await render({ tree: null });
+  expect(text(".device-download-progress h3")).toBe("Download to 1.1.3 — ");
+});
+
+it("keeps a nonblank server-provided download name exactly", async () => {
+  apiMock.pollDeviceDownload.mockResolvedValue(running());
+  await render({ tree: blankNamed(project()) });
+  expect(text(".device-download-progress h3")).toBe("Download to 1.1.3 — Actuator");
+});

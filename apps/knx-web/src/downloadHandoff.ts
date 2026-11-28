@@ -25,7 +25,7 @@ export type HandoffOutcome =
   /** The request belongs to a project that is no longer open. */
   | { kind: "stale" }
   | { kind: "missing" }
-  | { kind: "noAddress"; name: string };
+  | { kind: "noAddress"; deviceId: number; name: string };
 
 /**
  * Selecting is the only effect a hand-off may have; it never plans, starts
@@ -38,6 +38,6 @@ export function resolveHandoff(request: DownloadHandoff, project: ProjectTree | 
   if (project === null || projectContextKey(project) !== request.context) return { kind: "stale" };
   const device = collectDevices(project).get(request.deviceId);
   if (!device) return { kind: "missing" };
-  if (device.address === null) return { kind: "noAddress", name: device.name };
+  if (device.address === null) return { kind: "noAddress", deviceId: device.id, name: device.name };
   return { kind: "selected", deviceId: device.id, name: device.name, address: device.address };
 }

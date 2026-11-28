@@ -12,6 +12,7 @@ vi.mock("./api", () => ({
 }));
 
 import DeviceInspectionPanel from "./DeviceInspectionPanel";
+import { DeviceNavigationProvider } from "./DeviceLink";
 import { messages as en } from "./messages/en";
 import type { ProjectTree } from "./bindings/ProjectTree";
 import { subscribeAchievementEvents, type AchievementEvent } from "./achievementEvents";
@@ -290,4 +291,19 @@ tableColumnSmoke([["device-readiness", 5], ["device-changes", 4]], async id => {
   await render();
   if (id === "device-changes") { await prepare(); await act(async () => button(en["deviceChecks.confirm"]).click()); await flush(); }
   return { host };
+});
+
+it("labels a blank compared device name by its one project device and keeps a named one exact (WP-51.3e)", async () => {
+  const tree = { installations: [{ id: 0, name: "T", buildings: [], group_addresses: [], group_ranges: [], unassigned: [], topology: [{ id: 1, name: "A", address: 1, lines: [{ id: 2, name: "L", address: 1,
+    devices: [{ id: 42, name: " ", address: "1.1.67", description: null, com_object_count: 0 }] }] }] }] } as unknown as ProjectTree;
+  host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+  await act(async () => root.render(<DeviceNavigationProvider tree={tree} onOpen={() => {}} onList={() => {}}><DeviceInspectionPanel project={tree} /></DeviceNavigationProvider>));
+  await flush();
+  apiMock.compareDevice.mockResolvedValue({ ...comparison, deviceName: "" });
+  await prepare(); await act(async () => button(en["deviceChecks.confirm"]).click());
+  expect(host.querySelector(".device-checks-result dd")?.textContent).toBe("1.1.67 — Unnamed device (ID 42)");
+  await act(async () => button(en["deviceChecks.review"]).click());
+  apiMock.compareDevice.mockResolvedValue(comparison);
+  await act(async () => button(en["deviceChecks.confirm"]).click());
+  expect(host.querySelector(".device-checks-result dd")?.textContent).toBe("1.1.67 — Push button");
 });

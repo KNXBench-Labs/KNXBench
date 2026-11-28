@@ -82,7 +82,7 @@ describe("device hand-off", () => {
     expect(resolveHandoff(downloadHandoff(project(1), 10, 1), project(2), "idle")).toEqual({ kind: "stale" });
     expect(resolveHandoff(downloadHandoff(project(), 10, 1), null, "idle")).toEqual({ kind: "stale" });
     expect(resolveHandoff(downloadHandoff(project(), 99, 1), project(), "idle")).toEqual({ kind: "missing" });
-    expect(resolveHandoff(downloadHandoff(project(), 12, 1), project(), "idle")).toEqual({ kind: "noAddress", name: "Not yet addressed" });
+    expect(resolveHandoff(downloadHandoff(project(), 12, 1), project(), "idle")).toEqual({ kind: "noAddress", deviceId: 12, name: "Not yet addressed" });
   });
 
   it("never switches devices while busy or while a running download cannot be ruled out", () => {

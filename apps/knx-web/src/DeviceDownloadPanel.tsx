@@ -35,7 +35,7 @@ import { planWarnings } from "./downloadVerification";
 import { currentGuideStep, downloadGuide, type GuideMissing, type GuideStepId } from "./downloadGuide";
 import HelpTip from "./HelpTip";
 import { useTranslate, type MessageKey } from "./i18n";
-import { deviceLabel } from "./devicePresentation";
+import { deviceLabel, serverDeviceLabel } from "./devicePresentation";
 import { collectDevices, projectContextKey } from "./treeUtils";
 import DiagnosticExportButton from "./DiagnosticExportButton";
 import { ReportProblemButton } from "./ReportProblemEntry";
@@ -555,9 +555,9 @@ export default function DeviceDownloadPanel({
             <p className={handoffOutcome.kind === "selected" ? "device-download-handoff" : "device-download-handoff form-warning"}
               role="status" data-handoff={handoffOutcome.kind}>
               {handoffOutcome.kind === "selected"
-                ? t("deviceDownload.handoff.selected", { address: handoffOutcome.address, name: handoffOutcome.name })
+                ? t("deviceDownload.handoff.selected", { address: handoffOutcome.address, name: deviceLabel(t, { id: handoffOutcome.deviceId, name: handoffOutcome.name }) })
                 : handoffOutcome.kind === "noAddress"
-                  ? t("deviceDownload.handoff.noAddress", { name: handoffOutcome.name })
+                  ? t("deviceDownload.handoff.noAddress", { name: deviceLabel(t, { id: handoffOutcome.deviceId, name: handoffOutcome.name }) })
                   : t(`deviceDownload.handoff.${handoffOutcome.kind}` as const)}
             </p>
           )}
@@ -758,7 +758,7 @@ export default function DeviceDownloadPanel({
 
       {status && (
         <section className="device-download-progress" aria-live="polite">
-          <h3>{t("deviceDownload.progressTitle", { address: status.address, device: status.deviceName })}</h3>
+          <h3>{t("deviceDownload.progressTitle", { address: status.address, device: serverDeviceLabel(t, status.deviceName, project === null ? [] : [...collectDevices(project).values()].filter((d) => d.address === status.address)) })}</h3>
           <p data-download-state={status.status.state}>
             <span className={status.status.state === "running" ? "task-status-text" : undefined}>{status.status.state === "running"
               ? checking ? t("postDownloadCheck.running")

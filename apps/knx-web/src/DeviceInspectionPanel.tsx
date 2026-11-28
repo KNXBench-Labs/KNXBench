@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import DeviceLink, { useDeviceNavigation } from "./DeviceLink";
 import { isBlankName } from "./blankName";
-import { deviceLabel } from "./devicePresentation";
+import { deviceLabel, serverDeviceLabel } from "./devicePresentation";
 import ComparisonTable from "./ComparisonTable";
 import "./deviceComparisons.css";
 import { emitAchievementEvent } from "./achievementEvents";
@@ -247,7 +247,7 @@ export default function DeviceInspectionPanel({ project }: { project: ProjectTre
           <h4>{t("deviceChecks.resultTitle")}</h4>
           <p>{t("deviceChecks.noWrite")}</p>
           <dl>
-            <dt>{t("deviceDownload.device")}</dt><dd><code>{result.address}</code> — {result.deviceName}</dd>
+            <dt>{t("deviceDownload.device")}</dt><dd><code>{result.address}</code> — {serverDeviceLabel(t, result.deviceName, navigation?.addresses.get(result.address) ?? [])}</dd>
             <dt>{t("deviceChecks.program")}</dt><dd><code>{result.programId}</code></dd>
             <dt>{t("deviceChecks.mask")}</dt><dd><code>{hex(result.mask, 4)}</code></dd>
             <dt>{t("deviceChecks.manufacturer")}</dt><dd><code>{hex(result.manufacturer, 4)}</code></dd>

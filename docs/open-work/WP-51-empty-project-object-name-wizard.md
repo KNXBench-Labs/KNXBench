@@ -123,7 +123,7 @@ none is an individually complete product slice, and the Wizard is not complete.
 | 51.1b | Validated structural name-only commands and exact restore inverses; unique installation name resolution; core identity/admission/no-op/batch regressions and native history replay across every supported building kind | Published (`3d335ab7e` / `b57106993`; backend foundation only) |
 | 51.1c (remaining 51.1) | Audit Q9 source/model/name constraints beyond the implemented command paths; define provenance and deterministic missing-name detection without mutating import data | Published as `9c8c4e039`; independent review and 16/16 scoped gate accepted; publication recorded in snapshot archive |
 | 51.2 | Implement all recipes, ambiguity/manual cases, parent dependency invalidation, bounded scan/count/page semantics and preview binding; reuse candidate stack, `Command::Batch`, stale-snapshot guards and durable native write-before-publish | Partial: 51.2a read-only recipes (`2867d28da`) and 51.2b offline preview, parent dependency invalidation, confirmation token and atomic `Command::Batch` apply (`0aa842ee1`, independent APPROVE, 14/14 scoped gate) published in `knx-edit`; server/API plumbing and durable native persistence wiring remain open |
-| 51.3 | Implement entry timing, Later/manual reopen, grouped editable selection, source/context/errors, duplicate warnings, 256 cap and explicit confirmation; reuse Overlay; keyboard/focus, narrow displays and all supported translations; update all Q2 device consumers | Partial: 51.3a (published `a3af339e1`) adds the web wizard dialog (scan, editable selection, preview, explicit Apply, 256 cap, en/de) and a manual “Fill missing names” entry in the File menu and command palette. 51.3b (published on `main`, `13e5cb946`..`688eb5aeb`) adds Q4 automatic opening after import/open and a Later button, vitest only. 51.3c (published on `main`, `1510e8883`, `e210ed533`) adds the Q17 read-only rule (scan/preview `readOnly`, 409 `missingNameReadOnly` before any state change, no auto-open, review without Apply). 51.3d (published on `main`, `8be1e12f8`..`5c89c93fc`, vitest only) shows a blank device name as “Unnamed device (ID n)”, display-only (nonblank names unchanged), in these web consumers: device links, Project Explorer, Inspector, Devices and Structure workspaces, bulk toolbar, group-address links/matrix/member add/object inventory, global search, bus-monitor flow view, Device Download panel and batch, device checks (readiness table and compare target), pending-programming list, address-programming suggestions and identity-read device choice. Added in round 3: `useDeviceComparisons`, `App.tsx` activity entity, `System2DownloadPanel`, `PluginDataDialog`, diagnostic export, report-problem and selective-import device pickers, and the `DeviceDownloadPanel` consent/plan names. Sites still raw (server-provided `deviceName` without a device ID, not routed): `DeviceDownloadPanel` status view (`DeviceDownloadStatusResponse` carries no device ID), `DeviceInspectionPanel` (around line 250, `DeviceCompareResponse`), and the `downloadHandoff` no-address/selected names. Search/filter sites (global search, group-address matrix column filter, `deviceList.ts` device search, `GroupAddressObjectInventoryList` and `SelectiveImportButton` search) also match the fallback label next to the raw name (work-branch candidate, vitest only; physical-address matching unchanged). Narrow-display/real-browser checks and 51.4 remain open |
+| 51.3 | Implement entry timing, Later/manual reopen, grouped editable selection, source/context/errors, duplicate warnings, 256 cap and explicit confirmation; reuse Overlay; keyboard/focus, narrow displays and all supported translations; update all Q2 device consumers | Partial: 51.3a (published `a3af339e1`) adds the web wizard dialog (scan, editable selection, preview, explicit Apply, 256 cap, en/de) and a manual “Fill missing names” entry in the File menu and command palette. 51.3b (published on `main`, `13e5cb946`..`688eb5aeb`) adds Q4 automatic opening after import/open and a Later button, vitest only. 51.3c (published on `main`, `1510e8883`, `e210ed533`) adds the Q17 read-only rule (scan/preview `readOnly`, 409 `missingNameReadOnly` before any state change, no auto-open, review without Apply). 51.3d (published on `main`, `8be1e12f8`..`5c89c93fc`, vitest only) shows a blank device name as “Unnamed device (ID n)”, display-only (nonblank names unchanged), in these web consumers: device links, Project Explorer, Inspector, Devices and Structure workspaces, bulk toolbar, group-address links/matrix/member add/object inventory, global search, bus-monitor flow view, Device Download panel and batch, device checks (readiness table and compare target), pending-programming list, address-programming suggestions and identity-read device choice. Added in round 3: `useDeviceComparisons`, `App.tsx` activity entity, `System2DownloadPanel`, `PluginDataDialog`, diagnostic export, report-problem and selective-import device pickers, and the `DeviceDownloadPanel` consent/plan names. Sites still no raw device-name display site remains in the web UI (51.3e; address-matched sites are listed there). Search/filter sites (global search, group-address matrix column filter, `deviceList.ts` device search, `GroupAddressObjectInventoryList` and `SelectiveImportButton` search) also match the fallback label next to the raw name (work-branch candidate, vitest only; physical-address matching unchanged). Narrow-display/real-browser checks and 51.4 remain open |
 | 51.4 | Integrate native/session-only persistence, save/reopen and Undo, failure/conflict paths and end-to-end acceptance across every supported entity; update affected user/status/limitations docs only with verified results | Planned (not started) |
 
 ### 51.1b focused implementation diagnostics (26 November 2026)
@@ -258,7 +258,7 @@ detected by `access(2)` but untested; the desktop app's native picker gap from
 check and 51.4. The 51.3 row stays partial and no acceptance-matrix row is
 checked: the read-only row also needs the real-browser and import-timing evidence.
 
-**51.3d status: PARTIAL (28 November 2026; display published on `main`, `8be1e12f8`..`5c89c93fc`; filter follow-up is a work-branch candidate, pending review).**
+**51.3d status: PARTIAL (28 November 2026; display published on `main`, `8be1e12f8`..`5c89c93fc`; filter follow-up `1212e38ae` merged on `main`).**
 Q2 in the web UI: `devicePresentation.ts::deviceLabel` returns a nonblank device
 name unchanged and shows a blank one (same rule as the wizard, now shared from
 `blankName.ts`) as “Unnamed device (ID n)” / “Unbenanntes Gerät (ID n)”. It is
@@ -269,7 +269,7 @@ label), topology and building views, Inspector device heading and tab-list label
 GA links, GA matrix columns (the `addressTable.unknownDevice` fallback still
 covers a missing device), GA member add, object inventory and `DeviceLink` (text
 and accessible name). The physical address stays next to the label wherever it
-was shown. The rename fields keep the raw stored name. Round 3 adds the device pickers and download/programming panels named in the 51.3 table row; the flow model stays plain data (the snapshot arrives pre-labeled from the feed). Remaining raw sites (server-provided name without an ID) are listed in that row. The matrix column filter, device-list search, object-inventory filter and selective-import search match the fallback label as well as the raw name (`deviceFallbackSearch.test.tsx`, `SelectiveImportButton.test.tsx`). After the wizard Apply
+was shown. The rename fields keep the raw stored name. Round 3 adds the device pickers and download/programming panels named in the 51.3 table row; the flow model stays plain data (the snapshot arrives pre-labeled from the feed). The remaining server-provided names are covered by 51.3e below. The matrix column filter, device-list search, object-inventory filter and selective-import search match the fallback label as well as the raw name (`deviceFallbackSearch.test.tsx`, `SelectiveImportButton.test.tsx`). After the wizard Apply
 (`onTreeUpdate`) and after Undo/Redo (`App.tsx` passes `api.undo()`/`api.redo()`
 to `handleTreeUpdate`), the consumers re-render from the republished tree; the
 Undo path is confirmed by source reading, not by a test through `App`.
@@ -316,6 +316,26 @@ is independently deliverable. [WP-50](WP-50-windows-desktop.md) is a separate
 native Windows effort; linking it claims no Windows support and creates no
 blocking dependency. Feature completion requires the wizard and **all** supported
 objects to pass end-to-end acceptance; backend completion alone is insufficient.
+
+**51.3e status: PARTIAL (28 November 2026; work-branch candidate, pending review).**
+The last raw device-name displays now use the “Unnamed device (ID n)” fallback,
+display-only (no stored name, DTO, API or ID change):
+
+- Download hand-off (`downloadHandoff.ts` keeps the raw name; the `noAddress`
+  outcome now also carries `deviceId`; `DeviceDownloadPanel` applies
+  `deviceLabel` to the “selected” and “no address” messages).
+- Download progress title (`DeviceDownloadStatusResponse` has no device ID) and
+  the comparison result in `DeviceInspectionPanel` (`DeviceCompareResponse` has no
+  device ID): `devicePresentation.ts::serverDeviceLabel` keeps a nonblank name
+  exact and labels a blank one only when exactly one project device has the
+  reported physical address (same rule as the existing readiness list). With no
+  project, no match or an ambiguous match the blank name stays as the server sent
+  it, because no stable ID is known; this is the one remaining limitation.
+
+Verification: vitest `serverDeviceLabel.test.ts` (en/de, blank vs nonblank,
+hand-off ids), `DeviceDownloadPreparation.test.tsx` and
+`DeviceInspectionPanel.test.tsx`; `tsc`. No real-browser run; the Q2 acceptance
+row stays unchecked.
 
 ## Open decisions
 

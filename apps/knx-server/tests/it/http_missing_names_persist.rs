@@ -1,0 +1,296 @@
+//! WP-51.4 persistence acceptance: native reopen/Undo/Redo and session-only Save As.
+
+use std::sync::Arc;
+
+use axum::http::StatusCode;
+use knx_core::function::{FunctionMember, FunctionMemberId};
+use knx_core::{
+    BuildingPart, BuildingPartId, BuildingPartType, ComObjectInstance, ComObjectInstanceId,
+    CompletionStatus, DeviceId, Layer, Override, Project, Resolved, SourceRef, Text,
+};
+use knx_testsupport::zip_with_entries;
+use serde_json::{json, Value};
+
+use super::http_missing_names::{full_q9_project, request, state_with_project};
+
+/// The full Q9 project plus a second building kind and fields the wizard must never touch.
+fn project_with_excluded_fields() -> Project {
+    let mut project = full_q9_project();
+    let src = |id: &str| SourceRef {
+        ets_id: id.into(),
+        path: format!("/KNX/Project/{id}"),
+    };
+    project.installations[0].buildings.push(BuildingPart {
+        id: BuildingPartId(2),
+        source: src("BP-2"),
+        name: " \t ".into(),
+        kind: BuildingPartType::Floor,
+        parent: None,
+        number: None,
+        default_line: None,
+        completion: CompletionStatus::Undefined,
+        children: vec![],
+        devices: vec![],
+    });
+    project.installations[0].group_addresses[1].description = Some("keep GA description".into());
+    {
+        let device = project.devices.get_mut(DeviceId(1)).unwrap();
+        device.description = Some("keep device description".into());
+        device.product_ref = "M-0001_H-X_P-Y".into();
+        device.program_ref = "M-0001_A-1".into();
+        device.com_objects.push(ComObjectInstanceId(1));
+    }
+    project.devices.insert_com_object(ComObjectInstance {
+        priority_edit: None,
+        saved_instance_priority: Default::default(),
+        id: ComObjectInstanceId(1),
+        source: src("CO-1"),
+        device: DeviceId(1),
+        number: 0,
+        text: Override::Value(Resolved {
+            value: Text::Literal("keep ComObject text".into()),
+            layer: Layer::Instance,
+        }),
+        description: Override::Empty,
+        dpt: Override::Absent,
+        flags: Default::default(),
+        size: None,
+        is_active: true,
+        links: vec![],
+        module_instance: None,
+    });
+    let function = &mut project.functions[0];
+    function.details.description = Some("keep function description".into());
+    function.members.push(FunctionMember {
+        id: FunctionMemberId(1),
+        source: src("GA-2"),
+        group_address: knx_core::GroupAddressId(2),
+        name: String::new(),
+        role: Some("SwitchOnOff".into()),
+    });
+    project.ids = knx_core::project::IdAllocators::from_counts(1, 1, 1, 1, 1, 2, 2, 0, 0)
+        .with_function_counts(1, 1);
+    project
+}
+
+const APPLIED: [&str; 10] = [
+    "Main Project",
+    "Main Installation",
+    "Living Room",
+    "Ground Floor",
+    "Area 1",
+    "Line 1.1",
+    "Switch Actuator",
+    "Lighting",
+    "Ceiling Light",
+    "Room Lighting",
+];
+
+/// Sets every Q9 name on `p`; `names` order follows `APPLIED`.
+fn set_names(p: &mut Project, names: [&str; 10]) {
+    p.info.name = names[0].into();
+    let inst = &mut p.installations[0];
+    inst.name = names[1].into();
+    inst.buildings[0].name = names[2].into();
+    inst.buildings[1].name = names[3].into();
+    inst.topology.areas[0].name = names[4].into();
+    inst.topology.lines[0].name = names[5].into();
+    inst.group_ranges[0].name = names[7].into();
+    inst.group_addresses[0].name = names[8].into();
+    p.functions[0].details.name = names[9].into();
+    p.devices.get_mut(DeviceId(1)).unwrap().name = names[6].into();
+}
+
+fn originals(p: &Project) -> [String; 10] {
+    let i = &p.installations[0];
+    [
+        p.info.name.clone(),
+        i.name.clone(),
+        i.buildings[0].name.clone(),
+        i.buildings[1].name.clone(),
+        i.topology.areas[0].name.clone(),
+        i.topology.lines[0].name.clone(),
+        p.devices.get(DeviceId(1)).unwrap().name.clone(),
+        i.group_ranges[0].name.clone(),
+        i.group_addresses[0].name.clone(),
+        p.functions[0].details.name.clone(),
+    ]
+}
+
+fn snapshot(state: &Arc<knx_server::AppState>) -> Project {
+    state.project.lock().unwrap().clone().unwrap()
+}
+
+async fn reopen(
+    dir: &std::path::Path,
+    native: &std::path::Path,
+) -> (Arc<knx_server::AppState>, axum::Router) {
+    let state = Arc::new(knx_server::AppState::new(dir.to_path_buf()));
+    let app = knx_server::app(state.clone(), None);
+    let (status, opened) =
+        request(&app, "POST", "/api/project/open", json!({"path": native})).await;
+    assert_eq!(status, StatusCode::OK, "reopen: {opened}");
+    (state, app)
+}
+
+async fn apply(app: &axum::Router, entries: Value) -> Value {
+    let (status, scan) = request(app, "POST", "/api/missing-names/scan", json!({})).await;
+    assert_eq!(status, StatusCode::OK, "scan: {scan}");
+    let (status, preview) = request(
+        app,
+        "POST",
+        "/api/missing-names/preview",
+        json!({
+            "serverIncarnation": scan["serverIncarnation"],
+            "projectIncarnation": scan["projectIncarnation"],
+            "snapshotRevision": scan["snapshotRevision"],
+            "entries": entries
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "preview: {preview}");
+    let (status, applied) = request(
+        app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": preview["token"], "confirmed": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "apply: {applied}");
+    applied
+}
+
+#[tokio::test]
+async fn native_knxdb_all_q9_names_survive_reopen_before_undo_then_undo_redo_reopen_exactly() {
+    let (dir, state, app) = state_with_project(project_with_excluded_fields());
+    let native = dir.path().join("q9-persist.knxdb");
+    let (status, saved) = request(
+        &app,
+        "POST",
+        "/api/project/save-as",
+        json!({"path": native}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "save-as: {saved}");
+    let before = snapshot(&state);
+    let blank = originals(&before);
+
+    let entries = json!([
+        {"target": {"kind": "project"}, "name": APPLIED[0]},
+        {"target": {"kind": "installation", "id": 0}, "name": APPLIED[1]},
+        {"target": {"kind": "building_part", "id": 1}, "name": APPLIED[2]},
+        {"target": {"kind": "building_part", "id": 2}, "name": APPLIED[3]},
+        {"target": {"kind": "area", "id": 1}, "name": APPLIED[4]},
+        {"target": {"kind": "line", "id": 1}, "name": APPLIED[5]},
+        {"target": {"kind": "device", "id": 1}, "name": APPLIED[6]},
+        {"target": {"kind": "group_range", "id": 1}, "name": APPLIED[7]},
+        {"target": {"kind": "group_address", "id": 1}, "name": APPLIED[8]},
+        {"target": {"kind": "function", "id": 1}, "name": APPLIED[9]}]);
+    let applied = apply(&app, entries).await;
+    assert_eq!(applied["persistence"], "native-working-history");
+    assert_eq!(applied["changed"], true);
+
+    // Reopen BEFORE Undo: every exact name persisted, nothing else changed.
+    let mut expected = before.clone();
+    set_names(&mut expected, APPLIED);
+    let (state2, app2) = reopen(dir.path(), &native).await;
+    let after = snapshot(&state2);
+    assert_eq!(
+        originals(&after).to_vec(),
+        APPLIED.map(String::from).to_vec()
+    );
+    assert_eq!(after, expected, "only names may differ after reopen");
+    assert_eq!(
+        state2.command_stack.lock().unwrap().history_lengths(),
+        (1, 0)
+    );
+
+    // Undo after reopen, save, reopen again: exact blank/whitespace names return.
+    assert_eq!(
+        request(&app2, "POST", "/api/undo", Value::Null).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(snapshot(&state2), before);
+    let (status, saved) = request(&app2, "POST", "/api/project/save", Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "save: {saved}");
+    let (state3, app3) = reopen(dir.path(), &native).await;
+    let restored = snapshot(&state3);
+    assert_eq!(originals(&restored).to_vec(), blank.to_vec());
+    assert_eq!(
+        restored, before,
+        "undo restores exact originals, nothing else"
+    );
+
+    // Redo from the reopened working history re-applies the batch exactly.
+    assert_eq!(
+        request(&app3, "POST", "/api/redo", Value::Null).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(snapshot(&state3), expected);
+    let (state4, _app4) = reopen(dir.path(), &native).await;
+    assert_eq!(snapshot(&state4), expected, "redo is persisted too");
+}
+
+#[tokio::test]
+async fn session_only_knxproj_apply_save_as_knxdb_reopen_keeps_names_and_knxproj_bytes() {
+    let xml = r#"<KNX xmlns="http://knx.org/xml/project/23"><Project Id="P-0001"><Installations><Installation InstallationId="0"><GroupAddresses><GroupRanges><GroupRange Id="P-0001-0_GR-1" Name="" RangeStart="1" RangeEnd="2047"><GroupAddress Id="P-0001-0_GA-1" Address="1" Name=""/></GroupRange></GroupRanges></GroupAddresses></Installation></Installations></Project></KNX>"#;
+    let info = r#"<KNX xmlns="http://knx.org/xml/project/23"><Project Id="P-0001"><ProjectInformation Name=""/></Project></KNX>"#;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("synthetic.knxproj");
+    let original_bytes = zip_with_entries(&[
+        ("P-0001.signature", b""),
+        ("P-0001/0.xml", xml.as_bytes()),
+        ("P-0001/Project.xml", info.as_bytes()),
+    ]);
+    std::fs::write(&path, &original_bytes).unwrap();
+    let state = Arc::new(knx_server::AppState::new(dir.path().to_path_buf()));
+    let app = knx_server::app(state.clone(), None);
+    let (status, imported) = request(
+        &app,
+        "POST",
+        "/api/project/import",
+        json!({"path": path, "clientToken": "missing-names-save-as"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "import: {imported}");
+    let ga_id = snapshot(&state).installations[0].group_addresses[0].id.0;
+    let range_id = snapshot(&state).installations[0].group_ranges[0].id.0;
+
+    let applied = apply(
+        &app,
+        json!([
+            {"target": {"kind": "project"}, "name": "Session Project"},
+            {"target": {"kind": "group_range", "id": range_id}, "name": "Session Range"},
+            {"target": {"kind": "group_address", "id": ga_id}, "name": "Session GA"}]),
+    )
+    .await;
+    assert_eq!(applied["persistence"], "session-only");
+
+    let native = dir.path().join("saved-as.knxdb");
+    let (status, saved) = request(
+        &app,
+        "POST",
+        "/api/project/save-as",
+        json!({"path": native}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "save-as: {saved}");
+    let in_session = snapshot(&state);
+
+    let (state2, _app2) = reopen(dir.path(), &native).await;
+    let reopened = snapshot(&state2);
+    assert_eq!(reopened.info.name, "Session Project");
+    assert_eq!(
+        reopened.installations[0].group_ranges[0].name,
+        "Session Range"
+    );
+    assert_eq!(
+        reopened.installations[0].group_addresses[0].name,
+        "Session GA"
+    );
+    assert_eq!(
+        reopened, in_session,
+        "Save As persists exactly the session state"
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), original_bytes);
+}

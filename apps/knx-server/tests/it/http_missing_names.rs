@@ -18,7 +18,12 @@ use tower::ServiceExt;
 
 use crate::saving_hold;
 
-async fn request(app: &axum::Router, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+pub(crate) async fn request(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    body: Value,
+) -> (StatusCode, Value) {
     let builder = Request::builder().method(method).uri(uri);
     let req = if body.is_null() {
         builder.body(Body::empty()).unwrap()
@@ -46,7 +51,7 @@ fn src(id: &str) -> SourceRef {
     }
 }
 
-fn full_q9_project() -> Project {
+pub(crate) fn full_q9_project() -> Project {
     let mut project = Project::new(Language("en-US".into()));
     project.info.name = String::new();
     project.installations = vec![Installation {
@@ -152,7 +157,7 @@ fn full_q9_project() -> Project {
     project
 }
 
-fn state_with_project(
+pub(crate) fn state_with_project(
     project: Project,
 ) -> (tempfile::TempDir, Arc<knx_server::AppState>, axum::Router) {
     let dir = tempfile::tempdir().unwrap();

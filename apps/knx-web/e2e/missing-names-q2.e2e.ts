@@ -96,10 +96,15 @@ test("WP-51.3f Q2: a blank device name shows as Unnamed device (ID n) with its a
   await expect(overlay).toContainText(unnamed);
   await expect(overlay).toContainText("1.1.7");
   await page.keyboard.press("Escape");
+  await expect(overlay).toHaveCount(0);
 
   const ga = page.locator('[data-rename-kind="group_address"][data-rename-id="500"]').first();
   await ga.click();
-  await expect(page.locator("body")).toContainText(`${unnamed}`);
+  const links = page.locator(".inspector .ga-members-compact");
+  await expect(links).toBeVisible();
+  const member = links.locator(".ga-member-device").first();
+  await expect(member).toContainText(unnamed);
+  await expect(member).toContainText("1.1.7");
   expect(f.unexpected).toEqual([]);
 });
 
@@ -118,8 +123,13 @@ test("WP-51.3f Q4/Q17: the wizard fits 390px, takes focus, returns it, and offer
   const confirm = dialog.locator("[data-missing-confirm]");
   await expect(confirm).toBeDisabled();
   await expect(dialog.locator("[data-missing-preview]")).toBeDisabled();
-  for (const button of await dialog.getByRole("button").all()) {
-    const bounds = (await button.boundingBox())!;
+  const buttons = dialog.getByRole("button");
+  const buttonCount = await buttons.count();
+  expect(buttonCount).toBeGreaterThan(0);
+  for (let index = 0; index < buttonCount; index++) {
+    const bounds = await buttons.nth(index).boundingBox();
+    expect(bounds).not.toBeNull();
+    if (!bounds) continue;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
   }

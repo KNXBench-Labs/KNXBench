@@ -13,6 +13,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import * as api from "../../api";
+import { useModalForeground } from "../../ModalForeground";
 import type { ProjectTree } from "../../bindings/ProjectTree";
 import Overlay from "../../Overlay";
 import { useTranslate } from "../../i18n";
@@ -125,11 +126,14 @@ export default function MissingNamesWizard(props: {
     if (tokenRef.current !== null) cancelMissingNames(tokenRef.current);
   }, []);
   useEffect(() => { void loadPage(0, true); }, []);
-  // Disabling the focused button while busy drops focus to the page; bring it back to the dialog.
+  // Disabling the focused button while busy drops focus to the page body; bring it back to the
+  // dialog. Focus held by any other element (another overlay) or an inert wizard is left alone.
+  const foreground = useModalForeground();
   const headingRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const panel = headingRef.current?.closest<HTMLElement>("[role=dialog]");
-    if (panel && !panel.contains(document.activeElement)) panel.focus();
+    const active = document.activeElement;
+    if (panel && foreground && (active === null || active === document.body)) panel.focus();
   }, [busy, scan, applied, preview]);
 
   function explain(error: unknown, fallback: "missingNames.failed" | "missingNames.scanFailed"): Problem {

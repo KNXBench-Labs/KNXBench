@@ -77,15 +77,28 @@ async function type(input: HTMLInputElement, text: string) {
 }
 
 describe("MissingNamesWizard", () => {
-  it("keeps focus inside the dialog when a busy scan disables the focused button", async () => {
+  it("returns focus to the dialog when a busy scan disables the focused in-dialog button", async () => {
+    await render();
+    const pending = deferred<MissingNameScan>();
+    client.scanMissingNames.mockReturnValueOnce(pending.promise);
+    const again = [...panel().querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Search again")!;
+    await act(async () => { again.focus(); });
+    expect(document.activeElement).toBe(again);
+    // Clicking starts the scan; the button turns disabled and the browser drops focus to the body.
+    await act(async () => { again.click(); again.blur(); });
+    expect(again.disabled).toBe(true);
+    await act(async () => pending.resolve(scan(ITEMS)));
+    expect(panel().closest("[role=dialog]")!.contains(document.activeElement)).toBe(true);
+  });
+
+  it("does not steal focus from an element outside the dialog", async () => {
     const pending = deferred<MissingNameScan>();
     client.scanMissingNames.mockReturnValueOnce(pending.promise);
     await render();
     const outside = document.createElement("button"); document.body.append(outside);
-    outside.focus(); // a disabled focused button drops focus out of the dialog
-    expect(panel().contains(document.activeElement)).toBe(false);
+    outside.focus();
     await act(async () => pending.resolve(scan(ITEMS)));
-    expect(panel().contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(outside);
     outside.remove();
   });
 

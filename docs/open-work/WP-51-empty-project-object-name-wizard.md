@@ -226,12 +226,21 @@ open or a save/load is running. The Later button appears only for the automatic
 opening; manual reopen from the File menu or command palette is unchanged
 (`features/missingNames/autoOpen.ts`, `useMissingNamesAutoOpen`, wired in
 `finishLoadedProject`). Verification is vitest only (hook and App tests); no
-real-browser run. Known gap: the auto-open gate sees browser-rendered modals
-(`aria-modal`), the report dialog and App's own file pickers, but not native
-file dialogs opened by other components (group-address CSV, project diff,
-unresolved-program notice, plugin data) in the desktop app, so a late scan could
-open the wizard behind one; the fix needs a shared counter in `filePicker.ts`.
+real-browser run. Gap for native file dialogs of other components: closed by 51.3g.
 The Q17 read-only rule followed in 51.3c.
+
+**51.3g status: PARTIAL (28 November 2026, work branch, vitest only).** `filePicker.ts`
+counts every dialog opened through `pickOpenPath`/`pickSavePath` (native and server-mount) and
+exposes `openFileDialogCount()` and `subscribeFileDialogs()`; all callers (group-address CSV,
+project diff, unresolved-program notice, plugin data, selective import, documentation, App) go
+through it. `shouldAutoOpen` refuses while the count is above zero, and the auto-open hook
+keeps the scan answer and re-checks once the last dialog closes (same project, no other blocker,
+still once per project session). Tests: `filePicker.test.ts` (counter, subscribers, rejection),
+`autoOpen.test.ts` and `useMissingNamesAutoOpen.test.tsx` (wait-and-open, project changed). Checked
+as already present: duplicate-name warnings and the 256 cap in the wizard; en/de wizard strings are
+complete, while the `bar`/`tlh` fun packs are partial overlays of English by design (no translation
+added). Not covered: native browser `<input type="file">` choosers (settings, theme pack, product
+install, contribution) emit no open event and are not counted; no real-browser run.
 
 **51.3c status: PARTIAL (28 November 2026, published on `main` as `1510e8883` and `e210ed533`).**
 Owner decision for Q17: a project is read-only when its native `.knxdb` file (or

@@ -105,3 +105,40 @@ describe("native dialog start folder", () => {
     expect(native.save).not.toHaveBeenCalled();
   });
 });
+
+describe("open file dialog counter (WP-51.3g)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    native.openMountPicker.mockReset();
+    native.saveMountPicker.mockReset();
+    // @ts-expect-error test-only cleanup
+    delete window.__TAURI__;
+  });
+
+  it("counts a dialog until it settles and notifies subscribers", async () => {
+    const { openFileDialogCount, subscribeFileDialogs, pickOpenPath, pickSavePath } = await import("./filePicker");
+    let finishOpen!: (v: string | null) => void;
+    native.openMountPicker.mockReturnValue(new Promise((resolve) => { finishOpen = resolve; }));
+    native.saveMountPicker.mockResolvedValue("/x.csv");
+    const seen: number[] = [];
+    const unsubscribe = subscribeFileDialogs(() => seen.push(openFileDialogCount()));
+    const pending = pickOpenPath([]);
+    expect(openFileDialogCount()).toBe(1);
+    await pickSavePath([], "a.csv");
+    expect(openFileDialogCount()).toBe(1);
+    finishOpen(null);
+    await pending;
+    expect(openFileDialogCount()).toBe(0);
+    expect(seen).toEqual([1, 2, 1, 0]);
+    unsubscribe();
+    await pickSavePath([], "a.csv");
+    expect(seen).toHaveLength(4);
+  });
+
+  it("decrements when the dialog rejects", async () => {
+    const { openFileDialogCount, pickOpenPath } = await import("./filePicker");
+    native.openMountPicker.mockRejectedValue(new Error("boom"));
+    await expect(pickOpenPath([])).rejects.toThrow("boom");
+    expect(openFileDialogCount()).toBe(0);
+  });
+});

@@ -18,9 +18,12 @@ let currentKey: string | null;
 let gate: AutoOpenGate;
 const open = vi.fn();
 const scan = vi.fn<NonNullable<MissingNamesAutoOpenOptions["scan"]>>();
+let dialogCount = 0;
+let dialogListener: (() => void) | null = null;
+const fileDialogs = { count: () => dialogCount, subscribe: (l: () => void) => { dialogListener = l; return () => { dialogListener = null; }; } };
 
 function Harness() {
-  check = useMissingNamesAutoOpen({ currentKey: () => currentKey, gate: () => gate, open, scan });
+  check = useMissingNamesAutoOpen({ currentKey: () => currentKey, gate: () => gate, open, scan, fileDialogs });
   return null;
 }
 
@@ -31,6 +34,8 @@ async function run(tree = TREE) {
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   currentKey = KEY;
+  dialogCount = 0;
+  dialogListener = null;
   gate = { overlayOpen: false, saving: false };
   scan.mockResolvedValue(withCandidate);
   root = createRoot(document.createElement("div"));
@@ -44,6 +49,27 @@ afterEach(async () => {
 });
 
 describe("useMissingNamesAutoOpen", () => {
+  it("waits while a file dialog is open and opens once when it closes (51.3g)", async () => {
+    dialogCount = 1;
+    await run();
+    expect(open).not.toHaveBeenCalled();
+    await act(async () => { dialogListener?.(); });
+    expect(open).not.toHaveBeenCalled();
+    dialogCount = 0;
+    await act(async () => { dialogListener?.(); });
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(dialogListener).toBeNull();
+  });
+
+  it("does not open after a dialog closes if the project changed meanwhile (51.3g)", async () => {
+    dialogCount = 1;
+    await run();
+    currentKey = "srv|4";
+    dialogCount = 0;
+    await act(async () => { dialogListener?.(); });
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it("asks for one item and opens when the project has a candidate", async () => {
     await run();
     expect(scan).toHaveBeenCalledWith({ offset: 0, limit: 1 });

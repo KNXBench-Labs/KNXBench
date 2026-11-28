@@ -13,6 +13,10 @@ describe("autoOpen", () => {
   });
   it("opens when nothing blocks it", () => expect(shouldAutoOpen(base)).toBe(true));
   it("never opens read-only", () => expect(shouldAutoOpen({ ...base, readOnly: true })).toBe(false));
+  it("does not open while a file dialog is open (51.3g)", () => {
+    expect(shouldAutoOpen({ ...base, fileDialogsOpen: 1 })).toBe(false);
+    expect(shouldAutoOpen({ ...base, fileDialogsOpen: 0 })).toBe(true);
+  });
   it("does not open over another overlay", () => expect(shouldAutoOpen({ ...base, overlayOpen: true })).toBe(false));
   it("does not open while saving", () => expect(shouldAutoOpen({ ...base, saving: true })).toBe(false));
   it("does not reopen for the same key", () => expect(shouldAutoOpen({ ...base, openedFor: "srv|1" })).toBe(false));

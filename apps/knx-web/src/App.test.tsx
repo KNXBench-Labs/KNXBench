@@ -132,6 +132,9 @@ const filePickerMock = vi.hoisted(() => ({
   // the default because these tests are a browser, not the desktop shell;
   // the T28 block below flips it for the two tests that care.
   isTauri: vi.fn(() => false),
+  // WP-51.3g: the auto-open hook reads the shared dialog counter.
+  openFileDialogCount: vi.fn(() => 0),
+  subscribeFileDialogs: vi.fn(() => () => {}),
 }));
 
 vi.mock("./api", () => ({

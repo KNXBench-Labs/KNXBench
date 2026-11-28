@@ -9,10 +9,11 @@ export const autoOpenKey = (tree: AutoOpenTree): string =>
 
 /** The single predicate: may the wizard open by itself for this key right now? */
 export function shouldAutoOpen(state: Readonly<{ key: string; openedFor: string | null; overlayOpen: boolean;
-  saving: boolean; readOnly?: boolean }>): boolean {
+  saving: boolean; readOnly?: boolean; fileDialogsOpen?: number }>): boolean {
   // Q17: a read-only project (native file not writable) never opens the wizard by itself.
   if (state.readOnly) return false;
-  if (state.overlayOpen || state.saving) return false;
+  // WP-51.3g: a picker dialog in flight (native ones leave no DOM trace) blocks like an overlay.
+  if (state.overlayOpen || state.saving || (state.fileDialogsOpen ?? 0) > 0) return false;
   return state.openedFor !== state.key;
 }
 

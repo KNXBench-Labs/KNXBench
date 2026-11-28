@@ -8,6 +8,9 @@
 //! (`default_dialog_directory`, the same policy as its Rust-side dialogs), so
 //! an AppImage never opens one inside its read-only mount. When the shell
 //! reports none or the query fails, the dialog keeps the toolkit default.
+//!
+//! Every dialog opened here is counted (`openFileDialogCount`) so the missing-name
+//! auto-open gate (WP-51.3g) can wait for it; native `<input type="file">` choosers are not.
 import { invoke } from "@tauri-apps/api/core";
 import { join } from "@tauri-apps/api/path";
 import { open as tauriOpen, save as tauriSave } from "@tauri-apps/plugin-dialog";
@@ -16,6 +19,30 @@ import { openMountPicker, saveMountPicker } from "./FsPicker";
 interface Filter {
   name: string;
   extensions: string[];
+}
+
+let openDialogs = 0;
+const dialogListeners = new Set<() => void>();
+
+/** Number of picker dialogs (native or server-mount) open right now. */
+export function openFileDialogCount(): number {
+  return openDialogs;
+}
+
+/** Calls `listener` whenever the open-dialog count changes; returns the unsubscribe function. */
+export function subscribeFileDialogs(listener: () => void): () => void {
+  dialogListeners.add(listener);
+  return () => { dialogListeners.delete(listener); };
+}
+
+/** Counts `pick` as an open dialog until it settles; the count never goes below zero. */
+async function counted<T>(pick: () => Promise<T>): Promise<T> {
+  openDialogs += 1;
+  dialogListeners.forEach((listener) => listener());
+  try { return await pick(); } finally {
+    openDialogs = Math.max(0, openDialogs - 1);
+    dialogListeners.forEach((listener) => listener());
+  }
 }
 
 export function isTauri(): boolean {
@@ -43,7 +70,11 @@ async function saveDefaultPath(defaultName: string): Promise<string> {
   }
 }
 
-export async function pickOpenPath(filters: Filter[]): Promise<string | null> {
+export function pickOpenPath(filters: Filter[]): Promise<string | null> {
+  return counted(() => pickOpenPathUncounted(filters));
+}
+
+async function pickOpenPathUncounted(filters: Filter[]): Promise<string | null> {
   if (isTauri()) {
     const directory = await defaultDialogDirectory();
     const path = await tauriOpen(
@@ -54,7 +85,11 @@ export async function pickOpenPath(filters: Filter[]): Promise<string | null> {
   return openMountPicker(filters);
 }
 
-export async function pickSavePath(filters: Filter[], defaultName: string): Promise<string | null> {
+export function pickSavePath(filters: Filter[], defaultName: string): Promise<string | null> {
+  return counted(() => pickSavePathUncounted(filters, defaultName));
+}
+
+async function pickSavePathUncounted(filters: Filter[], defaultName: string): Promise<string | null> {
   if (isTauri()) {
     const path = await tauriSave({ filters, defaultPath: await saveDefaultPath(defaultName) });
     return typeof path === "string" ? path : null;

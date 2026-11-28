@@ -1,6 +1,6 @@
 # Restart snapshot — Windows spike and parallel tracks (observed 2026-11-26)
 ## WP-51 empty-name wizard (PARKED; WebUI main session; observed 2026-11-28)
-- 51.1–51.3f delivered on main; 51.3f `984876cc8` (real-browser Q2 + narrow-viewport focus e2e, wizard focus fix refocuses only from body while foreground; independent review CHANGES fixed; package gate success, receipt `1795898876724492496`). Detail `docs/open-work/WP-51-empty-project-object-name-wizard.md`.
+- 51.1–51.3g delivered on main (51.3g: shared file-dialog counter in `filePicker.ts` keeps auto-open from opening behind picker dialogs; vitest only, native `<input type=file>` choosers not counted); 51.3f `984876cc8` (real-browser Q2 + narrow-viewport focus e2e, wizard focus fix refocuses only from body while foreground; independent review CHANGES fixed; package gate success, receipt `1795898876724492496`). Detail `docs/open-work/WP-51-empty-project-object-name-wizard.md`.
 - Next: 51.4 acceptance matrix and rest of 51.3; wizard as a whole open. No bus/hardware/release/deploy. Root stays stale/dirty.
 ## WP-50 Windows desktop feasibility (WAITING; owner Windows coordinator; observed 2026-11-26 07:31)
 - Owner chose docs-only Slice 3a on 26 November: ADR-0192 Proposed inventories ProductDB Unix mechanisms and unproved Windows candidates; no code/port/toolchain/Windows checks. Independent Spec and Standards design reviews APPROVE `b9d91c098` without findings; ADR acceptance and native proof pending.
@@ -33,11 +33,6 @@ Release freeze: released by claude-release-alpha23 (`v0.1.0-alpha.23` at `81c6bc
 - WP-37 open-work doc + LEDGER updated on `work/wp37-modules-docs-20261118`; PR open, merge next. No bus/hardware/release/deploy.
 ## Retained boundaries (STANDING; observed 2026-11-02 20:47 CET)
 - Long-standing STANDING acceptance/reference sections live in `.ai/archive/` per `.ai/archive/README.md`; root intentionally stale/dirty, foreign tracks preserved, private bytes stay private.
-## WP-51.3 missing-name wizard UI (IN PROGRESS; observed 2026-11-28 14:10)
-- 51.1–51.2c published (`c6c6cfbcf`); 51.3a published `a3af339e1`; 51.3b (auto-open, Later) published on `main` `13e5cb946`..`688eb5aeb`; known gap: native file dialogs of other components are invisible to the auto-open gate (needs shared counter in `filePicker.ts`).
-- 51.3c (Q17 read-only = native `.knxdb` not writable; session-only never) on `work/wp51-3c-readonly-20261128`: scan/preview `readOnly`, preview/apply 409 `missingNameReadOnly` before any state change, web no auto-open, review without Apply (EN/DE). Pending independent review; not merged.
-- 51.3d (Q2 blank device name shown as “Unnamed device (ID n)”, display-only) published on `main` `8be1e12f8`..`5c89c93fc`; filter follow-up merged on `main` (`1212e38ae`). 51.3e (`work/wp51-3e-server-names-20261128`, pending review): hand-off, download progress title and compare result show the fallback (server names matched to one project device by address; unmatched blank stays raw). Q2 acceptance row needs real-browser/e2e Apply/Undo.
-- Open: narrow-display browser check, 51.4 acceptance. WP-52 has no implementation Go.
 ## WP-51 missing-name detection successor (STANDING; owner WP-51.1c coordinator; observed 2026-11-26)
 - Bounded slice 51.1c on `work/wp51-1c-missing-name-detection-20261126` from verified `origin/main` base `b57106993`. Scope: Q9 nine-category audit, shared `is_blank_name` predicate in `knx-core`, typed serde-tagged Q6 provenance model and deterministic read-only missing-name detection (`knx-edit::missing_names`), plus bundled `knx-edit` integration tests (`tests/it/main.rs`). No wizard UI, recipes, apply/write paths, or WP-52 implementation.
 - Independent Claude reviews approved both the feature commit (`21ef93b7b`, five non-blocking MINORs recorded for follow-up hardening) and the formatting/test-bundle delta (`9c8c4e039`, zero findings, 7/7 focused `knx-edit` integration tests green).

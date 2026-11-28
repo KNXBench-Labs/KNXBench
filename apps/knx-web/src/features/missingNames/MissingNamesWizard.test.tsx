@@ -77,6 +77,18 @@ async function type(input: HTMLInputElement, text: string) {
 }
 
 describe("MissingNamesWizard", () => {
+  it("keeps focus inside the dialog when a busy scan disables the focused button", async () => {
+    const pending = deferred<MissingNameScan>();
+    client.scanMissingNames.mockReturnValueOnce(pending.promise);
+    await render();
+    const outside = document.createElement("button"); document.body.append(outside);
+    outside.focus(); // a disabled focused button drops focus out of the dialog
+    expect(panel().contains(document.activeElement)).toBe(false);
+    await act(async () => pending.resolve(scan(ITEMS)));
+    expect(panel().contains(document.activeElement)).toBe(true);
+    outside.remove();
+  });
+
   it("is a named dialog that groups entries with context, ID and provenance", async () => {
     await render();
     const dialog = panel().closest("[role=dialog]") ?? panel();

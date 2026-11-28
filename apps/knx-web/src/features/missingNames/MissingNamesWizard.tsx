@@ -125,6 +125,12 @@ export default function MissingNamesWizard(props: {
     if (tokenRef.current !== null) cancelMissingNames(tokenRef.current);
   }, []);
   useEffect(() => { void loadPage(0, true); }, []);
+  // Disabling the focused button while busy drops focus to the page; bring it back to the dialog.
+  const headingRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const panel = headingRef.current?.closest<HTMLElement>("[role=dialog]");
+    if (panel && !panel.contains(document.activeElement)) panel.focus();
+  }, [busy, scan, applied, preview]);
 
   function explain(error: unknown, fallback: "missingNames.failed" | "missingNames.scanFailed"): Problem {
     if (isStaleMissingName(error)) {
@@ -311,7 +317,7 @@ export default function MissingNamesWizard(props: {
   const from = discovery ? discovery.offset + 1 : 0;
   const to = discovery ? discovery.offset + (scan?.items.length ?? 0) : 0;
   return <Overlay className="missing-names-panel" labelledBy="missing-names-title" onClose={busy ? () => {} : props.onClose}>
-    <header className="missing-names-heading">
+    <header className="missing-names-heading" ref={headingRef}>
       <h2 id="missing-names-title">{t("missingNames.title")}</h2>
       <p>{t("missingNames.subtitle")}</p>
     </header>

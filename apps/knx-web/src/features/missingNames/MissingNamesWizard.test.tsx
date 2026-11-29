@@ -260,6 +260,19 @@ describe("MissingNamesWizard", () => {
     expect(updated).not.toHaveBeenCalled();
   });
 
+  it("shows an invalid-name refusal of the preview and offers nothing to apply", async () => {
+    client.previewMissingNames.mockRejectedValueOnce(refusal(422, "missingNameInvalidName", "not allowed"));
+    await render();
+    await click(entryBox("group_address"));
+    await type(nameInput("group_address"), "Bell\u0007");
+    await click(button("[data-missing-preview]"));
+    expect(client.previewMissingNames).toHaveBeenCalledTimes(1);
+    expect(panel().querySelector("[role=alert]")?.textContent).toContain(en["missingNames.refusal.invalidName"]);
+    expect(panel().querySelector("[data-preview-row]")).toBeNull();
+    expect(client.applyMissingNames).not.toHaveBeenCalled();
+    expect(updated).not.toHaveBeenCalled();
+  });
+
   it("says when names only last for the session", async () => {
     client.scanMissingNames.mockResolvedValueOnce(scan(ITEMS, { persistence: "session-only" }));
     await render();

@@ -377,6 +377,51 @@ fn preserves_nonempty_defaults_placeholders_addresses_feff_and_excludes_non_q9_f
 }
 
 #[test]
+fn mixed_project_lists_only_blank_names_and_scan_never_renames_defaults_or_addresses() {
+    let mut project = full_blank_project();
+    let inst = &mut project.installations[0];
+    // Nonempty default, placeholder and address-like names stay out of the candidate set.
+    for part in inst.buildings.iter_mut() {
+        match part.id.0 {
+            2 => part.name = "New building part".into(),
+            4 => part.name = "1.1.7".into(),
+            6 => part.name = "?".into(),
+            _ => {}
+        }
+    }
+    inst.topology.lines[0].name = "1.1".into();
+    inst.group_addresses[0].name = "1/2/3".into();
+    project.devices.get_mut(DeviceId(1)).unwrap().name = "New device".into();
+    let before = project.clone();
+
+    let first = detect_missing_names(&project, MissingNameScanRequest::unbounded(0, 100));
+    let second = detect_missing_names(&project, MissingNameScanRequest::unbounded(0, 100));
+
+    // Scanning is read-only and deterministic: no default is renamed or "repaired".
+    assert_eq!(project, before);
+    assert_eq!(first, second);
+    let targets: Vec<NameTargetId> = first.items.iter().map(|c| c.target).collect();
+    for excluded in [
+        NameTargetId::BuildingPart(2),
+        NameTargetId::BuildingPart(4),
+        NameTargetId::BuildingPart(6),
+        NameTargetId::Line(1),
+        NameTargetId::GroupAddress(1),
+        NameTargetId::Device(1),
+    ] {
+        assert!(
+            !targets.contains(&excluded),
+            "{excluded:?} must not be a candidate"
+        );
+    }
+    assert_eq!(first.counts.entities_scanned, 21);
+    assert_eq!(first.counts.total_candidates, Some(15));
+    assert!(targets.contains(&NameTargetId::Project));
+    assert!(targets.contains(&NameTargetId::BuildingPart(1)));
+    assert!(targets.contains(&NameTargetId::Area(1)));
+}
+
+#[test]
 fn surfaces_duplicate_zero_identities_and_missing_ambiguous_cyclic_parents() {
     let mut project = Project::new(Language("en".into()));
     project.info.name = "Named Project".into();

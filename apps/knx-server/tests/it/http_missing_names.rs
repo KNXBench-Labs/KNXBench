@@ -1733,3 +1733,183 @@ async fn stale_snapshot_conflict_and_auth_guard_refuse_requests() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{path} must require auth");
     }
 }
+
+fn entries_body(scan: &Value, entries: Value) -> Value {
+    json!({
+        "serverIncarnation": scan["serverIncarnation"],
+        "projectIncarnation": scan["projectIncarnation"],
+        "snapshotRevision": scan["snapshotRevision"],
+        "entries": entries
+    })
+}
+
+/// Asserts the refused request left the live project and both undo stacks untouched.
+fn assert_untouched(state: &knx_server::AppState, before: &Option<Project>) {
+    assert_eq!(&*state.project.lock().unwrap(), before);
+    assert_eq!(
+        state.command_stack.lock().unwrap().history_lengths(),
+        (0, 0)
+    );
+}
+
+#[tokio::test]
+async fn nonempty_default_placeholder_and_address_names_are_never_candidates_or_renamed() {
+    let mut project = full_q9_project();
+    project.installations[0].topology.lines[0].name = "1.1.7".into();
+    project.installations[0].group_addresses[0].name = "1/2/3".into();
+    project.devices.get_mut(DeviceId(1)).unwrap().name = "New device".into();
+    project.functions[0].details.name = "?".into();
+    let (_dir, state, app) = state_with_project(project);
+    let before = state.project.lock().unwrap().clone();
+
+    let (status, scan) = request(&app, "POST", "/api/missing-names/scan", json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{scan}");
+    let kinds: Vec<&str> = scan["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["candidate"]["target"]["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(scan["discovery"]["counts"]["total_candidates"], 5);
+    for kind in ["line", "group_address", "device", "function"] {
+        assert!(
+            !kinds.contains(&kind),
+            "{kind} must not be a candidate: {kinds:?}"
+        );
+    }
+    assert_untouched(&state, &before);
+
+    // Selecting a nonempty default is refused; nothing is renamed or recorded.
+    for target in [
+        json!({"kind": "line", "id": 1}),
+        json!({"kind": "group_address", "id": 1}),
+        json!({"kind": "device", "id": 1}),
+        json!({"kind": "function", "id": 1}),
+    ] {
+        let body = entries_body(&scan, json!([{"target": target, "name": "Renamed"}]));
+        let (status, refused) = request(&app, "POST", "/api/missing-names/preview", body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{refused}");
+        assert_eq!(refused["kind"], "missingNameTargetNotBlank");
+        assert_untouched(&state, &before);
+    }
+
+    // A valid preview followed by cancel still renames nothing.
+    let body = entries_body(
+        &scan,
+        json!([{"target": {"kind": "project"}, "name": "Main"}]),
+    );
+    let (status, preview) = request(&app, "POST", "/api/missing-names/preview", body).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_untouched(&state, &before);
+    let (status, cancelled) = request(
+        &app,
+        "POST",
+        "/api/missing-names/cancel",
+        json!({"token": preview["token"]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(cancelled["cancelled"], true);
+    assert_untouched(&state, &before);
+}
+
+#[tokio::test]
+async fn duplicate_labels_warn_without_suffix_and_bad_target_identity_is_refused() {
+    let (_dir, state, app) = state_with_project(full_q9_project());
+    let before = state.project.lock().unwrap().clone();
+    let (_, scan) = request(&app, "POST", "/api/missing-names/scan", json!({})).await;
+
+    // Same target twice, a missing target and a duplicate-plus-valid batch: zero mutation.
+    for (entries, kind) in [
+        (
+            json!([
+                {"target": {"kind": "group_address", "id": 1}, "name": "A"},
+                {"target": {"kind": "group_address", "id": 1}, "name": "B"}
+            ]),
+            "missingNameDuplicate",
+        ),
+        (
+            json!([
+                {"target": {"kind": "project"}, "name": "Main"},
+                {"target": {"kind": "device", "id": 1}, "name": "Same"},
+                {"target": {"kind": "device", "id": 1}, "name": "Same"}
+            ]),
+            "missingNameDuplicate",
+        ),
+        (
+            json!([
+                {"target": {"kind": "project"}, "name": "Main"},
+                {"target": {"kind": "group_address", "id": 99}, "name": "Ghost"}
+            ]),
+            "missingNameTarget",
+        ),
+    ] {
+        let body = entries_body(&scan, entries);
+        let (status, refused) = request(&app, "POST", "/api/missing-names/preview", body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{refused}");
+        assert_eq!(refused["kind"], kind, "{refused}");
+        assert_untouched(&state, &before);
+    }
+
+    // A label equal to an existing sibling is a warning, kept verbatim without a suffix.
+    let body = entries_body(
+        &scan,
+        json!([{"target": {"kind": "group_address", "id": 1}, "name": "Already Named"}]),
+    );
+    let (status, preview) = request(&app, "POST", "/api/missing-names/preview", body).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    let warnings = preview["preview"]["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 1, "{preview}");
+    assert_eq!(warnings[0]["proposed_name"], "Already Named");
+    assert_eq!(preview["preview"]["rows"][0]["after"], "Already Named");
+    assert_untouched(&state, &before);
+
+    let (status, applied) = request(
+        &app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": preview["token"], "confirmed": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    let guard = state.project.lock().unwrap();
+    let gas = &guard.as_ref().unwrap().installations[0].group_addresses;
+    assert_eq!(gas[0].name, "Already Named");
+    assert_eq!(gas[1].name, "Already Named");
+}
+
+#[tokio::test]
+async fn invalid_edited_names_refuse_the_whole_batch_without_change_or_undo() {
+    let (_dir, state, app) = state_with_project(full_q9_project());
+    let before = state.project.lock().unwrap().clone();
+    let (_, scan) = request(&app, "POST", "/api/missing-names/scan", json!({})).await;
+
+    let too_long = "x".repeat(1025);
+    for bad in ["", "   ", "\t", "Bad\nName", "Bell\u{7}", too_long.as_str()] {
+        // A valid sibling entry proves the batch is refused as a whole.
+        let body = entries_body(
+            &scan,
+            json!([
+                {"target": {"kind": "project"}, "name": "Main"},
+                {"target": {"kind": "area", "id": 1}, "name": bad}
+            ]),
+        );
+        let (status, refused) = request(&app, "POST", "/api/missing-names/preview", body).await;
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{bad:?}: {refused}"
+        );
+        assert_eq!(refused["kind"], "missingNameInvalidName", "{bad:?}");
+        assert_untouched(&state, &before);
+    }
+
+    // Exactly 1024 code points is still allowed.
+    let body = entries_body(
+        &scan,
+        json!([{"target": {"kind": "area", "id": 1}, "name": "ä".repeat(1024)}]),
+    );
+    let (status, preview) = request(&app, "POST", "/api/missing-names/preview", body).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_untouched(&state, &before);
+}

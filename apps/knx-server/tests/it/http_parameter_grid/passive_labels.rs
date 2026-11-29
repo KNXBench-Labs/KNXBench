@@ -370,11 +370,7 @@ async fn a_translated_placeholder_button_shows_the_filled_text_and_keeps_its_fil
 }
 
 /// A Button whose source `Text` and `TextParameterRefId` fill a placeholder from `PR-TITLE`.
-fn placeholder_button_program() -> String {
-    placeholder_button_program_with("Attic")
-}
-
-/// As [`placeholder_button_program`], with `PR-TITLE`'s product default set to `value`.
+/// `PR-TITLE`'s product default is `value`.
 fn placeholder_button_program_with(value: &str) -> String {
     ONLY.replace(
         r#"<ParameterType Id="PT-NUMBER">"#,

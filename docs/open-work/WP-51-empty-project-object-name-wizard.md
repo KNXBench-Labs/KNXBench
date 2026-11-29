@@ -306,7 +306,7 @@ fixtures and simulated/offline workflows. No row has been executed for intake.
 | [ ] | 0, 1, 256 and 257 selected changes; large/paginated/limited scan | 256 succeeds atomically with one Undo; 257 explicitly rejects with zero changes, no automatic splitting. Zero/no-op adds no write or history entry. Each later manual batch has its own Undo. Incomplete scan says incomplete; no full-project total without complete detection. |
 | [ ] | Invalid edited names, stale snapshot, concurrent native edit or failed history write | Entire batch refused; in-memory project, command stack and durable history remain unchanged; retry requires an appropriate fresh preview, not silent overwrite. |
 | [x] | `.knxdb` apply, save/close/reopen, Undo/Redo and reopen after Undo | Exact names and existing native working history survive; Undo restores the exact original empty/whitespace names and no unrelated values change. Evidence (persistence mechanics for the Room/Floor fixture only, not every building kind): `http_missing_names_persist::native_knxdb_all_q9_names_survive_reopen_before_undo_then_undo_redo_reopen_exactly` (HTTP; reopen before Undo, Undo after reopen, save, reopen, Redo persisted; whole-project equality incl. excluded fields). |
-| [ ] | Imported session without native target, then Save As and reopen | Clear session-only/save notice; names and Undo work in-session, become native on explicit save; original `.knxproj` untouched. Partial evidence (HTTP): `http_missing_names_persist::session_only_knxproj_apply_save_as_knxdb_reopen_keeps_names_and_knxproj_bytes` (names persist after Save As and reopen, `.knxproj` byte-identical) plus `http_missing_names::session_only_knxproj_apply_and_undo_leave_knxproj_byte_identical`; the user-visible session-only/save notice is not verified, so unchecked. |
+| [x] | Imported session without native target, then Save As and reopen | Clear session-only/save notice; names and Undo work in-session, become native on explicit save; original `.knxproj` untouched. Evidence: `missing-names.native.ts` session-only cases (real server, en 1440px and de 400px): the `[data-session-only]` notice text, Apply, Undo (blank state, all consumers unnamed, `.knxproj` SHA unchanged), Redo, Save As, reopen as `.knxdb` with every name present; server side `http_missing_names_persist::session_only_knxproj_apply_save_as_knxdb_reopen_keeps_names_and_knxproj_bytes` and `http_missing_names::session_only_knxproj_apply_and_undo_leave_knxproj_byte_identical`. |
 | [ ] | Topology, device list/editor, GA assignment/selection after Apply and Undo | All Q2 consumers display the same device name and identifiable physical address; IDs, addresses, assignments, parameters and programming state unchanged. |
 | [ ] | Keyboard-only and real-browser focus, narrow viewport, translations | Named dialog; usable selection/edit/confirm controls and error focus; Tab stays in dialog, Escape closes the appropriate level without applying, focus returns to a surviving trigger; content/actions remain reachable without clipped context, no untranslated new messages. |
 
@@ -346,6 +346,18 @@ padding, guarded by `missingNamesLayout.test.ts`. Asserted in the browser:
   names, source `.knxproj` hash unchanged.
 - Q2 consumers: the device name with `1.1.7` in the explorer/page text and the
   group-address name in the group-address workspace, after Apply and after reopen.
+
+**51.4e status: PARTIAL (29 November 2026; work branch).** The fictional
+`.knxproj` generator now links a communication object on device 1.1.7 to the
+group address, and `missing-names.native.ts` (en 1440px, de 400px, 4 cases,
+passing) additionally (1) asserts the GA member row shows name (or the
+unnamed fallback) plus `1.1.7` after Apply, Undo, reopen and Undo after reopen,
+(2) compares a name-free snapshot of `/api/project` `installations` (IDs,
+addresses, GA links, parameters, programming state) before Apply, after Apply,
+after Undo and after reopen, and (3) in the session-only case presses Undo
+in-session, asserts the blank state and an unchanged `.knxproj` SHA, Redoes,
+Save As and reopens. The session-only matrix row is ticked. The Q2 consumer row
+stays unticked: the Topology panel name text is still not asserted natively.
 
 **51.4d status: PARTIAL (29 November 2026; work branch).** Extends
 `missing-names.native.ts` (same runner, en 1440px and de 400px, 4 cases) with a

@@ -28,7 +28,9 @@ def space(number, kind, inner=""):
 def write_missing_names_source(path):
     """Writes a fictional .knxproj whose every nameable object has an empty or blank name."""
     device = ('<DeviceInstance Id="P-0001-0_DI-1" Name=" " Address="7" ProductRefId="M-0001_H-1_P-1" '
-              'Hardware2ProgramRefId="M-0001_H-1_HP-1"/>')
+              'Hardware2ProgramRefId="M-0001_H-1_HP-1"><ComObjectInstanceRefs>'
+              '<ComObjectInstanceRef RefId="O-1_R-1" Links="GA-1"/></ComObjectInstanceRefs>'
+              '<GroupObjectTree GroupObjectInstances="O-1_R-1"/></DeviceInstance>')
     function = ('<Function Id="P-0001-0_F-1" Name="" Type="FT-1" Puid="40">'
                 '<GroupAddressRef Id="P-0001-0_GF-1" Name="" RefId="P-0001-0_GA-1" Puid="41"/></Function>')
     room = space(3, "Room", '<DeviceInstanceRef RefId="P-0001-0_DI-1"/>' + function + space(4, "RoomPart"))

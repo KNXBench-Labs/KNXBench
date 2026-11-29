@@ -1,4 +1,4 @@
-/** WP-51.4b: browser acceptance of the empty-name wizard Apply, Undo, session-only notice and stale refusal. */
+/** WP-51.4b: browser acceptance of empty-name wizard Apply, Undo and stale refusal. */
 import { openExplorerBranches } from "./disclosure-fixture";
 import { openFileSubmenu } from "./file-menu";
 import { expect, test, type Page } from "@playwright/test";

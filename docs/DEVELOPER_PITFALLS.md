@@ -504,9 +504,9 @@ already found lying in the grass.
   for rendered content before advancing past the timer that measures it.
 
 - **The built-server native specs are outside the web gate.** `rename`,
-  `functions` and `name-recipe` (`*.native.ts`) run only through
+  `functions`, `name-recipe` and `missing-names` (`*.native.ts`) run only through
   `tools/verify_name_editing.py --spec`, so a change to disclosure defaults or
-  the open flow can leave them red until a release gate. Run all three after
+  the open flow can leave them red until a release gate. Run all four after
   such a change. Open helpers there wait for `POST /api/project/open` itself:
   after a reload the welcome card is already gone, and a late open resets a
   selection made in the meantime. A narrow layout remounts the navigation pane

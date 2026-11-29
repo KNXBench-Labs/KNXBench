@@ -1,4 +1,6 @@
 # Restart snapshot — Windows spike and parallel tracks (observed 2026-11-26)
+## WP-51.4c missing-names real-server spec (WORK BRANCH; WebUI main session; observed 2026-11-29)
+- Branch `work/wp51-4c-20261129`, unpublished: `missing-names.native.ts` (4 tests vs real server, en 1440 / de 400) plus overlay CSS fix. Docs state exactly which kinds/steps are asserted; no matrix row ticked (session-only Undo, device editor and GA selection not asserted). Package gate result in the delivery report. No bus/hardware.
 ## WP-05 parameter layout fidelity (PARKED; owner WebUI; observed 2026-11-29)
 - Owner decisions of 29 November 2026 delivered on `origin/main`: translated Button template applies before its placeholder is filled (`26aa0a64a`, rule `button-text-translated-fill-v1`); axis tooltips for fill origins `EmptyValue`/`TemplateDefault` use the owner wording (`a75a58a47`; de verbatim, en translated; com-object table texts unchanged). Both packages: independent review, change-scoped gate green. `CollapseIfEmpty` stays unchanged until a primary source gives its value type.
 - Next: remaining WP-05 carries (Repeat-scoped Button coverage, historical Button rows without `element_id`, axis-query budget reuse) need evidence; WP-06 open items wait for owner decisions. No bus/hardware/release/deploy. Root stays stale/dirty.

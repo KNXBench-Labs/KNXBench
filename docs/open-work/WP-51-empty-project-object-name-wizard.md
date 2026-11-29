@@ -124,7 +124,7 @@ none is an individually complete product slice, and the Wizard is not complete.
 | 51.1c (remaining 51.1) | Audit Q9 source/model/name constraints beyond the implemented command paths; define provenance and deterministic missing-name detection without mutating import data | Published as `9c8c4e039`; independent review and 16/16 scoped gate accepted; publication recorded in snapshot archive |
 | 51.2 | Implement all recipes, ambiguity/manual cases, parent dependency invalidation, bounded scan/count/page semantics and preview binding; reuse candidate stack, `Command::Batch`, stale-snapshot guards and durable native write-before-publish | Partial: 51.2a read-only recipes (`2867d28da`) and 51.2b offline preview, parent dependency invalidation, confirmation token and atomic `Command::Batch` apply (`0aa842ee1`, independent APPROVE, 14/14 scoped gate) published in `knx-edit`; server/API plumbing and durable native persistence wiring remain open |
 | 51.3 | Implement entry timing, Later/manual reopen, grouped editable selection, source/context/errors, duplicate warnings, 256 cap and explicit confirmation; reuse Overlay; keyboard/focus, narrow displays and all supported translations; update all Q2 device consumers | Partial: 51.3a (published `a3af339e1`) adds the web wizard dialog (scan, editable selection, preview, explicit Apply, 256 cap, en/de) and a manual “Fill missing names” entry in the File menu and command palette. 51.3b (published on `main`, `13e5cb946`..`688eb5aeb`) adds Q4 automatic opening after import/open and a Later button, vitest only. 51.3c (published on `main`, `1510e8883`, `e210ed533`) adds the Q17 read-only rule (scan/preview `readOnly`, 409 `missingNameReadOnly` before any state change, no auto-open, review without Apply). 51.3d (published on `main`, `8be1e12f8`..`5c89c93fc`, vitest only) shows a blank device name as “Unnamed device (ID n)”, display-only (nonblank names unchanged), in these web consumers: device links, Project Explorer, Inspector, Devices and Structure workspaces, bulk toolbar, group-address links/matrix/member add/object inventory, global search, bus-monitor flow view, Device Download panel and batch, device checks (readiness table and compare target), pending-programming list, address-programming suggestions and identity-read device choice. Added in round 3: `useDeviceComparisons`, `App.tsx` activity entity, `System2DownloadPanel`, `PluginDataDialog`, diagnostic export, report-problem and selective-import device pickers, and the `DeviceDownloadPanel` consent/plan names. Server-provided names without an ID (download progress title, compare result) are labelled only when exactly one project device has the reported address (51.3e); otherwise a blank name stays raw. Search/filter sites (global search, group-address matrix column filter, `deviceList.ts` device search, `GroupAddressObjectInventoryList` and `SelectiveImportButton` search) also match the fallback label next to the raw name (merged as `1212e38ae`; vitest only; physical-address matching unchanged). 51.3f (work branch) adds a real-browser e2e that verifies the Q2 display (explorer, search, group-address links), the wizard at a 390px viewport, focus entering and returning to File, and the read-only wizard without Apply; it also fixes focus dropping to the page when a busy scan disables the focused button. Other real-browser checks and 51.4 remain open |
-| 51.4 | Integrate native/session-only persistence, save/reopen and Undo, failure/conflict paths and end-to-end acceptance across every supported entity; update affected user/status/limitations docs only with verified results | Partial: first server integration tests (`knx-server --test it http_missing_names_persist`) cover native `.knxdb` reopen before Undo, Undo/Redo after reopen and session-only Save As across all nine Q9 target categories (building kinds Room and Floor only). 51.4b adds mocked-API browser acceptance (see below). Real-server browser end-to-end, every-entity browser coverage and user docs remain open |
+| 51.4 | Integrate native/session-only persistence, save/reopen and Undo, failure/conflict paths and end-to-end acceptance across every supported entity; update affected user/status/limitations docs only with verified results | Partial: first server integration tests (`knx-server --test it http_missing_names_persist`) cover native `.knxdb` reopen before Undo, Undo/Redo after reopen and session-only Save As across all nine Q9 target categories (building kinds Room and Floor only). 51.4b adds mocked-API browser acceptance (see below). 51.4c adds a real-server browser spec (see below). Per-kind browser assertions, failure/conflict paths, session-only Undo and user docs remain open |
 
 ### 51.1b focused implementation diagnostics (26 November 2026)
 
@@ -327,6 +327,35 @@ blocking dependency. Feature completion requires the wizard and **all** supporte
 objects to pass end-to-end acceptance; backend completion alone is insufficient.
 
 **51.3f status: PARTIAL (28 November 2026; work branch).** Adds `apps/knx-web/e2e/missing-names-q2.e2e.ts` (Playwright, mocked API): Q2 display with physical address in explorer, search and group-address links; the wizard fits 390px, takes focus, returns it to File, and offers no Apply when read-only; a writable wizard keeps focus inside and Escape returns it. The run found a real bug: focus fell to the page while the scan disabled the focused button; `MissingNamesWizard` now moves it back into the dialog (unit test added). Only Q2 display, narrow-viewport and focus-return coverage is claimed; 51.4 and the wizard as a whole remain open.
+
+**51.4c status: PARTIAL (29 November 2026; work branch).** Adds
+`apps/knx-web/e2e/missing-names.native.ts`, run through
+`tools/verify_name_editing.py --spec missing-names.native.ts` against the real
+built server with an isolated profile (en 1440px and de 400px; the runner
+generates a fictional `.knxproj` with only empty or blank names). The run found a
+real defect: at narrow widths the wizard panel overflowed so the Later button sat
+outside the viewport; `missingNames.css` now gives the overlay a uniform 16px
+padding, guarded by `missingNamesLayout.test.ts`. Asserted in the browser:
+
+- Native `.knxdb`: auto-open and Later, Save As, wizard Preview/Apply of all
+  candidates, then the server scan reports zero candidates; Undo restores the
+  original candidate count and Redo clears it; save, reload and reopen keep the
+  names (scan zero again); Undo after reopen restores the count; no bus,
+  download or address write; no page error; no horizontal overflow.
+- Session-only import: notice shown, Apply, Save As `.knxdb`, reopen keeps the
+  names, source `.knxproj` hash unchanged.
+- Q2 consumers: the device name with `1.1.7` in the explorer/page text and the
+  group-address name in the group-address workspace, after Apply and after reopen.
+
+Not asserted per kind: the kinds project, installation, the 11 building kinds,
+topology area/line, device, group range, group address and function are
+exercised together, but only installation, building part, device and group
+address are checked by stored name in the project tree. The other kinds (and all
+Undo/Redo/reopen steps) are proven only through the aggregate server scan
+reaching zero or the original candidate count, not by exact name or restored
+original value per kind. Not asserted: Undo inside a session-only project, the
+device editor and group-address selection as Q2 consumers, topology panel name
+text, failure/conflict paths, product-DB cases. No matrix row is ticked.
 
 **51.4b status: PARTIAL (29 November 2026; work branch).** Adds
 `apps/knx-web/e2e/missing-names-apply.e2e.ts` (Playwright, intercepted API with

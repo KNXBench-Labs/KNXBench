@@ -591,6 +591,8 @@ export const messages: Record<MessageKey, string> = {
   "parameters.functionsHint": "Diese Herstellerparameter steuern die verfügbaren Kommunikationsobjekte. Eine Auswahl wird sofort übernommen; Rückgängig stellt die vorherige Konfiguration wieder her.",
   "parameters.caption.text": "Abschnittstext",
   "parameters.caption.unavailable": "Ersatztitel für leeren Text, ein Platzhalterzeichen oder Text mit Vorlagenklammern (auch bei wörtlichen Klammern in aufgelösten Werten). Text: {value}",
+  "parameters.caption.fill.EmptyValue": "Platzhalter mit leerem Parameterwert gefüllt",
+  "parameters.caption.fill.TemplateDefault": "Platzhalter mit Standardwert der Vorlage gefüllt",
   "parameters.groupNumber": "Parametergruppe {number}",
   "fileMenu.exchange": "Import & Export",
   "fileMenu.history": "Verlauf & Vergleich",

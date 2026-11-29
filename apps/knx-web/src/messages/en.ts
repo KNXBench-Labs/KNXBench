@@ -611,6 +611,8 @@ export const messages = {
   "parameters.functionsHint": "These manufacturer parameters control the available communication objects. A selection is applied immediately; Undo restores the previous configuration.",
   "parameters.caption.text": "Section text",
   "parameters.caption.unavailable": "Fallback caption shown for empty text, a marker or text containing template delimiters (including literal delimiters in resolved values). Text: {value}",
+  "parameters.caption.fill.EmptyValue": "Placeholder filled with the empty parameter value",
+  "parameters.caption.fill.TemplateDefault": "Placeholder filled with the template's default value",
   "parameters.groupNumber": "Parameter group {number}",
   "fileMenu.exchange": "Import & export",
   "fileMenu.history": "History & comparison",

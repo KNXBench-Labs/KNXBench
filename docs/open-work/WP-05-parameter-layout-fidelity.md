@@ -24,10 +24,8 @@ feature at a time, never inferred manufacturer behaviour.
   - `Row/@CollapseIfEmpty` value domain: the shipped rule treats any non-empty string as
     set (`"false"`/`"0"` collapse too); no primary source in the repository gives the
     attribute's type. Lift: a primary source or an authentic observed rendering; no
-    boolean parsing before that.
-  - Axis-text fallback keeps the literal and reports the unresolved/empty fill. Owner
-    wording decision for the tooltip when the fill origin is `EmptyValue` or
-    `TemplateDefault`.
+    boolean parsing before that. Owner decision 29 Nov 2026: unchanged until a primary
+    source gives the attribute type.
   - Historical Button rows (ingested before 19 November 2026) lack `element_id`: the
     literal label survives, only the language overlay needs it. Backfill versus a
     re-import notice needs an authentic pre-change database (the 48.3 test simulates
@@ -43,6 +41,11 @@ feature at a time, never inferred manufacturer behaviour.
   wire DTO) also rides the matrix row/column header entries and shows in the header's
   tooltip, the same provenance separator labels already had; a plain axis header keeps no
   fill line, and placement, identities and the conservative caption fallback are unchanged.
+  Owner wording decision 29 November 2026: in the parameter workspace's header, separator and
+  label tooltips the origins `EmptyValue` and `TemplateDefault` read "Placeholder filled with
+  the empty parameter value" / "…the template's default value" (de: "Platzhalter mit leerem
+  Parameterwert gefüllt" / "Platzhalter mit Standardwert der Vorlage gefüllt"); the
+  communication object table keeps its own `comTable.textFill.*` text.
   `Rename` is implemented for the literal leaf that retitles its enclosing block — in the
   program tree and in a `Module` expansion (module-scoped, delivered 19 November 2026) —,
   including a `{{0}}` placeholder filled from the leaf's own `@TextParameterRefId`. Since

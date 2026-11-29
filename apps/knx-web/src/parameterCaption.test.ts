@@ -11,9 +11,21 @@ describe("parameterCaption", () => {
     for (const source of ["StoredValue", "ProductDefault", "TemplateDefault", "EmptyValue"] as const) {
       const caption = parameterCaption({ label: "Functions: Kitchen", labelFill: { template: "Functions: {{0}}", source } }, "Group", t);
       expect(caption.label).toBe("Functions: Kitchen");
-      expect(caption.title).toContain(messages[`comTable.textFill.${source}`]);
+      const key = source === "EmptyValue" || source === "TemplateDefault" ? `parameters.caption.fill.${source}` : `comTable.textFill.${source}`;
+      expect(caption.title).toContain(messages[key as keyof typeof messages]);
       expect(caption.title).toContain("Functions: {{0}}");
     }
+  });
+
+  it.each([
+    ["en", "EmptyValue", "Placeholder filled with the empty parameter value"],
+    ["en", "TemplateDefault", "Placeholder filled with the template's default value"],
+    ["de", "EmptyValue", "Platzhalter mit leerem Parameterwert gefüllt"],
+    ["de", "TemplateDefault", "Platzhalter mit Standardwert der Vorlage gefüllt"],
+  ] as const)("%s words the %s origin as the owner decided, below the template line", (language, source, wording) => {
+    const translate: Translate = (key, values) => translateFor(language, key, values);
+    const caption = parameterCaption({ label: "Küche", labelFill: { template: "{{0}}", source } }, "Group", translate);
+    expect(caption.title?.split("\n")[0]).toBe(wording);
   });
 
   it("describes no substitution source for a plain translated caption without a fill", () => {

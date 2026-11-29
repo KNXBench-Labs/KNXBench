@@ -104,3 +104,39 @@ async fn a_historical_button_row_without_element_id_keeps_its_literal_label() {
     assert_eq!(found[0].1, "Fictional source label");
     assert!(found[0].2.is_null());
 }
+
+/// A one-instance program whose module Button names a text parameter; `value` is its default.
+fn module_placeholder_program(value: &str) -> String {
+    let def = format!(
+        r#"<ModuleDefs><ModuleDef Id="MD-1" Name="First"><Static><ParameterRef Id="MD-1_PR-T" RefId="P-TITLE"/></Static><Dynamic><ParameterBlock Id="MD-1_PB" Layout="Grid">{GRID}<Button Id="MD-1_B" Text="Open {{{{0}}}}" Cell="1,2" TextParameterRefId="MD-1_PR-T"/></ParameterBlock></Dynamic></ModuleDef></ModuleDefs>"#
+    );
+    let module = r#"<Module Id="MOD-1_M-1" RefId="MD-1"/>"#;
+    ONLY.replace(
+        r#"<ParameterType Id="PT-NUMBER">"#,
+        r#"<ParameterType Id="PT-T"><TypeText SizeInBit="240"/></ParameterType><ParameterType Id="PT-NUMBER">"#,
+    )
+    .replace(
+        r#"<Parameter Id="P-OTHER" Text="Fictional second value" ParameterType="PT-NUMBER" Value="23" Access="ReadWrite"/>"#,
+        &format!(r#"<Parameter Id="P-OTHER" Text="Fictional second value" ParameterType="PT-NUMBER" Value="23" Access="ReadWrite"/><Parameter Id="P-TITLE" Text="Fictional title" ParameterType="PT-T" Value="{value}"/>"#),
+    )
+    .replacen("</Dynamic>", &format!("{module}</Dynamic>{def}"), 1)
+}
+
+/// A module-scoped Button with a text parameter fills its translated template, as in the program.
+#[tokio::test]
+async fn a_translated_module_placeholder_button_fills_like_the_program_scope() {
+    let translate = "INSERT INTO translation (scope,scope_id,language,ref_id,attribute_name,text) VALUES\n ('Program','A-FIX','de-DE','MD-1_B','Text','Öffne {{0}}')";
+    let (_dir, state) = state_with(&module_placeholder_program("Attic"), Some(translate));
+    let dto = panel_at(&state, &format!("{PARAMETERS}?language=de-DE")).await;
+    let found = buttons(&dto);
+    let module: Vec<_> = found
+        .iter()
+        .filter(|(scope, _, _)| !scope.is_null() && scope != &found[0].0)
+        .collect();
+    assert_eq!(module.len(), 1, "{found:?}");
+    assert_eq!(module[0].1, "Öffne Attic");
+    assert_eq!(
+        module[0].2,
+        json!({ "template": "Öffne {{0}}", "source": "ProductDefault" })
+    );
+}

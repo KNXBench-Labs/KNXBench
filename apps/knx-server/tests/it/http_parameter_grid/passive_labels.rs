@@ -371,6 +371,11 @@ async fn a_translated_placeholder_button_shows_the_filled_text_and_keeps_its_fil
 
 /// A Button whose source `Text` and `TextParameterRefId` fill a placeholder from `PR-TITLE`.
 fn placeholder_button_program() -> String {
+    placeholder_button_program_with("Attic")
+}
+
+/// As [`placeholder_button_program`], with `PR-TITLE`'s product default set to `value`.
+fn placeholder_button_program_with(value: &str) -> String {
     ONLY.replace(
         r#"<ParameterType Id="PT-NUMBER">"#,
         r#"<ParameterType Id="PT-T"><TypeText SizeInBit="240"/></ParameterType><ParameterType Id="PT-NUMBER">"#,
@@ -387,15 +392,20 @@ fn placeholder_button_program() -> String {
         r#"<Button Id="B-ONLY" Text="Fictional source label" EventHandlerOnline="ConnectionOriented" EventHandler="fictionalCallback" EventHandlerParameters="{ &quot;fixture&quot;: 7 }" Cell="1,2"/>"#,
         r#"<Button Id="B-ONLY" Text="Open {{0}}" Cell="1,2" TextParameterRefId="PR-TITLE"/>"#,
     )
+    .replace("Value=\"Attic\"", &format!("Value=\"{value}\""))
 }
 
 async fn placeholder_button(translation: Option<&str>, query: &str) -> Value {
+    placeholder_button_valued("Attic", translation, query).await
+}
+
+async fn placeholder_button_valued(value: &str, translation: Option<&str>, query: &str) -> Value {
     let insert = translation.map(|text| {
         format!(
             "INSERT INTO translation (scope,scope_id,language,ref_id,attribute_name,text) VALUES\n         ('Program','A-FIX','de-DE','B-ONLY','Text','{text}')"
         )
     });
-    let (_dir, state) = state_with(&placeholder_button_program(), insert.as_deref());
+    let (_dir, state) = state_with(&placeholder_button_program_with(value), insert.as_deref());
     let dto = panel_at(&state, &format!("{PARAMETERS}{query}")).await;
     device_section(&dto)["passiveLabels"]
         .as_array()
@@ -414,6 +424,29 @@ async fn a_translated_template_is_applied_before_a_placeholder_button_is_filled(
     assert_eq!(
         button["textFill"],
         json!({ "template": "Öffne {{0}}", "source": "ProductDefault" })
+    );
+}
+
+#[tokio::test]
+async fn a_translated_placeholder_button_reports_its_template_default_origin() {
+    // The text parameter is empty, so the translated placeholder's own default shows.
+    let button =
+        placeholder_button_valued("", Some("Öffne {{0:Standard}}"), "?language=de-DE").await;
+    assert_eq!(button["text"], json!("Öffne Standard"), "{button}");
+    assert_eq!(
+        button["textFill"],
+        json!({ "template": "Öffne {{0:Standard}}", "source": "TemplateDefault" })
+    );
+}
+
+#[tokio::test]
+async fn a_translated_placeholder_button_reports_its_empty_value_origin() {
+    // The text parameter is empty and the translated placeholder names no default.
+    let button = placeholder_button_valued("", Some("Öffne {{0}}"), "?language=de-DE").await;
+    assert_eq!(button["text"], json!("Öffne "), "{button}");
+    assert_eq!(
+        button["textFill"],
+        json!({ "template": "Öffne {{0}}", "source": "EmptyValue" })
     );
 }
 

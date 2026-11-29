@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Verify naming (default), Functions or the naming recipe (`--spec …`) with the built app
-and the real server in a Linux loopback-only namespace."""
+"""Verify naming (default), Functions, the naming recipe or the missing-names wizard (`--spec …`)
+with the built app and the real server in a Linux loopback-only namespace."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import argparse
 import hashlib
@@ -11,9 +11,43 @@ import subprocess
 import sys
 import time
 import urllib.request
+import zipfile
 
 # Specs this runner may start; each copies the fictional demo into the isolated data directory.
-SPECS = ("rename.native.ts", "functions.native.ts", "name-recipe.native.ts")
+SPECS = ("rename.native.ts", "functions.native.ts", "name-recipe.native.ts", "missing-names.native.ts")
+# The fictional import of missing-names.native.ts; it is written fresh into the data directory.
+MISSING_NAMES_SOURCE = "missing-names.knxproj"
+PROJECT_NS = "http://knx.org/xml/project/23"
+
+
+def space(number, kind, inner=""):
+    """One unnamed schema-23 Space; Functions import only from this schema (WP-46)."""
+    return f'<Space Id="P-0001-0_BP-{number}" Name="" Type="{kind}" Puid="{number}">{inner}</Space>'
+
+
+def write_missing_names_source(path):
+    """Writes a fictional .knxproj whose every nameable object has an empty or blank name."""
+    device = ('<DeviceInstance Id="P-0001-0_DI-1" Name=" " Address="7" ProductRefId="M-0001_H-1_P-1" '
+              'Hardware2ProgramRefId="M-0001_H-1_HP-1"/>')
+    function = ('<Function Id="P-0001-0_F-1" Name="" Type="FT-1" Puid="40">'
+                '<GroupAddressRef Id="P-0001-0_GF-1" Name="" RefId="P-0001-0_GA-1" Puid="41"/></Function>')
+    room = space(3, "Room", '<DeviceInstanceRef RefId="P-0001-0_DI-1"/>' + function + space(4, "RoomPart"))
+    building = space(1, "Building", space(2, "Floor", room) + space(5, "Corridor") + space(6, "Stairway")
+                     + space(7, "DistributionBoard") + space(8, "BuildingPart") + space(9, "Area")
+                     + space(10, "Ground") + space(11, "Segment"))
+    topology = (f'<KNX xmlns="{PROJECT_NS}"><Project Id="P-0001"><Installations><Installation InstallationId="0" Name="">'
+                '<Topology><Area Id="P-0001-0_A-1" Name="" Address="1"><Line Id="P-0001-0_L-1" Name="" Address="1">'
+                f'<Segment Id="P-0001-0_L-1_S-1" Number="0" MediumTypeRefId="MT-0">{device}</Segment></Line></Area></Topology>'
+                f'<Locations>{building}</Locations>'
+                '<GroupAddresses><GroupRanges><GroupRange Id="P-0001-0_GR-1" Name="" RangeStart="1" RangeEnd="2047" Puid="50">'
+                '<GroupAddress Id="P-0001-0_GA-1" Name="" Address="1" Puid="51"/></GroupRange></GroupRanges></GroupAddresses>'
+                '</Installation></Installations></Project></KNX>')
+    info = (f'<KNX xmlns="{PROJECT_NS}"><Project Id="P-0001">'
+            '<ProjectInformation Name="" GroupAddressStyle="ThreeLevel"/></Project></KNX>')
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("P-0001.signature", b"fictional signature")
+        archive.writestr("P-0001/0.xml", topology)
+        archive.writestr("P-0001/Project.xml", info)
 
 
 def main():
@@ -50,6 +84,10 @@ def main():
     capture = args.scratch / "screenshots"
     for directory in [data, capture, args.scratch / "home", args.scratch / "config", args.scratch / "xdg-data"]:
         directory.mkdir(exist_ok=True)
+    source = data / MISSING_NAMES_SOURCE
+    if args.spec == "missing-names.native.ts":
+        write_missing_names_source(source)
+        source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     env.update({"HOME": str(args.scratch / "home"), "XDG_CONFIG_HOME": str(args.scratch / "config"),
                 "XDG_DATA_HOME": str(args.scratch / "xdg-data"), "KNX_TLS": "off", "KNX_PORT": "4779",
                 "KNX_DATA_DIR": str(data), "KNX_STATIC_DIR": str(web / "dist"),
@@ -79,6 +117,10 @@ def main():
             if hashlib.sha256(demo.read_bytes()).hexdigest() != original_hash:
                 raise RuntimeError("Original fictional demo changed during verification")
             print("Original demo SHA-256 unchanged: " + original_hash, flush=True)
+            if args.spec == "missing-names.native.ts":
+                if hashlib.sha256(source.read_bytes()).hexdigest() != source_hash:
+                    raise RuntimeError("Fictional missing-names source changed during verification")
+                print("Fictional .knxproj source SHA-256 unchanged: " + source_hash, flush=True)
             return result
         finally:
             server.terminate()

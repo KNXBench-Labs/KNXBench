@@ -1,4 +1,10 @@
 /* WP-51.3a: the missing-name wizard dialog (`MissingNamesWizard.tsx`). */
+/* The shared overlay starts 10vh down; with that offset a full-height panel would push its footer
+   (Later, Preview, Apply) below the fixed viewport. A uniform 16px inset matches the max-height. */
+.search-overlay:has(> .missing-names-panel) {
+  box-sizing: border-box;
+  padding: 16px;
+}
 .search-panel.missing-names-panel {
   width: min(900px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);

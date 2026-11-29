@@ -20,7 +20,7 @@ Beta start or a deployment. REL-01/Beta stays paused until explicit owner releas
 | Q7 | Website / Evolution Story privacy | A review copy is prepared as its own package; Should, no Beta blocker. No publication approval. | Review copy exists and is reviewed |
 | Q8 | WP-12 / KL-186 consent | No consent now; WP-12 stays Blocked; B-08 is handled via Q4. | New named consent (device + operation) |
 | Q9 | GATE-01 | Stays parked; first package of Beta preparation (B-16: two green `--full` runs). | Owner releases Beta preparation |
-| Q10 | LS-02 Reko | Owner approves finishing branch `work/reko-catalogue-20261115` and merging to main (review + package gate). Release and deployment stay separate approvals. Repo check on 29 November: `c079ec8d6` (merged from that branch) is already an ancestor of main and no such branch is present locally; see [LS-02](LS-02-online-catalogue.md). | Remaining branch work is identified |
+| Q10 | LS-02 Reko | Owner approves finishing branch `work/reko-catalogue-20261115` and merging to main (review + package gate). Release and deployment stay separate approvals. Repo check on 29 November: `c079ec8d6` (merged from that branch) is already an ancestor of main and no branch remains on the remote. Owner confirmed the same day that the catalogue is implemented and works: closed, nothing open; see [LS-02](LS-02-online-catalogue.md). | Release or deployment is requested |
 
 Cleared pending lines: Docker signing approval (Q6), website privacy copy
 (Q7, now a review-copy package), WP-12/KL-186 consent (Q8: none now), GATE-01

@@ -1,7 +1,8 @@
 # Restart snapshot — Windows spike and parallel tracks (observed 2026-11-26)
 ## WP-51 empty-name wizard (PARKED; WebUI main session; observed 2026-11-28)
 - 51.1–51.3g delivered on main (51.3g: shared file-dialog counter in `filePicker.ts` keeps auto-open from opening behind picker dialogs; vitest only, native `<input type=file>` choosers not counted); 51.3f `984876cc8` (real-browser Q2 + narrow-viewport focus e2e, wizard focus fix refocuses only from body while foreground; independent review CHANGES fixed; package gate success, receipt `1795898876724492496`). Detail `docs/open-work/WP-51-empty-project-object-name-wizard.md`.
-- Next: 51.4 acceptance matrix and rest of 51.3; wizard as a whole open. No bus/hardware/release/deploy. Root stays stale/dirty.
+- 51.4 first package delivered: `.knxdb` reopen/Undo/Redo row ticked (HTTP persistence tests); Q9-all-types and session-only Save As rows stay partial (notice, failure/conflict e2e, web e2e, product-DB cases open).
+- Next: rest of 51.4 acceptance matrix and rest of 51.3; wizard as a whole open. No bus/hardware/release/deploy. Root stays stale/dirty.
 ## WP-50 Windows desktop feasibility (WAITING; owner Windows coordinator; observed 2026-11-26 07:31)
 - Owner chose docs-only Slice 3a on 26 November: ADR-0192 Proposed inventories ProductDB Unix mechanisms and unproved Windows candidates; no code/port/toolchain/Windows checks. Independent Spec and Standards design reviews APPROVE `b9d91c098` without findings; ADR acceptance and native proof pending.
 - Slice 1 PR #146 and slice 2 PR #149 remain historical: 13/20 default Windows cross typechecks, productdb 43 Unix errors + xtask 2; own ICO delivered. No link/binary/run/native acceptance or Windows support. No historical checks rerun.

@@ -1,6 +1,31 @@
 # OWN-01 — Owner decisions and deferred items
 
-**Status:** Decisions recorded; remaining evidence and owner review pending. Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is the [ledger](../status/LEDGER.md).
+**Status:** Decisions recorded (latest: 29 November 2026, grilling round 1); remaining evidence and owner review pending. Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is the [ledger](../status/LEDGER.md).
+
+## Decisions recorded - 29 November 2026
+
+Source: owner collective answer "alles Empfehlung" to a ten-question grilling
+round (round 1). Each row is an accepted decision; none of it is implemented
+behaviour unless stated, and none authorises bus or device writes, a release, a
+Beta start or a deployment. REL-01/Beta stays paused until explicit owner release.
+
+| Q | Topic | Decision (accepted) | Reopen when |
+| --- | --- | --- | --- |
+| Q1 | REL-01 / B-01 catalogue | 19-criterion catalogue accepted; recorded as [ADR-0193](../adr/0193-beta-exit-catalogue-accepted-with-q2-q5-amendments.md) (earlier acceptance: ADR-0178). REL-01 stays the checklist; criteria change only via Q2-Q5. | New owner decision |
+| Q2 | B-11 ETS 5.7 | Three public samples suffice for Beta; supported ETS versions go in the release notes (not yet written). | Evidence contradicts it, e.g. #7 reporter project fails |
+| Q3 | B-06 System-2 | Ships as experimental; no further root-cause hunt. | New field evidence or a new owner decision |
+| Q4 | B-05/B-08 families | Simulator-only families allowed, each visibly labelled per family; anything outside the list stays rejected with a reason. The list is not yet written. | New owner decision |
+| Q5 | B-18 Docker channel | Prerelease channel `next`; `latest` follows only the newest verified Stable from the first Stable on; during Beta the Alpha rule applies. No workflow change made. | New owner decision |
+| Q6 | Docker signing | Design of 27 October accepted; implementation only at Stable preparation. No keys, logins or publication now. | Stable preparation starts |
+| Q7 | Website / Evolution Story privacy | A review copy is prepared as its own package; Should, no Beta blocker. No publication approval. | Review copy exists and is reviewed |
+| Q8 | WP-12 / KL-186 consent | No consent now; WP-12 stays Blocked; B-08 is handled via Q4. | New named consent (device + operation) |
+| Q9 | GATE-01 | Stays parked; first package of Beta preparation (B-16: two green `--full` runs). | Owner releases Beta preparation |
+| Q10 | LS-02 Reko | Owner approves finishing branch `work/reko-catalogue-20261115` and merging to main (review + package gate). Release and deployment stay separate approvals. Repo check on 29 November: `c079ec8d6` (merged from that branch) is already an ancestor of main and no such branch is present locally; see [LS-02](LS-02-online-catalogue.md). | Remaining branch work is identified |
+
+Cleared pending lines: Docker signing approval (Q6), website privacy copy
+(Q7, now a review-copy package), WP-12/KL-186 consent (Q8: none now), GATE-01
+(Q9: stays parked). Still open from round 1: SmartSensor bootloader follow-up,
+WP-42 Q15 pixel preview, WP-07 write scope beyond the witness.
 
 ## Decision recorded — 26 November 2026 (WP-50 Slice 3a docs only)
 
@@ -277,7 +302,7 @@ These decisions are not delivery evidence or blanket execution authority.
   covers identity, verification and recovery before the first stable release.
   Design preparation is complete; approval, implementation and operational
   acceptance remain pending. No key creation, external login, image publication
-  or retrospective Alpha 17 change is authorised.
+  or retrospective Alpha 17 change is authorised. *29 November 2026 (Q6): the design is accepted and implementation waits for Stable preparation.*
 - Scheduled Docker base-image rebuilds remain deferred; reconsider before the
   first stable release. No automatic republication or silent version-tag reuse.
 - Docker `latest`: from the first stable release, follow only the newest verified
@@ -302,7 +327,8 @@ live Docker Hub verification.
   2026 (defaults v3, observation-supported hypothesis); defining evidence is still
   absent. Other import/model and hardware evidence boundaries are unchanged.
 - Website / Evolution Story privacy acceptance requires a concrete review copy;
-  no blanket privacy approval was given. Optional WebKit evidence remains open.
+  no blanket privacy approval was given. *29 November 2026 (Q7): the review copy
+  is prepared as its own package; Should, no Beta blocker.* Optional WebKit evidence remains open.
 - A public research summary still needs its confidentiality/provenance review;
   publication after that review was approved on 8 November 2026. The originals
   stay private.

@@ -8,6 +8,13 @@ tests. It ships in Alpha 23 as an optional, manual source beside the accepted
 file-based workflow (tested with local fixtures, not the live provider); deployment remains a
 separate authorization.
 
+**Owner decision 29 November 2026 (round 1, Q10):** finish branch
+`work/reko-catalogue-20261115` and merge it to main after review and the package
+gate; release and deployment stay separate approvals. Repo check on that date:
+`c079ec8d6` from that branch is already an ancestor of main (see above) and no
+such branch exists locally, so whether remaining branch work exists is
+unconfirmed; this file does not claim new work beyond the delivered state.
+
 **Ledger:** `FUTURE-05`; per-ID status of record is the
 [ledger](../status/LEDGER.md). Not listed in [OPEN_WORK](../OPEN_WORK.md): the row left
 the list on 20 November 2026 when this package closed; a stale-base merge re-added it

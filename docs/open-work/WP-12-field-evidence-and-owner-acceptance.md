@@ -2,7 +2,7 @@
 
 **Status:** Blocked: consent — **owner decision 20 November 2026 (third round):
 no further consents will be granted**; reopens only on a new, specifically
-named consent (device + operation). Listed in [OPEN_WORK](../OPEN_WORK.md);
+named consent (device + operation). Re-confirmed 29 November 2026 (round 1, Q8): no consent now; B-08 is handled through the declared family list (Q4). Listed in [OPEN_WORK](../OPEN_WORK.md);
 per-ID status of record is the [ledger](../status/LEDGER.md).
 
 ## Task

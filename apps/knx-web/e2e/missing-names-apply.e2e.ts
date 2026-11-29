@@ -152,7 +152,7 @@ test("WP-51.4b: Apply names the device everywhere with its address, Undo restore
   expect(f.unexpected).toEqual([]);
 });
 
-test("WP-51.4b: a session-only project shows the save notice before and after the preview", async ({ page }) => {
+test("WP-51.4b: a session-only project shows the save notice with the preview and after Apply", async ({ page }) => {
   const f = await fixture(page, { persistence: "session-only", mode: "apply" });
   const dialog = await selectAndPreview(page);
   const notice = dialog.locator("[data-session-only]");

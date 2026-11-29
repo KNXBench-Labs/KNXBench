@@ -14,7 +14,8 @@ export function target(kind: NameTargetKind, id: number): NameTargetId {
 export function proposal(kind: NameTargetKind, id: number, name: string | null,
   overrides: Partial<{ duplicate_label: boolean; identity: MissingNameProposal["candidate"]["identity_status"];
     occurrence: number; max: number; origin: MissingNameProposal["provenance"]["origin"];
-    gaps: MissingNameProposal["provenance"]["gaps"]; context: Partial<MissingNameProposal["candidate"]["context"]> }> = {},
+    gaps: MissingNameProposal["provenance"]["gaps"];
+    sources: MissingNameProposal["provenance"]["sources"]; context: Partial<MissingNameProposal["candidate"]["context"]> }> = {},
 ): MissingNameProposal {
   return {
     candidate: {
@@ -24,7 +25,7 @@ export function proposal(kind: NameTargetKind, id: number, name: string | null,
     },
     proposed_name: name,
     provenance: { origin: overrides.origin ?? (name === null ? "manual_required" : "automatic"),
-      sources: name === null ? [] : [{ kind: "ets_id", source_target: null, value: "x" }],
+      sources: overrides.sources ?? (name === null ? [] : [{ kind: "topology_address", source_target: null, value: "x" }]),
       gaps: overrides.gaps ?? [], derived_from_automatic: false },
     duplicate_label: overrides.duplicate_label ?? false,
   } satisfies MissingNameProposal;

@@ -39,11 +39,13 @@ export type MissingNameCandidate = Readonly<{
   context: CandidateContext;
 }>;
 export type NameOrigin = "automatic" | "manual" | "manual_required";
-export type EvidenceContribution = Readonly<{ kind: string; source_target: NameTargetId | null; value: string }>;
+/** The server's `EvidenceSourceKind`: which input a proposal used or lacks. */
+export type EvidenceSourceKind = "project_descriptive_text" | "installation_descriptive_text" | "building_part_type" | "building_part_number" | "building_location_path" | "product_designation" | "device_description" | "topology_address" | "group_range_span" | "group_address_description" | "function_context" | "function_member_context" | "com_object_text" | "parent_name";
+export type EvidenceContribution = Readonly<{ kind: EvidenceSourceKind; source_target: NameTargetId | null; value: string }>;
 export type EvidenceGap = Readonly<
-  | { gap: "missing"; kind: string; detail: string }
-  | { gap: "ambiguous"; kind: string; detail: string; candidates: readonly string[] }
-  | { gap: "insufficient"; kind: string; detail: string }
+  | { gap: "missing"; kind: EvidenceSourceKind; detail: string }
+  | { gap: "ambiguous"; kind: EvidenceSourceKind; detail: string; candidates: readonly string[] }
+  | { gap: "insufficient"; kind: EvidenceSourceKind; detail: string }
   | { gap: "unselected_parent"; parent: NameTargetId }>;
 export type NameProvenance = Readonly<{ origin: NameOrigin; sources: readonly EvidenceContribution[];
   gaps: readonly EvidenceGap[]; derived_from_automatic: boolean }>;

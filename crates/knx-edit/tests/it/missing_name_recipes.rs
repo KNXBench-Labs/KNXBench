@@ -947,3 +947,362 @@ fn device_location_and_topology_must_share_installation_in_either_order() {
         manual(&row(&p, &evidence(), NameTargetId::Device(1)));
     }
 }
+
+// WP-51.4m: per-recipe absent inputs, contradictory evidence and exact provenance (Q10–Q12/Q15).
+
+fn missing_kinds(r: &MissingNameProposal) -> Vec<EvidenceSourceKind> {
+    r.provenance
+        .gaps
+        .iter()
+        .filter_map(|g| match g {
+            EvidenceGap::Missing { kind, .. } => Some(*kind),
+            _ => None,
+        })
+        .collect()
+}
+fn blockers(r: &MissingNameProposal) -> Vec<&EvidenceGap> {
+    r.provenance
+        .gaps
+        .iter()
+        .filter(|g| !matches!(g, EvidenceGap::Missing { .. }))
+        .collect()
+}
+fn sources(r: &MissingNameProposal) -> Vec<(EvidenceSourceKind, &str)> {
+    r.provenance
+        .sources
+        .iter()
+        .map(|s| (s.kind, s.value.as_str()))
+        .collect()
+}
+fn ga_dpt(p: &mut Project) {
+    p.installations[0].group_addresses[0].declared_dpt = Override::Value(Resolved {
+        value: DptRef {
+            main: 1,
+            sub: Some(1),
+        },
+        layer: Layer::Instance,
+    });
+}
+
+#[test]
+fn q10_device_without_any_basis_is_manual_and_names_each_missing_input() {
+    use EvidenceSourceKind as E;
+    for description in [None, Some("   ".to_string())] {
+        let mut p = fixture();
+        p.installations[0].buildings[1].devices.clear();
+        p.devices.get_mut(DeviceId(1)).unwrap().description = description;
+        let r = row(&p, &[], NameTargetId::Device(1));
+        manual(&r);
+        assert!(sources(&r).is_empty(), "{:?}", r.provenance);
+        assert!(blockers(&r).is_empty(), "{:?}", r.provenance);
+        assert_eq!(
+            missing_kinds(&r),
+            vec![
+                E::ProductDesignation,
+                E::BuildingLocationPath,
+                E::DeviceDescription
+            ]
+        );
+    }
+}
+
+#[test]
+fn q10_location_alone_never_names_a_device_and_leaves_no_location_source() {
+    use EvidenceSourceKind as E;
+    let mut p = fixture();
+    p.devices.get_mut(DeviceId(1)).unwrap().description = None;
+    let r = row(&p, &[], NameTargetId::Device(1));
+    manual(&r);
+    assert!(sources(&r).is_empty(), "{:?}", r.provenance);
+    assert_eq!(
+        missing_kinds(&r),
+        vec![E::ProductDesignation, E::DeviceDescription]
+    );
+}
+
+#[test]
+fn q10_exact_sources_for_full_recipe_and_product_alone() {
+    use EvidenceSourceKind as E;
+    let p = fixture();
+    let r = row(&p, &evidence(), NameTargetId::Device(1));
+    assert_eq!(
+        r.proposed_name.as_deref(),
+        Some("House / Kitchen – Actuator")
+    );
+    assert!(r.provenance.gaps.is_empty(), "{:?}", r.provenance);
+    assert_eq!(
+        sources(&r),
+        vec![
+            (E::ProductDesignation, "Actuator"),
+            (E::ParentName, "House"),
+            (E::ParentName, "Kitchen"),
+            (E::BuildingLocationPath, "House / Kitchen"),
+        ]
+    );
+    let mut p = fixture();
+    p.installations[0].buildings[1].devices.clear();
+    let r = row(&p, &evidence(), NameTargetId::Device(1));
+    assert_eq!(r.proposed_name.as_deref(), Some("Actuator"));
+    // The existing description is not mixed into a product-based name.
+    assert_eq!(sources(&r), vec![(E::ProductDesignation, "Actuator")]);
+    assert_eq!(missing_kinds(&r), vec![E::BuildingLocationPath]);
+}
+
+#[test]
+fn q10_unclear_or_mismatched_product_evidence_blocks_the_description_fallback() {
+    let p = fixture();
+    for case in 0..3 {
+        let mut e = evidence();
+        let MissingNameEvidence::ResolvedProduct {
+            program_ref,
+            product_text,
+            association,
+            ..
+        } = &mut e[2]
+        else {
+            unreachable!()
+        };
+        match case {
+            0 => *association = TextAssociation::Unclear,
+            1 => *program_ref = "M-TEST_HP-2".into(),
+            _ => *product_text = "   ".into(),
+        }
+        let r = row(&p, &e, NameTargetId::Device(1));
+        if case == 2 {
+            // A blank product text is absent evidence: the description fallback applies.
+            assert_eq!(r.proposed_name.as_deref(), Some("Device description"));
+            assert!(missing_kinds(&r).contains(&EvidenceSourceKind::ProductDesignation));
+        } else {
+            sole_refusal(&r, EvidenceSourceKind::ProductDesignation);
+            assert!(sources(&r).is_empty(), "{:?}", r.provenance);
+        }
+    }
+}
+
+#[test]
+fn q11_dpt_alone_is_manual_and_never_appears_as_a_source() {
+    use EvidenceSourceKind as E;
+    for description in [None, Some(" ".to_string())] {
+        let mut p = fixture();
+        p.functions[1].members.clear();
+        p.installations[0].group_addresses[0].description = description;
+        ga_dpt(&mut p);
+        let r = row(&p, &[], NameTargetId::GroupAddress(1));
+        manual(&r);
+        assert!(sources(&r).is_empty(), "{:?}", r.provenance);
+        assert!(blockers(&r).is_empty(), "{:?}", r.provenance);
+        assert_eq!(
+            missing_kinds(&r),
+            vec![E::FunctionContext, E::GroupAddressDescription]
+        );
+        let text = format!("{:?}", r.provenance);
+        assert!(
+            !text.contains("1.001") && !text.contains("DptRef"),
+            "{text}"
+        );
+    }
+    // A DPT beside a complete context changes nothing: the context alone names the GA.
+    let mut p = fixture();
+    ga_dpt(&mut p);
+    exact(
+        &p,
+        &[],
+        NameTargetId::GroupAddress(1),
+        "House / Kitchen – Light – SwitchOnOff",
+    );
+}
+
+#[test]
+fn q11_conflicting_location_context_is_manual_even_with_a_description() {
+    let mut p = fixture();
+    let mut hall = part(102, "Hall", BuildingPartType::Corridor);
+    hall.parent = Some(BuildingPartId(100));
+    p.installations[0].buildings[0].children.push(hall.id);
+    p.installations[0].buildings.push(hall);
+    let mut f = p.functions[1].clone();
+    f.id = FunctionId(3);
+    f.location = BuildingPartId(102);
+    f.members[0].id = FunctionMemberId(2);
+    p.functions.push(f);
+    let r = row(&p, &evidence(), NameTargetId::GroupAddress(1));
+    sole_refusal(&r, EvidenceSourceKind::FunctionContext);
+    let Some(EvidenceGap::Ambiguous { candidates, .. }) = blockers(&r).first().copied() else {
+        panic!("{:?}", r.provenance)
+    };
+    assert_eq!(
+        candidates,
+        &vec![
+            "House / Hall – Light – SwitchOnOff".to_string(),
+            "House / Kitchen – Light – SwitchOnOff".to_string()
+        ]
+    );
+}
+
+#[test]
+fn q11_identical_contexts_from_two_memberships_are_unambiguous() {
+    let mut p = fixture();
+    let mut f = p.functions[1].clone();
+    f.id = FunctionId(3);
+    f.members[0].id = FunctionMemberId(2);
+    p.functions.push(f);
+    exact(
+        &p,
+        &[],
+        NameTargetId::GroupAddress(1),
+        "House / Kitchen – Light – SwitchOnOff",
+    );
+}
+
+#[test]
+fn q12_building_part_uses_actual_number_and_type_only() {
+    use EvidenceSourceKind as E;
+    let mut p = fixture();
+    // The room's devices, functions and parent never turn into a room purpose.
+    p.installations[0].buildings[1].name.clear();
+    let r = row(&p, &evidence(), NameTargetId::BuildingPart(101));
+    assert_eq!(r.proposed_name.as_deref(), Some("7 Room"));
+    assert!(r.provenance.gaps.is_empty(), "{:?}", r.provenance);
+    assert_eq!(
+        sources(&r),
+        vec![(E::BuildingPartNumber, "7"), (E::BuildingPartType, "Room")]
+    );
+    for number in [None, Some(String::new()), Some(" \t".to_string())] {
+        p.installations[0].buildings[1].number = number;
+        let r = row(&p, &evidence(), NameTargetId::BuildingPart(101));
+        manual(&r);
+        assert!(sources(&r).is_empty(), "{:?}", r.provenance);
+        assert!(blockers(&r).is_empty(), "{:?}", r.provenance);
+        assert_eq!(missing_kinds(&r), vec![E::BuildingPartNumber]);
+    }
+}
+
+#[test]
+fn q15_topology_and_range_names_cite_only_the_actual_address() {
+    use EvidenceSourceKind as E;
+    let mut p = fixture();
+    p.installations[0].topology.areas[0].address = 0;
+    p.installations[0].topology.lines[0].address = 0;
+    let before = p.clone();
+    for (target, expected) in [
+        (NameTargetId::Area(1), "Area 0"),
+        (NameTargetId::Line(1), "Line 0.0"),
+    ] {
+        let r = row(&p, &[], target);
+        assert_eq!(r.proposed_name.as_deref(), Some(expected));
+        assert_eq!(sources(&r), vec![(E::TopologyAddress, expected)]);
+        assert!(r.provenance.gaps.is_empty(), "{:?}", r.provenance);
+    }
+    assert_eq!(p, before, "topology addresses are never altered");
+    let mut p = fixture();
+    let range = &mut p.installations[0].group_ranges[0];
+    range.start = GroupAddress::from_raw(0x0A00); // 1/2/0
+    range.end = GroupAddress::from_raw(0x0A3F); // 1/2/63
+    p.installations[0].group_addresses[0].address = GroupAddress::from_raw(0x0A01);
+    for (style, expected) in [
+        (GroupAddressStyle::TwoLevel, "1/512–1/575"),
+        (GroupAddressStyle::ThreeLevel, "1/2/0–1/2/63"),
+    ] {
+        p.info.group_address_style = style;
+        let r = row(&p, &[], NameTargetId::GroupRange(1));
+        assert_eq!(r.proposed_name.as_deref(), Some(expected));
+        assert_eq!(sources(&r), vec![(E::GroupRangeSpan, expected)]);
+    }
+}
+
+#[test]
+fn q15_project_and_installation_need_clearly_associated_text_never_ids() {
+    use EvidenceSourceKind as E;
+    let mut p = fixture();
+    p.info.project_id = "P-0512".into();
+    p.info.project_number = Some("2026-17".into());
+    let r = row(&p, &[], NameTargetId::Project);
+    manual(&r);
+    assert_eq!(missing_kinds(&r), vec![E::ProjectDescriptiveText]);
+    assert!(sources(&r).is_empty());
+    let r = row(&p, &[], NameTargetId::Installation(0));
+    manual(&r);
+    assert_eq!(missing_kinds(&r), vec![E::InstallationDescriptiveText]);
+    // Text of another installation and blank text are not associated evidence.
+    let e = vec![
+        MissingNameEvidence::InstallationDescription {
+            installation: 5,
+            text: "East wing".into(),
+            association: TextAssociation::Confirmed,
+        },
+        MissingNameEvidence::InstallationDescription {
+            installation: 0,
+            text: "  ".into(),
+            association: TextAssociation::Confirmed,
+        },
+        MissingNameEvidence::ProjectDescription {
+            text: "".into(),
+            association: TextAssociation::Confirmed,
+        },
+    ];
+    let r = row(&p, &e, NameTargetId::Installation(0));
+    manual(&r);
+    assert_eq!(missing_kinds(&r), vec![E::InstallationDescriptiveText]);
+    let r = row(&p, &e, NameTargetId::Project);
+    manual(&r);
+    assert_eq!(missing_kinds(&r), vec![E::ProjectDescriptiveText]);
+    // An unclear project text blocks even beside a confirmed one.
+    let e = vec![
+        MissingNameEvidence::ProjectDescription {
+            text: "Building renovation".into(),
+            association: TextAssociation::Confirmed,
+        },
+        MissingNameEvidence::ProjectDescription {
+            text: "Building renovation".into(),
+            association: TextAssociation::Unclear,
+        },
+    ];
+    sole_refusal(
+        &row(&p, &e, NameTargetId::Project),
+        E::ProjectDescriptiveText,
+    );
+    let r = row(&p, &evidence(), NameTargetId::Project);
+    assert_eq!(
+        sources(&r),
+        vec![(E::ProjectDescriptiveText, "Building renovation")]
+    );
+}
+
+#[test]
+fn q15_function_uses_only_its_own_descriptive_text() {
+    use EvidenceSourceKind as E;
+    let mut p = fixture();
+    p.functions[0].details.description = None;
+    p.functions[0].details.comment = Some("Kitchen lighting".into());
+    exact(&p, &[], NameTargetId::Function(1), "Kitchen lighting");
+    p.functions[0].details.description = Some("Kitchen lighting".into());
+    let r = row(&p, &[], NameTargetId::Function(1));
+    assert_eq!(r.proposed_name.as_deref(), Some("Kitchen lighting"));
+    assert_eq!(sources(&r), vec![(E::FunctionContext, "Kitchen lighting")]);
+    // Member labels/roles, location and number are no function name.
+    p.functions[0].details.description = None;
+    p.functions[0].details.comment = Some(" ".into());
+    p.functions[0].details.number = Some("4".into());
+    p.functions[0].members.push(FunctionMember {
+        id: FunctionMemberId(9),
+        source: src(),
+        group_address: GroupAddressId(1),
+        name: "Switch".into(),
+        role: Some("SwitchOnOff".into()),
+    });
+    let r = row(&p, &[], NameTargetId::Function(1));
+    manual(&r);
+    assert!(sources(&r).is_empty(), "{:?}", r.provenance);
+    assert_eq!(missing_kinds(&r), vec![E::FunctionContext]);
+}
+
+#[test]
+fn q11_refused_membership_blocks_the_description_fallback_without_sources() {
+    let mut p = fixture();
+    let mut twin = p.functions[1].clone();
+    twin.members.clear();
+    p.functions.push(twin);
+    p.functions[1].details.name.clear();
+    let r = row(&p, &evidence(), NameTargetId::GroupAddress(1));
+    sole_refusal(&r, EvidenceSourceKind::FunctionContext);
+    assert!(sources(&r).is_empty(), "{:?}", r.provenance);
+}

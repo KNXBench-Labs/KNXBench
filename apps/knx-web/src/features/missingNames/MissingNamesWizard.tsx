@@ -21,7 +21,7 @@ import { useGroupAddressFormat } from "../../gaNotation";
 import { isProjectSaving, projectSavingMessage } from "../../projectSaving";
 import {
   applyMissingNames, cancelMissingNames, isStaleMissingName, MAX_MISSING_NAME_SELECTION, MISSING_NAME_PAGE_SIZE,
-  previewMissingNames, reevaluateMissingNames, scanMissingNames, targetKey, type EvidenceGap, type MissingNameBinding,
+  previewMissingNames, reevaluateMissingNames, scanMissingNames, targetKey, type EvidenceGap, type EvidenceSourceKind, type MissingNameBinding,
   type MissingNamePreview, type MissingNameProposal, type MissingNameRefusal, type MissingNameScan, type NameTargetId,
   type NameTargetKind,
 } from "./client";
@@ -62,6 +62,23 @@ const ORIGIN_LABELS = {
   manual: "missingNames.origin.manual",
   manual_required: "missingNames.origin.manual_required",
 } as const;
+
+const EVIDENCE_LABELS = {
+  project_descriptive_text: "missingNames.evidence.project_descriptive_text",
+  installation_descriptive_text: "missingNames.evidence.installation_descriptive_text",
+  building_part_type: "missingNames.evidence.building_part_type",
+  building_part_number: "missingNames.evidence.building_part_number",
+  building_location_path: "missingNames.evidence.building_location_path",
+  product_designation: "missingNames.evidence.product_designation",
+  device_description: "missingNames.evidence.device_description",
+  topology_address: "missingNames.evidence.topology_address",
+  group_range_span: "missingNames.evidence.group_range_span",
+  group_address_description: "missingNames.evidence.group_address_description",
+  function_context: "missingNames.evidence.function_context",
+  function_member_context: "missingNames.evidence.function_member_context",
+  com_object_text: "missingNames.evidence.com_object_text",
+  parent_name: "missingNames.evidence.parent_name",
+} as const satisfies Record<EvidenceSourceKind, string>;
 
 type Problem = { lead: string; detail: string | null };
 
@@ -260,7 +277,12 @@ export default function MissingNamesWizard(props: {
     if (gap.gap === "unselected_parent") return t("missingNames.gap.unselectedParent", { parent: targetKey(gap.parent) });
     const key = gap.gap === "missing" ? "missingNames.gap.missing" : gap.gap === "ambiguous" ? "missingNames.gap.ambiguous"
       : "missingNames.gap.insufficient";
-    return t(key, { detail: gap.detail });
+    return t(key, { kind: evidenceLabel(gap.kind), detail: gap.detail });
+  }
+
+  /** Names the evidence input; a kind unknown to this client stays visible as sent. */
+  function evidenceLabel(kind: EvidenceSourceKind): string {
+    return Object.hasOwn(EVIDENCE_LABELS, kind) ? t(EVIDENCE_LABELS[kind]) : kind;
   }
 
   function contextParts(item: MissingNameProposal): string[] {
@@ -302,10 +324,11 @@ export default function MissingNamesWizard(props: {
         </p>
         <p className="missing-names-meta">
           <span>{t(ORIGIN_LABELS[origin])}</span>
-          {sources.map((source, index) => <span key={index}>{`${source.kind}: ${source.value}`}</span>)}
+          {sources.map((source, index) => <span key={index} data-missing-source={source.kind}>
+            {t("missingNames.source", { kind: evidenceLabel(source.kind), value: source.value })}</span>)}
         </p>
         {gaps.length > 0 && <ul className="missing-names-gaps">
-          {gaps.map((gap, index) => <li key={index}>{gapText(gap)}</li>)}</ul>}
+          {gaps.map((gap, index) => <li key={index} data-missing-gap={gap.gap}>{gapText(gap)}</li>)}</ul>}
         {identity.status === "duplicate_id" && <p className="missing-names-note">{t("missingNames.identity.duplicate", { count: identity.occurrences })}</p>}
         {identity.status === "invalid_zero_id" && <p className="missing-names-note">{t("missingNames.identity.zero")}</p>}
         {draft?.recheck === "updated" && <p className="missing-names-note" data-recheck="updated">{t("missingNames.recheck.updated")}</p>}

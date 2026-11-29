@@ -461,6 +461,10 @@ impl Recipe<'_> {
                     )
                 } else {
                     self.sources.truncate(location_sources_start);
+                    if self.blocked {
+                        // Refused product/location evidence: a fallback could only add dead sources.
+                        return None;
+                    }
                     self.text(
                         E::DeviceDescription,
                         c.target,
@@ -580,6 +584,9 @@ impl Recipe<'_> {
                 E::FunctionContext,
                 "no complete function/role/location context",
             );
+            if self.blocked {
+                return None;
+            }
             self.text(
                 E::GroupAddressDescription,
                 target,

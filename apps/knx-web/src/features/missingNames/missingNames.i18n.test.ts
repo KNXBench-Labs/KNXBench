@@ -13,7 +13,7 @@ const slice = (catalogue: Catalogue) => Object.entries(catalogue).filter(([key])
 const EN = Object.fromEntries(slice(en));
 const DE = Object.fromEntries(slice(de));
 // Language-neutral text that is legitimately the same in English and German.
-const SAME_IN_BOTH = new Set(["missingNames.stableId"]);
+const SAME_IN_BOTH = new Set(["missingNames.stableId", "missingNames.source"]);
 const placeholders = (text: string) => (text.match(/\{[A-Za-z0-9_]+\}/g) ?? []).slice().sort().join("|");
 
 describe("missing-names translations (WP-51.4l)", () => {

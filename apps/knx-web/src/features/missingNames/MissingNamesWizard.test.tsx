@@ -430,3 +430,97 @@ describe("MissingNamesWizard", () => {
     expect(keys.filter((key) => !(key in de))).toEqual([]);
   });
 });
+
+// WP-51.4m: recipe outcomes as the server sends them (details are the server's own text).
+const NO_TEXT = "no associated nonblank text";
+const RECIPE_ITEMS = [
+  proposal("project", 0, null, { gaps: [{ gap: "missing", kind: "project_descriptive_text", detail: NO_TEXT }] }),
+  proposal("building_part", 101, "7 Room", { sources: [
+    { kind: "building_part_number", source_target: target("building_part", 101), value: "7" },
+    { kind: "building_part_type", source_target: target("building_part", 101), value: "Room" }] }),
+  proposal("building_part", 102, null, { gaps: [{ gap: "missing", kind: "building_part_number", detail: NO_TEXT }] }),
+  proposal("area", 1, "Area 3", { sources: [{ kind: "topology_address", source_target: target("area", 1), value: "Area 3" }] }),
+  proposal("group_range", 1, "1/0–1/255", { sources: [
+    { kind: "group_range_span", source_target: target("group_range", 1), value: "1/0–1/255" }] }),
+  proposal("device", 1, null, { gaps: [
+    { gap: "missing", kind: "product_designation", detail: NO_TEXT },
+    { gap: "missing", kind: "building_location_path", detail: "device has no location" },
+    { gap: "missing", kind: "device_description", detail: NO_TEXT }] }),
+  proposal("device", 2, "Actuator", {
+    sources: [{ kind: "product_designation", source_target: target("device", 2), value: "Actuator" }],
+    gaps: [{ gap: "missing", kind: "building_location_path", detail: "device has no location" }] }),
+  proposal("group_address", 1, null, { gaps: [
+    { gap: "missing", kind: "function_context", detail: "no complete function/role/location context" },
+    { gap: "missing", kind: "group_address_description", detail: NO_TEXT }] }),
+  proposal("group_address", 2, null, { gaps: [{ gap: "ambiguous", kind: "function_context", detail: "contradictory evidence",
+    candidates: ["House / Kitchen – Light – SwitchOnOff", "House / Kitchen – Heating – SwitchOnOff"] }] }),
+];
+const entry = (kind: string, index = 0) => panel().querySelectorAll<HTMLElement>(`[data-missing-group="${kind}"] li.missing-names-entry`)[index]!;
+const gapLines = (kind: string, index = 0) => [...entry(kind, index).querySelectorAll("[data-missing-gap]")].map((gap) => gap.textContent);
+const sourceLines = (kind: string, index = 0) => [...entry(kind, index).querySelectorAll("[data-missing-source]")]
+  .map((source) => source.textContent!.trim());
+
+describe("MissingNamesWizard recipe provenance and gaps (WP-51.4m)", () => {
+  it("names every missing or ambiguous input and every contributing source in English", async () => {
+    client.scanMissingNames.mockResolvedValue(scan(RECIPE_ITEMS));
+    await render();
+    // Q10: no usable basis — manual input, each missing input named on its own line.
+    expect(nameInput("device").value).toBe("");
+    expect(nameInput("device").placeholder).toBe("Type a name");
+    expect(entry("device").textContent).toContain("No proposal: type a name");
+    expect(sourceLines("device")).toEqual([]);
+    expect(gapLines("device")).toEqual(["Missing: Product designation (no associated nonblank text)",
+      "Missing: Location (device has no location)", "Missing: Device description (no associated nonblank text)"]);
+    // Q10: product alone without a location, with the missing location still shown.
+    expect(nameInput("device", 1).value).toBe("Actuator");
+    expect(entry("device", 1).textContent).toContain("Proposed from the project");
+    expect(sourceLines("device", 1)).toEqual(["Product designation: Actuator"]);
+    expect(gapLines("device", 1)).toEqual(["Missing: Location (device has no location)"]);
+    // Q11: DPT alone is no basis; conflicting context is manual and says so.
+    expect(nameInput("group_address").value).toBe("");
+    expect(gapLines("group_address")).toEqual(["Missing: Function context (no complete function/role/location context)",
+      "Missing: Group address description (no associated nonblank text)"]);
+    expect(nameInput("group_address", 1).value).toBe("");
+    expect(entry("group_address", 1).textContent).toContain("No proposal: type a name");
+    expect(gapLines("group_address", 1)).toEqual(["Ambiguous: Function context (contradictory evidence)"]);
+    // Q12: number plus type, or manual when the number is missing.
+    expect(nameInput("building_part").value).toBe("7 Room");
+    expect(sourceLines("building_part")).toEqual(["Building part number: 7", "Building part type: Room"]);
+    expect(gapLines("building_part")).toEqual([]);
+    expect(nameInput("building_part", 1).value).toBe("");
+    expect(gapLines("building_part", 1)).toEqual(["Missing: Building part number (no associated nonblank text)"]);
+    // Q15: address-derived names and the manual project name.
+    expect(sourceLines("area")).toEqual(["Topology address: Area 3"]);
+    expect(sourceLines("group_range")).toEqual(["Range span: 1/0–1/255"]);
+    expect(nameInput("project").value).toBe("");
+    expect(gapLines("project")).toEqual(["Missing: Project description (no associated nonblank text)"]);
+    // Raw wire identifiers never reach the user.
+    expect(panel().textContent).not.toMatch(/product_designation|function_context|building_part_number|topology_address/);
+  });
+
+  it("names the inputs in German as well", async () => {
+    saveUiLanguage(settingsStorage, "de");
+    client.scanMissingNames.mockResolvedValue(scan(RECIPE_ITEMS));
+    await render();
+    expect(nameInput("device").placeholder).toBe("Namen eingeben");
+    expect(entry("device").textContent).toContain("Kein Vorschlag: Namen eingeben");
+    expect(gapLines("device")).toEqual(["Fehlt: Produktbezeichnung (no associated nonblank text)",
+      "Fehlt: Ort (device has no location)", "Fehlt: Gerätebeschreibung (no associated nonblank text)"]);
+    expect(sourceLines("device", 1)).toEqual(["Produktbezeichnung: Actuator"]);
+    expect(gapLines("group_address")).toEqual(["Fehlt: Funktionskontext (no complete function/role/location context)",
+      "Fehlt: Gruppenadressbeschreibung (no associated nonblank text)"]);
+    expect(gapLines("group_address", 1)).toEqual(["Mehrdeutig: Funktionskontext (contradictory evidence)"]);
+    expect(sourceLines("building_part")).toEqual(["Gebäudeteilnummer: 7", "Gebäudeteiltyp: Room"]);
+    expect(gapLines("building_part", 1)).toEqual(["Fehlt: Gebäudeteilnummer (no associated nonblank text)"]);
+    expect(sourceLines("area")).toEqual(["Topologieadresse: Area 3"]);
+    expect(sourceLines("group_range")).toEqual(["Bereichsspanne: 1/0–1/255"]);
+    expect(gapLines("project")).toEqual(["Fehlt: Projektbeschreibung (no associated nonblank text)"]);
+  });
+
+  it("keeps an evidence kind this client does not know visible as sent", async () => {
+    const unknown = { kind: "future_kind", source_target: null, value: "v" } as unknown as MissingNameProposal["provenance"]["sources"][number];
+    client.scanMissingNames.mockResolvedValue(scan([proposal("area", 1, "Area 3", { sources: [unknown] })]));
+    await render();
+    expect(sourceLines("area")).toEqual(["future_kind: v"]);
+  });
+});

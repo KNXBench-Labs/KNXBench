@@ -308,7 +308,7 @@ fixtures and simulated/offline workflows. No row has been executed for intake.
 | [x] | `.knxdb` apply, save/close/reopen, Undo/Redo and reopen after Undo | Exact names and existing native working history survive; Undo restores the exact original empty/whitespace names and no unrelated values change. Evidence (persistence mechanics for the Room/Floor fixture only, not every building kind): `http_missing_names_persist::native_knxdb_all_q9_names_survive_reopen_before_undo_then_undo_redo_reopen_exactly` (HTTP; reopen before Undo, Undo after reopen, save, reopen, Redo persisted; whole-project equality incl. excluded fields). |
 | [x] | Imported session without native target, then Save As and reopen | Clear session-only/save notice; names and Undo work in-session, become native on explicit save; original `.knxproj` untouched. Evidence: `missing-names.native.ts` session-only cases (real server, en 1440px and de 400px): the `[data-session-only]` notice text, Apply, Undo (blank state, all consumers unnamed, `.knxproj` SHA unchanged), Redo, Save As, reopen as `.knxdb` with every name present; server side `http_missing_names_persist::session_only_knxproj_apply_save_as_knxdb_reopen_keeps_names_and_knxproj_bytes` and `http_missing_names::session_only_knxproj_apply_and_undo_leave_knxproj_byte_identical`. |
 | [x] | Topology, device list/editor, GA assignment/selection after Apply and Undo | All Q2 consumers display the same device name and identifiable physical address; IDs, addresses, assignments, parameters and programming state unchanged. Evidence: `missing-names.native.ts` (real server, en 1440px and de 400px; native `.knxdb` cases) `expectConsumers` after Later, Apply, Undo, reopen and Undo after reopen: Topology node, device list row, device editor, GA member row and add-member picker show the label with `1.1.7`; `structure()` compares a name-free `/api/project` snapshot (IDs, addresses, GA links, parameters, programming state). Scope: the fictional single-device project only. |
-| [ ] | Keyboard-only and real-browser focus, narrow viewport, translations | Named dialog; usable selection/edit/confirm controls and error focus; Tab stays in dialog, Escape closes the appropriate level without applying, focus returns to a surviving trigger; content/actions remain reachable without clipped context, no untranslated new messages. |
+| [x] | Keyboard-only and real-browser focus, narrow viewport, translations | Named dialog; usable selection/edit/confirm controls and error focus; Tab stays in dialog, Escape closes the appropriate level without applying, focus returns to a surviving trigger; content/actions remain reachable without clipped context, no untranslated new messages. |
 
 ## Exclusions and coordination
 
@@ -346,6 +346,23 @@ padding, guarded by `missingNamesLayout.test.ts`. Asserted in the browser:
   names, source `.knxproj` hash unchanged.
 - Q2 consumers: the device name with `1.1.7` in the explorer/page text and the
   group-address name in the group-address workspace, after Apply and after reopen.
+
+**51.4l status: DONE for the keyboard/focus/narrow/translation row (29 November 2026; work branch).**
+New `apps/knx-web/e2e/missing-names-keyboard.e2e.ts` (real Chromium, mocked API) runs
+8 cases (en and de, 1440 and 390px) with no pointer input. Opening is by command palette, Tab,
+Shift+Tab, Space, Enter and Escape only. It checks the named dialog, Space selection, the blank-name
+error (`aria-invalid`, hint, Preview disabled) with focus staying on the field while typing and
+clearing, Preview and Confirm by Enter (one apply call), Close by Enter, Tab/Shift+Tab wrap at both ends
+plus 25 further presses each way without leaving the dialog, Escape with a shown preview (closes, cancels
+the preview, zero apply calls, drafts dropped on reopen), Escape on the plain list, and no horizontal
+overflow or off-screen action button at 390px. New `missingNames.i18n.test.ts` (6 vitest cases) checks
+that de has exactly the en keys, none empty, none identical to en (except `stableId`), placeholders
+preserved, bar/tlh only known keys, and every key used in the wizard sources exists. No product bug
+found. Scope: the wizard has one dialog level, so Escape cancels the preview and closes it, and no
+separate confirm level exists. The palette that opened it closes too, so no trigger survives
+and the test checks that focus is not trapped; focus return to File is covered by `missing-names-q2.e2e.ts`
+(mouse entry). Mocked API only; no screen reader, no vertical-clipping check, bar/tlh fall back to English
+for the wizard texts.
 
 **51.4j status: PARTIAL (29 November 2026; work branch).** Two HTTP tests on a
 native `.knxdb` read the durable history back from the file: an invalid name, a

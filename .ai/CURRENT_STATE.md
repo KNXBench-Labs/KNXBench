@@ -1,4 +1,7 @@
 # Restart snapshot — Windows spike and parallel tracks (observed 2026-11-26)
+## Owner decisions round 1 (DONE on delivery; WebUI main session; observed 2026-11-29)
+- Grilling round 1 (Q1–Q10, collective answer "alles Empfehlung") recorded: ADR-0193, OWN-01, REL-01, OPEN_WORK. REL-01/Beta stays PAUSED until explicit owner release; no bus, hardware, release or deployment authority.
+- Next own packages: GATE-01 first in Beta preparation (Q9, parked); website/evolution-story privacy review copy (Q7); LS-02 branch (Q10): `c079ec8d6` already on main, remaining branch work unconfirmed.
 ## WP-05 parameter layout fidelity (PARKED; owner WebUI; observed 2026-11-29)
 - Owner decisions of 29 November 2026 delivered on `origin/main`: translated Button template applies before its placeholder is filled (`26aa0a64a`, rule `button-text-translated-fill-v1`); axis tooltips for fill origins `EmptyValue`/`TemplateDefault` use the owner wording (`a75a58a47`; de verbatim, en translated; com-object table texts unchanged). Both packages: independent review, change-scoped gate green. `CollapseIfEmpty` stays unchanged until a primary source gives its value type.
 - Next: remaining WP-05 carries (Repeat-scoped Button coverage, historical Button rows without `element_id`, axis-query budget reuse) need evidence; WP-06 open items wait for owner decisions. No bus/hardware/release/deploy. Root stays stale/dirty.

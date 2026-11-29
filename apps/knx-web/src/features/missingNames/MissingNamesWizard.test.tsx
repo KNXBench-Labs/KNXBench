@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MissingNamesWizard from "./MissingNamesWizard";
 import { proposal, target } from "./missingNames.test-fixtures";
-import type { MissingNameProposal, MissingNameScan } from "./client";
+import { GAP_DETAIL_CODES, type MissingNameProposal, type MissingNameScan } from "./client";
 import { renameTree } from "../../rename.fixture";
 import type { ProjectTree } from "../../bindings/ProjectTree";
 import { settingsStorage, resetSettingsForTests } from "../../settingsStore";
@@ -515,6 +515,30 @@ describe("MissingNamesWizard recipe provenance and gaps (WP-51.4m)", () => {
     expect(sourceLines("area")).toEqual(["Topologieadresse: Area 3"]);
     expect(sourceLines("group_range")).toEqual(["Bereichsspanne: 1/0–1/255"]);
     expect(gapLines("project")).toEqual(["Fehlt: Projektbeschreibung (no associated nonblank text)"]);
+  });
+
+  // WP-51.4o: a coded reason is localized; an unknown or absent code keeps the server's English text.
+  it("renders every gap detail code in German", async () => {
+    saveUiLanguage(settingsStorage, "de");
+    const items = GAP_DETAIL_CODES.map((code, index) => proposal("device", index + 1, null, { gaps: [
+      { gap: "insufficient", kind: "building_location_path", detail: `english ${code}`, detail_code: code }] }));
+    client.scanMissingNames.mockResolvedValue(scan(items));
+    await render();
+    GAP_DETAIL_CODES.forEach((code, index) => {
+      const german = de[`missingNames.gapDetail.${code}` as keyof typeof de];
+      expect(german, code).toBeTruthy();
+      expect(gapLines("device", index), code).toEqual([`Zu wenig Daten: Ort (${german})`]);
+    });
+  });
+
+  it("falls back to the English detail for an unknown code", async () => {
+    saveUiLanguage(settingsStorage, "de");
+    client.scanMissingNames.mockResolvedValue(scan([proposal("device", 1, null, { gaps: [
+      { gap: "missing", kind: "building_location_path", detail: "future reason", detail_code: "future_code" },
+      { gap: "ambiguous", kind: "function_context", detail: "contradictory evidence", detail_code: "contradictory_evidence",
+        candidates: [] }] })]));
+    await render();
+    expect(gapLines("device")).toEqual(["Fehlt: Ort (future reason)", "Mehrdeutig: Funktionskontext (widersprüchliche Angaben)"]);
   });
 
   it("keeps an evidence kind this client does not know visible as sent", async () => {

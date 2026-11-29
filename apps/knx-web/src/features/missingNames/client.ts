@@ -42,10 +42,23 @@ export type NameOrigin = "automatic" | "manual" | "manual_required";
 /** The server's `EvidenceSourceKind`: which input a proposal used or lacks. */
 export type EvidenceSourceKind = "project_descriptive_text" | "installation_descriptive_text" | "building_part_type" | "building_part_number" | "building_location_path" | "product_designation" | "device_description" | "topology_address" | "group_range_span" | "group_address_description" | "function_context" | "function_member_context" | "com_object_text" | "parent_name";
 export type EvidenceContribution = Readonly<{ kind: EvidenceSourceKind; source_target: NameTargetId | null; value: string }>;
+/** WP-51.4o: the server's `GapDetailCode`, a stable reason the client localizes. */
+export const GAP_DETAIL_CODES = [
+  "target_identity_not_unique", "ambiguous_parent", "cyclic_parent", "dangling_parent", "generated_name_rejected",
+  "unclear_association", "contradictory_evidence", "no_nonblank_text", "location_parent_unnamed",
+  "area_address_out_of_range", "line_without_unique_area", "topology_address_out_of_range", "reversed_range_span",
+  "device_without_location", "multiple_device_locations", "invalid_function_membership", "function_unnamed",
+  "incomplete_competing_function_contexts", "no_complete_function_context", "dangling_structural_dependency",
+  "ambiguous_structural_identity", "ambiguous_installation_ownership", "cyclic_structural_ancestry",
+  "ancestor_in_other_installation", "ambiguous_line_ownership", "line_area_installation_mismatch",
+  "group_range_in_other_installation", "missing_function", "device_location_line_mismatch",
+] as const;
+export type GapDetailCode = (typeof GAP_DETAIL_CODES)[number];
+/** `detail` is English fallback text; `detail_code` may be absent (older server) or unknown (newer one). */
 export type EvidenceGap = Readonly<
-  | { gap: "missing"; kind: EvidenceSourceKind; detail: string }
-  | { gap: "ambiguous"; kind: EvidenceSourceKind; detail: string; candidates: readonly string[] }
-  | { gap: "insufficient"; kind: EvidenceSourceKind; detail: string }
+  | { gap: "missing"; kind: EvidenceSourceKind; detail: string; detail_code?: string }
+  | { gap: "ambiguous"; kind: EvidenceSourceKind; detail: string; detail_code?: string; candidates: readonly string[] }
+  | { gap: "insufficient"; kind: EvidenceSourceKind; detail: string; detail_code?: string }
   | { gap: "unselected_parent"; parent: NameTargetId }>;
 export type NameProvenance = Readonly<{ origin: NameOrigin; sources: readonly EvidenceContribution[];
   gaps: readonly EvidenceGap[]; derived_from_automatic: boolean }>;
@@ -111,6 +124,10 @@ function admitProposal(value: unknown): MissingNameProposal {
   const provenance = value.provenance;
   if (!["automatic", "manual", "manual_required"].includes(provenance.origin as string)
     || !Array.isArray(provenance.sources) || !Array.isArray(provenance.gaps)) fail("provenance");
+  // WP-51.4o: a detail code is optional and may be unknown, but it is never anything but text.
+  for (const gap of provenance.gaps) {
+    if (!isRecord(gap) || (gap.detail_code !== undefined && typeof gap.detail_code !== "string")) fail("gap");
+  }
   if (!(value.proposed_name === null || typeof value.proposed_name === "string") || typeof value.duplicate_label !== "boolean") fail("proposal");
   return value as unknown as MissingNameProposal;
 }

@@ -21,7 +21,7 @@ import { useGroupAddressFormat } from "../../gaNotation";
 import { isProjectSaving, projectSavingMessage } from "../../projectSaving";
 import {
   applyMissingNames, cancelMissingNames, isStaleMissingName, MAX_MISSING_NAME_SELECTION, MISSING_NAME_PAGE_SIZE,
-  previewMissingNames, reevaluateMissingNames, scanMissingNames, targetKey, type EvidenceGap, type EvidenceSourceKind, type MissingNameBinding,
+  previewMissingNames, reevaluateMissingNames, scanMissingNames, targetKey, type EvidenceGap, type EvidenceSourceKind, type GapDetailCode, type MissingNameBinding,
   type MissingNamePreview, type MissingNameProposal, type MissingNameRefusal, type MissingNameScan, type NameTargetId,
   type NameTargetKind,
 } from "./client";
@@ -79,6 +79,39 @@ const EVIDENCE_LABELS = {
   com_object_text: "missingNames.evidence.com_object_text",
   parent_name: "missingNames.evidence.parent_name",
 } as const satisfies Record<EvidenceSourceKind, string>;
+
+/** WP-51.4o: localized gap reasons; a code this client does not know shows the English `detail`. */
+const GAP_DETAILS = {
+  target_identity_not_unique: "missingNames.gapDetail.target_identity_not_unique",
+  ambiguous_parent: "missingNames.gapDetail.ambiguous_parent",
+  cyclic_parent: "missingNames.gapDetail.cyclic_parent",
+  dangling_parent: "missingNames.gapDetail.dangling_parent",
+  generated_name_rejected: "missingNames.gapDetail.generated_name_rejected",
+  unclear_association: "missingNames.gapDetail.unclear_association",
+  contradictory_evidence: "missingNames.gapDetail.contradictory_evidence",
+  no_nonblank_text: "missingNames.gapDetail.no_nonblank_text",
+  location_parent_unnamed: "missingNames.gapDetail.location_parent_unnamed",
+  area_address_out_of_range: "missingNames.gapDetail.area_address_out_of_range",
+  line_without_unique_area: "missingNames.gapDetail.line_without_unique_area",
+  topology_address_out_of_range: "missingNames.gapDetail.topology_address_out_of_range",
+  reversed_range_span: "missingNames.gapDetail.reversed_range_span",
+  device_without_location: "missingNames.gapDetail.device_without_location",
+  multiple_device_locations: "missingNames.gapDetail.multiple_device_locations",
+  invalid_function_membership: "missingNames.gapDetail.invalid_function_membership",
+  function_unnamed: "missingNames.gapDetail.function_unnamed",
+  incomplete_competing_function_contexts: "missingNames.gapDetail.incomplete_competing_function_contexts",
+  no_complete_function_context: "missingNames.gapDetail.no_complete_function_context",
+  dangling_structural_dependency: "missingNames.gapDetail.dangling_structural_dependency",
+  ambiguous_structural_identity: "missingNames.gapDetail.ambiguous_structural_identity",
+  ambiguous_installation_ownership: "missingNames.gapDetail.ambiguous_installation_ownership",
+  cyclic_structural_ancestry: "missingNames.gapDetail.cyclic_structural_ancestry",
+  ancestor_in_other_installation: "missingNames.gapDetail.ancestor_in_other_installation",
+  ambiguous_line_ownership: "missingNames.gapDetail.ambiguous_line_ownership",
+  line_area_installation_mismatch: "missingNames.gapDetail.line_area_installation_mismatch",
+  group_range_in_other_installation: "missingNames.gapDetail.group_range_in_other_installation",
+  missing_function: "missingNames.gapDetail.missing_function",
+  device_location_line_mismatch: "missingNames.gapDetail.device_location_line_mismatch",
+} as const satisfies Record<GapDetailCode, string>;
 
 type Problem = { lead: string; detail: string | null };
 
@@ -277,7 +310,9 @@ export default function MissingNamesWizard(props: {
     if (gap.gap === "unselected_parent") return t("missingNames.gap.unselectedParent", { parent: targetKey(gap.parent) });
     const key = gap.gap === "missing" ? "missingNames.gap.missing" : gap.gap === "ambiguous" ? "missingNames.gap.ambiguous"
       : "missingNames.gap.insufficient";
-    return t(key, { kind: evidenceLabel(gap.kind), detail: gap.detail });
+    const code = gap.detail_code;
+    const detail = code !== undefined && Object.hasOwn(GAP_DETAILS, code) ? t(GAP_DETAILS[code as GapDetailCode]) : gap.detail;
+    return t(key, { kind: evidenceLabel(gap.kind), detail });
   }
 
   /** Names the evidence input; a kind unknown to this client stays visible as sent. */

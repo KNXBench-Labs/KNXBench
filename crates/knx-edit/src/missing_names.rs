@@ -231,19 +231,138 @@ pub enum EvidenceGap {
     Missing {
         kind: EvidenceSourceKind,
         detail: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detail_code: Option<GapDetailCode>,
     },
     Ambiguous {
         kind: EvidenceSourceKind,
         detail: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detail_code: Option<GapDetailCode>,
         candidates: Vec<String>,
     },
     Insufficient {
         kind: EvidenceSourceKind,
         detail: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detail_code: Option<GapDetailCode>,
     },
     UnselectedParent {
         parent: NameTargetId,
     },
+}
+
+/// Stable machine-readable reason for an evidence gap; clients localize it (WP-51.4o).
+///
+/// The English `detail` text stays on the wire as the fallback for codes a client does not know.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GapDetailCode {
+    TargetIdentityNotUnique,
+    AmbiguousParent,
+    CyclicParent,
+    DanglingParent,
+    GeneratedNameRejected,
+    UnclearAssociation,
+    ContradictoryEvidence,
+    NoNonblankText,
+    LocationParentUnnamed,
+    AreaAddressOutOfRange,
+    LineWithoutUniqueArea,
+    TopologyAddressOutOfRange,
+    ReversedRangeSpan,
+    DeviceWithoutLocation,
+    MultipleDeviceLocations,
+    InvalidFunctionMembership,
+    FunctionUnnamed,
+    IncompleteCompetingFunctionContexts,
+    NoCompleteFunctionContext,
+    DanglingStructuralDependency,
+    AmbiguousStructuralIdentity,
+    AmbiguousInstallationOwnership,
+    CyclicStructuralAncestry,
+    AncestorInOtherInstallation,
+    AmbiguousLineOwnership,
+    LineAreaInstallationMismatch,
+    GroupRangeInOtherInstallation,
+    MissingFunction,
+    DeviceLocationLineMismatch,
+}
+
+impl GapDetailCode {
+    /// Every code, in declaration order.
+    pub const ALL: [Self; 29] = [
+        Self::TargetIdentityNotUnique,
+        Self::AmbiguousParent,
+        Self::CyclicParent,
+        Self::DanglingParent,
+        Self::GeneratedNameRejected,
+        Self::UnclearAssociation,
+        Self::ContradictoryEvidence,
+        Self::NoNonblankText,
+        Self::LocationParentUnnamed,
+        Self::AreaAddressOutOfRange,
+        Self::LineWithoutUniqueArea,
+        Self::TopologyAddressOutOfRange,
+        Self::ReversedRangeSpan,
+        Self::DeviceWithoutLocation,
+        Self::MultipleDeviceLocations,
+        Self::InvalidFunctionMembership,
+        Self::FunctionUnnamed,
+        Self::IncompleteCompetingFunctionContexts,
+        Self::NoCompleteFunctionContext,
+        Self::DanglingStructuralDependency,
+        Self::AmbiguousStructuralIdentity,
+        Self::AmbiguousInstallationOwnership,
+        Self::CyclicStructuralAncestry,
+        Self::AncestorInOtherInstallation,
+        Self::AmbiguousLineOwnership,
+        Self::LineAreaInstallationMismatch,
+        Self::GroupRangeInOtherInstallation,
+        Self::MissingFunction,
+        Self::DeviceLocationLineMismatch,
+    ];
+
+    /// The English fallback text sent as the gap's `detail`.
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::TargetIdentityNotUnique => "target identity is not unique or valid",
+            Self::AmbiguousParent => "ambiguous parent",
+            Self::CyclicParent => "cyclic parent",
+            Self::DanglingParent => "dangling parent",
+            Self::GeneratedNameRejected => "generated name fails edited-name admission",
+            Self::UnclearAssociation => "unclear evidence association",
+            Self::ContradictoryEvidence => "contradictory evidence",
+            Self::NoNonblankText => "no associated nonblank text",
+            Self::LocationParentUnnamed => "location parent has no existing name",
+            Self::AreaAddressOutOfRange => "area address exceeds 15",
+            Self::LineWithoutUniqueArea => "line has no unique owning area",
+            Self::TopologyAddressOutOfRange => "topology address exceeds 15",
+            Self::ReversedRangeSpan => "reversed range span",
+            Self::DeviceWithoutLocation => "device has no location",
+            Self::MultipleDeviceLocations => "multiple device locations",
+            Self::InvalidFunctionMembership => "invalid or ambiguous function membership",
+            Self::FunctionUnnamed => "function has no existing name",
+            Self::IncompleteCompetingFunctionContexts => "incomplete competing function contexts",
+            Self::NoCompleteFunctionContext => "no complete function/role/location context",
+            Self::DanglingStructuralDependency => "dangling structural dependency",
+            Self::AmbiguousStructuralIdentity => "ambiguous structural dependency identity",
+            Self::AmbiguousInstallationOwnership => "ambiguous installation ownership",
+            Self::CyclicStructuralAncestry => "cyclic structural ancestry",
+            Self::AncestorInOtherInstallation => {
+                "structural ancestor belongs to another installation"
+            }
+            Self::AmbiguousLineOwnership => "ambiguous line ownership by areas",
+            Self::LineAreaInstallationMismatch => "line and area belong to different installations",
+            Self::GroupRangeInOtherInstallation => {
+                "group address range belongs to another installation"
+            }
+            Self::MissingFunction => "missing function",
+            Self::DeviceLocationLineMismatch => {
+                "device location and line belong to different installations"
+            }
+        }
+    }
 }
 
 /// Structured, visible provenance for a proposed or edited name (Q6).

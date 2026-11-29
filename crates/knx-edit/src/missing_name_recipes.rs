@@ -108,22 +108,23 @@ fn evaluate_candidate(
     if !candidate.identity_status.is_unique() {
         recipe.refuse(
             EvidenceSourceKind::ParentName,
-            "target identity is not unique or valid",
+            GapDetailCode::TargetIdentityNotUnique,
         );
     }
     for parent in &candidate.parents {
         match &parent.state {
             ParentRefState::Ambiguous { candidates } => recipe.ambiguous(
                 EvidenceSourceKind::ParentName,
-                "ambiguous parent",
+                GapDetailCode::AmbiguousParent,
                 candidates.iter().map(|id| format!("{id:?}")).collect(),
             ),
             ParentRefState::Cyclic { .. } => {
-                recipe.refuse(EvidenceSourceKind::ParentName, "cyclic parent")
+                recipe.refuse(EvidenceSourceKind::ParentName, GapDetailCode::CyclicParent)
             }
-            ParentRefState::Missing { expected: Some(_) } => {
-                recipe.refuse(EvidenceSourceKind::ParentName, "dangling parent")
-            }
+            ParentRefState::Missing { expected: Some(_) } => recipe.refuse(
+                EvidenceSourceKind::ParentName,
+                GapDetailCode::DanglingParent,
+            ),
             _ => {}
         }
     }
@@ -144,7 +145,7 @@ fn evaluate_candidate(
             if !valid {
                 recipe.refuse(
                     EvidenceSourceKind::ParentName,
-                    "generated name fails edited-name admission",
+                    GapDetailCode::GeneratedNameRejected,
                 );
             }
             valid
@@ -213,24 +214,32 @@ impl Recipe<'_> {
             self.refuse(kind, detail);
         }
     }
-    fn missing(&mut self, kind: EvidenceSourceKind, detail: &str) {
+    fn missing(&mut self, kind: EvidenceSourceKind, code: GapDetailCode) {
         self.gaps.push(EvidenceGap::Missing {
             kind,
-            detail: detail.into(),
+            detail: code.text().into(),
+            detail_code: Some(code),
         });
     }
-    fn refuse(&mut self, kind: EvidenceSourceKind, detail: &str) {
+    fn refuse(&mut self, kind: EvidenceSourceKind, code: GapDetailCode) {
         self.blocked = true;
         self.gaps.push(EvidenceGap::Insufficient {
             kind,
-            detail: detail.into(),
+            detail: code.text().into(),
+            detail_code: Some(code),
         });
     }
-    fn ambiguous(&mut self, kind: EvidenceSourceKind, detail: &str, candidates: Vec<String>) {
+    fn ambiguous(
+        &mut self,
+        kind: EvidenceSourceKind,
+        code: GapDetailCode,
+        candidates: Vec<String>,
+    ) {
         self.blocked = true;
         self.gaps.push(EvidenceGap::Ambiguous {
             kind,
-            detail: detail.into(),
+            detail: code.text().into(),
+            detail_code: Some(code),
             candidates,
         });
     }
@@ -251,7 +260,7 @@ impl Recipe<'_> {
         if texts.iter().any(|(_, confirmed)| !confirmed) {
             self.ambiguous(
                 kind,
-                "unclear evidence association",
+                GapDetailCode::UnclearAssociation,
                 texts.iter().map(|(s, _)| s.clone()).collect(),
             );
             return None;
@@ -262,12 +271,16 @@ impl Recipe<'_> {
             .filter(|s| !is_blank_name(s))
             .collect();
         if values.len() > 1 {
-            self.ambiguous(kind, "contradictory evidence", values.into_iter().collect());
+            self.ambiguous(
+                kind,
+                GapDetailCode::ContradictoryEvidence,
+                values.into_iter().collect(),
+            );
             None
         } else if let Some(value) = values.into_iter().next() {
             Some(self.source(kind, target, value))
         } else {
-            self.missing(kind, "no associated nonblank text");
+            self.missing(kind, GapDetailCode::NoNonblankText);
             None
         }
     }
@@ -294,7 +307,7 @@ impl Recipe<'_> {
                 blank = true;
                 self.missing(
                     EvidenceSourceKind::ParentName,
-                    "location parent has no existing name",
+                    GapDetailCode::LocationParentUnnamed,
                 );
             }
             names.push((target, part.name.clone()));
@@ -377,25 +390,25 @@ impl Recipe<'_> {
             T::Area(_) => {
                 let address = c.context.topology_area_address?;
                 if address > 15 {
-                    self.refuse(E::TopologyAddress, "area address exceeds 15");
+                    self.refuse(E::TopologyAddress, GapDetailCode::AreaAddressOutOfRange);
                 }
                 Some(self.source(E::TopologyAddress, c.target, format!("Area {address}")))
             }
             T::Line(_) => {
                 let Some(area) = c.context.topology_area_address else {
-                    self.refuse(E::TopologyAddress, "line has no unique owning area");
+                    self.refuse(E::TopologyAddress, GapDetailCode::LineWithoutUniqueArea);
                     return None;
                 };
                 let line = c.context.topology_line_address?;
                 if area > 15 || line > 15 {
-                    self.refuse(E::TopologyAddress, "topology address exceeds 15");
+                    self.refuse(E::TopologyAddress, GapDetailCode::TopologyAddressOutOfRange);
                 }
                 Some(self.source(E::TopologyAddress, c.target, format!("Line {area}.{line}")))
             }
             T::GroupRange(_) => {
                 let (start, end) = c.context.group_range_span?;
                 if start > end {
-                    self.refuse(E::GroupRangeSpan, "reversed range span");
+                    self.refuse(E::GroupRangeSpan, GapDetailCode::ReversedRangeSpan);
                 }
                 let style = self.project.info.group_address_style;
                 Some(self.source(
@@ -441,14 +454,17 @@ impl Recipe<'_> {
                 let location_sources_start = self.sources.len();
                 let location = match placements.as_slice() {
                     [] => {
-                        self.missing(E::BuildingLocationPath, "device has no location");
+                        self.missing(
+                            E::BuildingLocationPath,
+                            GapDetailCode::DeviceWithoutLocation,
+                        );
                         None
                     }
                     [id] => self.location(*id),
                     _ => {
                         self.ambiguous(
                             E::BuildingLocationPath,
-                            "multiple device locations",
+                            GapDetailCode::MultipleDeviceLocations,
                             placements.iter().map(|id| id.0.to_string()).collect(),
                         );
                         None
@@ -540,10 +556,7 @@ impl Recipe<'_> {
                         .count()
                         != 1
                 {
-                    self.refuse(
-                        E::FunctionContext,
-                        "invalid or ambiguous function membership",
-                    );
+                    self.refuse(E::FunctionContext, GapDetailCode::InvalidFunctionMembership);
                 }
                 let path = self.location(function.location);
                 let role = self.text(
@@ -556,7 +569,7 @@ impl Recipe<'_> {
                         .collect(),
                 );
                 if is_blank_name(&function.details.name) {
-                    self.missing(E::FunctionContext, "function has no existing name");
+                    self.missing(E::FunctionContext, GapDetailCode::FunctionUnnamed);
                 } else {
                     let name = self.source(
                         E::FunctionContext,
@@ -572,7 +585,7 @@ impl Recipe<'_> {
         if memberships > 1 && contexts.len() != memberships && !self.blocked {
             self.ambiguous(
                 E::FunctionContext,
-                "incomplete competing function contexts",
+                GapDetailCode::IncompleteCompetingFunctionContexts,
                 contexts.iter().map(|(name, _)| name.clone()).collect(),
             );
         }
@@ -580,10 +593,7 @@ impl Recipe<'_> {
             self.text(E::FunctionContext, target, contexts)
         } else {
             self.sources.truncate(context_sources_start);
-            self.missing(
-                E::FunctionContext,
-                "no complete function/role/location context",
-            );
+            self.missing(E::FunctionContext, GapDetailCode::NoCompleteFunctionContext);
             if self.blocked {
                 return None;
             }
@@ -600,14 +610,16 @@ impl Recipe<'_> {
 fn unique_owned<'a, T: 'a, I: Iterator<Item = &'a T>>(
     project: &'a Project,
     entities: impl Fn(&'a Installation) -> I,
-) -> Result<(&'a Installation, &'a T), &'static str> {
+) -> Result<(&'a Installation, &'a T), GapDetailCode> {
     let mut matches = project
         .installations
         .iter()
         .flat_map(|i| entities(i).map(move |v| (i, v)));
-    let value = matches.next().ok_or("dangling structural dependency")?;
+    let value = matches
+        .next()
+        .ok_or(GapDetailCode::DanglingStructuralDependency)?;
     if matches.next().is_some() {
-        return Err("ambiguous structural dependency identity");
+        return Err(GapDetailCode::AmbiguousStructuralIdentity);
     }
     if project
         .installations
@@ -616,7 +628,7 @@ fn unique_owned<'a, T: 'a, I: Iterator<Item = &'a T>>(
         .count()
         != 1
     {
-        return Err("ambiguous installation ownership");
+        return Err(GapDetailCode::AmbiguousInstallationOwnership);
     }
     Ok(value)
 }
@@ -625,7 +637,7 @@ fn unique_owned<'a, T: 'a, I: Iterator<Item = &'a T>>(
 fn ancestry(
     project: &Project,
     start: NameTargetId,
-) -> Result<(u8, Vec<NameTargetId>), &'static str> {
+) -> Result<(u8, Vec<NameTargetId>), GapDetailCode> {
     use NameTargetId as T;
     let mut next = Some(start);
     let mut seen = BTreeSet::new();
@@ -633,7 +645,7 @@ fn ancestry(
     let mut owner = None;
     while let Some(target) = next {
         if !seen.insert(target) {
-            return Err("cyclic structural ancestry");
+            return Err(GapDetailCode::CyclicStructuralAncestry);
         }
         let (installation, parent) = match target {
             T::BuildingPart(id) => {
@@ -651,7 +663,7 @@ fn ancestry(
             _ => unreachable!("ancestry accepts only buildings and group ranges"),
         };
         if owner.is_some_and(|owner| owner != installation) {
-            return Err("structural ancestor belongs to another installation");
+            return Err(GapDetailCode::AncestorInOtherInstallation);
         }
         owner = Some(installation);
         chain.push(target);
@@ -660,7 +672,7 @@ fn ancestry(
     Ok((owner.expect("nonempty ancestry"), chain))
 }
 
-fn line_owner(project: &Project, id: u32) -> Result<u8, &'static str> {
+fn line_owner(project: &Project, id: u32) -> Result<u8, GapDetailCode> {
     let (installation, line) = unique_owned(project, |i| {
         i.topology.lines.iter().filter(move |l| l.id.0 == id)
     })?;
@@ -672,15 +684,15 @@ fn line_owner(project: &Project, id: u32) -> Result<u8, &'static str> {
                 .map(move |_| (i, a))
         })
     });
-    let (area_installation, area) = areas.next().ok_or("line has no unique owning area")?;
+    let (area_installation, area) = areas.next().ok_or(GapDetailCode::LineWithoutUniqueArea)?;
     if areas.next().is_some() {
-        return Err("ambiguous line ownership by areas");
+        return Err(GapDetailCode::AmbiguousLineOwnership);
     }
     let (owner, _) = unique_owned(project, |i| {
         i.topology.areas.iter().filter(|a| a.id == area.id)
     })?;
     if owner.id != installation.id || area_installation.id != installation.id {
-        return Err("line and area belong to different installations");
+        return Err(GapDetailCode::LineAreaInstallationMismatch);
     }
     Ok(installation.id.0)
 }
@@ -689,7 +701,7 @@ fn line_owner(project: &Project, id: u32) -> Result<u8, &'static str> {
 fn structural_context(
     project: &Project,
     target: NameTargetId,
-) -> Result<(), (EvidenceSourceKind, &'static str)> {
+) -> Result<(), (EvidenceSourceKind, GapDetailCode)> {
     use EvidenceSourceKind as E;
     use NameTargetId as T;
     let mut kind = if matches!(target, T::Function(_) | T::Device(_)) {
@@ -699,7 +711,7 @@ fn structural_context(
     } else {
         E::ParentName
     };
-    let mut check = || -> Result<(), &'static str> {
+    let mut check = || -> Result<(), GapDetailCode> {
         match target {
             T::BuildingPart(_) | T::GroupRange(_) => {
                 ancestry(project, target)?;
@@ -719,7 +731,7 @@ fn structural_context(
                 if let Some(range) = ga.range {
                     let (owner, _) = ancestry(project, T::GroupRange(range.0))?;
                     if owner != i.id.0 {
-                        return Err("group address range belongs to another installation");
+                        return Err(GapDetailCode::GroupRangeInOtherInstallation);
                     }
                 }
             }
@@ -728,7 +740,7 @@ fn structural_context(
                     .functions
                     .iter()
                     .find(|f| f.id.0 == id)
-                    .ok_or("missing function")?;
+                    .ok_or(GapDetailCode::MissingFunction)?;
                 ancestry(project, T::BuildingPart(function.location.0))?;
             }
             T::Device(id) => {
@@ -742,9 +754,7 @@ fn structural_context(
                         kind = E::BuildingLocationPath;
                         let (location_owner, _) = ancestry(project, T::BuildingPart(b.id.0))?;
                         if owner.is_some_and(|owner| owner != location_owner) {
-                            return Err(
-                                "device location and line belong to different installations",
-                            );
+                            return Err(GapDetailCode::DeviceLocationLineMismatch);
                         }
                         owner = Some(location_owner);
                     }
@@ -757,9 +767,7 @@ fn structural_context(
                         kind = E::ParentName;
                         let line_owner = line_owner(project, l.id.0)?;
                         if owner.is_some_and(|owner| owner != line_owner) {
-                            return Err(
-                                "device location and line belong to different installations",
-                            );
+                            return Err(GapDetailCode::DeviceLocationLineMismatch);
                         }
                         owner = Some(line_owner);
                     }

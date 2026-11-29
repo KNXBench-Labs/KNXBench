@@ -12,8 +12,8 @@ use knx_core::{
 };
 use knx_edit::missing_names::{
     detect_missing_names, BuildingPartKind, EvidenceContribution, EvidenceGap, EvidenceSourceKind,
-    MissingNameScanRequest, NameOrigin, NameProvenance, NameTargetId, NameTargetKind,
-    ParentRefState, ParentRelation, ScanCompleteness, TargetIdentityStatus,
+    GapDetailCode, MissingNameScanRequest, NameOrigin, NameProvenance, NameTargetId,
+    NameTargetKind, ParentRefState, ParentRelation, ScanCompleteness, TargetIdentityStatus,
 };
 
 const ALL_BUILDING_KINDS: [BuildingPartType; 11] = [
@@ -772,17 +772,20 @@ fn provenance_model_distinguishes_origins_sources_and_gaps_and_roundtrips_json()
         vec![EvidenceGap::Missing {
             kind: EvidenceSourceKind::ProductDesignation,
             detail: "no product designation available".into(),
+            detail_code: None,
         }],
     );
     let manual_req = NameProvenance::manual_required(vec![
         EvidenceGap::Ambiguous {
             kind: EvidenceSourceKind::FunctionContext,
             detail: "conflicting function contexts".into(),
+            detail_code: None,
             candidates: vec!["Lighting".into(), "Shading".into()],
         },
         EvidenceGap::Insufficient {
             kind: EvidenceSourceKind::ComObjectText,
             detail: "DPT alone is insufficient".into(),
+            detail_code: Some(GapDetailCode::NoNonblankText),
         },
         EvidenceGap::UnselectedParent {
             parent: NameTargetId::BuildingPart(1),

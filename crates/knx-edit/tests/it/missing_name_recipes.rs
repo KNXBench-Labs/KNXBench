@@ -168,7 +168,36 @@ fn evidence() -> Vec<MissingNameEvidence> {
     ]
 }
 fn proposals(p: &Project, e: &[MissingNameEvidence]) -> MissingNameProposals {
-    propose_missing_names(p, e, MissingNameScanRequest::unbounded(0, usize::MAX))
+    let all = propose_missing_names(p, e, MissingNameScanRequest::unbounded(0, usize::MAX));
+    for item in &all.items {
+        coded(&item.provenance.gaps);
+    }
+    all
+}
+/// WP-51.4o: every emitted reason gap carries a stable code whose English text is the detail.
+fn coded(gaps: &[EvidenceGap]) {
+    for gap in gaps {
+        let (detail, code) = match gap {
+            EvidenceGap::Missing {
+                detail,
+                detail_code,
+                ..
+            }
+            | EvidenceGap::Ambiguous {
+                detail,
+                detail_code,
+                ..
+            }
+            | EvidenceGap::Insufficient {
+                detail,
+                detail_code,
+                ..
+            } => (detail, detail_code),
+            EvidenceGap::UnselectedParent { .. } => continue,
+        };
+        let code = code.unwrap_or_else(|| panic!("gap without detail code: {gap:?}"));
+        assert_eq!(detail, code.text(), "{gap:?}");
+    }
 }
 fn row(p: &Project, e: &[MissingNameEvidence], target: NameTargetId) -> MissingNameProposal {
     proposals(p, e)
@@ -1305,4 +1334,49 @@ fn q11_refused_membership_blocks_the_description_fallback_without_sources() {
     let r = row(&p, &evidence(), NameTargetId::GroupAddress(1));
     sole_refusal(&r, EvidenceSourceKind::FunctionContext);
     assert!(sources(&r).is_empty(), "{:?}", r.provenance);
+}
+
+#[test]
+fn gap_detail_codes_are_stable_unique_snake_case_and_additive_on_the_wire() {
+    let mut texts = std::collections::BTreeSet::new();
+    let mut wires = std::collections::BTreeSet::new();
+    for code in GapDetailCode::ALL {
+        assert!(texts.insert(code.text()), "{code:?} text not unique");
+        let wire = serde_json::to_value(code).unwrap();
+        let wire = wire.as_str().unwrap().to_owned();
+        assert!(
+            wire.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
+            "{wire}"
+        );
+        assert_eq!(
+            serde_json::from_value::<GapDetailCode>(wire.clone().into()).unwrap(),
+            code
+        );
+        assert!(wires.insert(wire));
+    }
+    let gap = EvidenceGap::Missing {
+        kind: EvidenceSourceKind::BuildingLocationPath,
+        detail: GapDetailCode::DeviceWithoutLocation.text().into(),
+        detail_code: Some(GapDetailCode::DeviceWithoutLocation),
+    };
+    assert_eq!(
+        serde_json::to_value(&gap).unwrap(),
+        serde_json::json!({"gap": "missing", "kind": "building_location_path",
+            "detail": "device has no location", "detail_code": "device_without_location"})
+    );
+    // A gap without a code (older producer) still reads, and an absent code is not emitted.
+    let old: EvidenceGap = serde_json::from_value(serde_json::json!({"gap": "insufficient",
+        "kind": "parent_name", "detail": "free text"}))
+    .unwrap();
+    assert!(matches!(
+        old,
+        EvidenceGap::Insufficient {
+            detail_code: None,
+            ..
+        }
+    ));
+    assert!(serde_json::to_value(&old)
+        .unwrap()
+        .get("detail_code")
+        .is_none());
 }

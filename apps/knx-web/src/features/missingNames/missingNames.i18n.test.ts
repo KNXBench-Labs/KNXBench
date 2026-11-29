@@ -6,6 +6,7 @@ import { messages as en } from "../../messages/en";
 import { messages as de } from "../../messages/de";
 import { messages as bar } from "../../messages/bar";
 import { messages as tlh } from "../../messages/tlh";
+import { GAP_DETAIL_CODES } from "./client";
 
 type Catalogue = Record<string, string>;
 const PREFIX = "missingNames.";
@@ -57,5 +58,17 @@ describe("missing-names translations (WP-51.4l)", () => {
     // A plural family is used by its stem (`stem.one` / `stem.other`).
     const known = (key: string) => EN[key] !== undefined || Object.keys(EN).some(name => name.startsWith(`${key}.`));
     expect([...used].filter(key => !known(key))).toEqual([]);
+  });
+
+  // WP-51.4o: the client's code list and English text match the server's `GapDetailCode`.
+  it("covers exactly the server's gap detail codes with its English text", () => {
+    const rust = readFileSync(join(__dirname, "../../../../../crates/knx-edit/src/missing_names.rs"), "utf8");
+    const body = rust.slice(rust.indexOf("impl GapDetailCode {"));
+    const arms = [...body.slice(0, body.indexOf("\n}\n")).matchAll(/Self::([A-Za-z]+) =>\s*\{?\s*"([^"]+)"/g)];
+    const snake = (name: string) => name.replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase();
+    const server = Object.fromEntries(arms.map(([, name, text]) => [snake(name!), text]));
+    expect(Object.keys(server).length).toBeGreaterThan(20);
+    expect([...GAP_DETAIL_CODES].sort()).toEqual(Object.keys(server).sort());
+    for (const code of GAP_DETAIL_CODES) expect(EN[`missingNames.gapDetail.${code}`], code).toBe(server[code]);
   });
 });

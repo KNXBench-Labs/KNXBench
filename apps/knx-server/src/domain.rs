@@ -7462,8 +7462,17 @@ fn assemble_parameter_panel_for_project(
                 // WP-05m `button-label-fill-provenance-v1`: the shown text's provenance
                 // fill travels with the label: the overlay translation's own fill, or
                 // the positional fill's when a placeholder was filled.
+                // WP-05 `button-text-translated-fill-v1`: a requested language's own
+                // translation of the Button is applied first; its placeholder was
+                // already filled, with provenance, so only an untranslated Button
+                // takes the fill branch and fills the source template itself.
+                let key = (
+                    button.scope.as_ref().map(|s| s.node_chain()),
+                    button.node_id,
+                );
+                let translated = caption_fills.translated_text(key.clone());
                 let (text, text_fill) = match &literal.text_parameter_ref {
-                    Some(reference) if literal.text.contains("{{") => {
+                    Some(reference) if literal.text.contains("{{") && translated.is_none() => {
                         // WP-05 `button-text-parameter-ref-v1`: fill the placeholder
                         // from the named text parameter through the shared budget.
                         let mut parameters =
@@ -7516,11 +7525,6 @@ fn assemble_parameter_panel_for_project(
                     // literal source text; no translation keeps the literal.
                     _ => {
                         // F02: the Button's exact scope key; node numbers restart per tree.
-                        let key = (
-                            button.scope.as_ref().map(|s| s.node_chain()),
-                            button.node_id,
-                        );
-                        let translated = caption_fills.translated_text(key.clone());
                         let (text, fill) = caption_fills
                             .copy(key, Some(translated.as_deref().unwrap_or(&literal.text)))?;
                         (text.expect("present literal"), fill)

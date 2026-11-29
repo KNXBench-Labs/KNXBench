@@ -25,9 +25,6 @@ feature at a time, never inferred manufacturer behaviour.
     set (`"false"`/`"0"` collapse too); no primary source in the repository gives the
     attribute's type. Lift: a primary source or an authentic observed rendering; no
     boolean parsing before that.
-  - A Button with `@TextParameterRefId` and a placeholder takes the fill branch and
-    ignores a requested-language translation of that Button (pre-existing). Owner
-    decision: should a translated template apply there?
   - Axis-text fallback keeps the literal and reports the unresolved/empty fill. Owner
     wording decision for the tooltip when the fill origin is `EmptyValue` or
     `TemplateDefault`.

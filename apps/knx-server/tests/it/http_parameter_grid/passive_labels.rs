@@ -369,6 +369,89 @@ async fn a_translated_placeholder_button_shows_the_filled_text_and_keeps_its_fil
     );
 }
 
+/// A Button whose source `Text` and `TextParameterRefId` fill a placeholder from `PR-TITLE`.
+fn placeholder_button_program() -> String {
+    ONLY.replace(
+        r#"<ParameterType Id="PT-NUMBER">"#,
+        r#"<ParameterType Id="PT-T"><TypeText SizeInBit="240"/></ParameterType><ParameterType Id="PT-NUMBER">"#,
+    )
+    .replace(
+        r#"<Parameter Id="P-OTHER" Text="Fictional second value" ParameterType="PT-NUMBER" Value="23" Access="ReadWrite"/>"#,
+        r#"<Parameter Id="P-OTHER" Text="Fictional second value" ParameterType="PT-NUMBER" Value="23" Access="ReadWrite"/><Parameter Id="P-TITLE" Text="Fictional title" ParameterType="PT-T" Value="Attic"/>"#,
+    )
+    .replace(
+        r#"<ParameterRef Id="PR-OTHER" RefId="P-OTHER"/>"#,
+        r#"<ParameterRef Id="PR-OTHER" RefId="P-OTHER"/><ParameterRef Id="PR-TITLE" RefId="P-TITLE"/>"#,
+    )
+    .replace(
+        r#"<Button Id="B-ONLY" Text="Fictional source label" EventHandlerOnline="ConnectionOriented" EventHandler="fictionalCallback" EventHandlerParameters="{ &quot;fixture&quot;: 7 }" Cell="1,2"/>"#,
+        r#"<Button Id="B-ONLY" Text="Open {{0}}" Cell="1,2" TextParameterRefId="PR-TITLE"/>"#,
+    )
+}
+
+async fn placeholder_button(translation: Option<&str>, query: &str) -> Value {
+    let insert = translation.map(|text| {
+        format!(
+            "INSERT INTO translation (scope,scope_id,language,ref_id,attribute_name,text) VALUES\n         ('Program','A-FIX','de-DE','B-ONLY','Text','{text}')"
+        )
+    });
+    let (_dir, state) = state_with(&placeholder_button_program(), insert.as_deref());
+    let dto = panel_at(&state, &format!("{PARAMETERS}{query}")).await;
+    device_section(&dto)["passiveLabels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["elementId"] == "B-ONLY")
+        .expect("button label present")
+        .clone()
+}
+
+#[tokio::test]
+async fn a_translated_template_is_applied_before_a_placeholder_button_is_filled() {
+    // button-text-translated-fill-v1: owner decision 29 November 2026.
+    let button = placeholder_button(Some("Öffne {{0}}"), "?language=de-DE").await;
+    assert_eq!(button["text"], json!("Öffne Attic"), "{button}");
+    assert_eq!(
+        button["textFill"],
+        json!({ "template": "Öffne {{0}}", "source": "ProductDefault" })
+    );
+}
+
+#[tokio::test]
+async fn a_plain_translation_of_a_placeholder_button_shows_without_a_fill() {
+    let button = placeholder_button(Some("Fiktiv geöffnet"), "?language=de-DE").await;
+    assert_eq!(button["text"], json!("Fiktiv geöffnet"));
+    assert!(button.get("textFill").is_none() || button["textFill"].is_null());
+}
+
+#[tokio::test]
+async fn an_empty_translation_of_a_placeholder_button_stays_empty() {
+    let button = placeholder_button(Some(""), "?language=de-DE").await;
+    assert_eq!(button["text"], json!(""), "{button}");
+    assert!(button.get("textFill").is_none() || button["textFill"].is_null());
+}
+
+#[tokio::test]
+async fn a_missing_translation_keeps_the_filled_source_text() {
+    // The requested language has no translation of this Button: the source template fills.
+    let button = placeholder_button(None, "?language=de-DE").await;
+    assert_eq!(button["text"], json!("Open Attic"));
+    assert_eq!(
+        button["textFill"],
+        json!({ "template": "Open {{0}}", "source": "ProductDefault" })
+    );
+}
+
+#[tokio::test]
+async fn a_request_without_language_ignores_a_stored_button_translation() {
+    let button = placeholder_button(Some("Öffne {{0}}"), "").await;
+    assert_eq!(button["text"], json!("Open Attic"));
+    assert_eq!(
+        button["textFill"],
+        json!({ "template": "Open {{0}}", "source": "ProductDefault" })
+    );
+}
+
 #[tokio::test]
 async fn an_untranslated_button_label_keeps_no_fill() {
     // No requested language: the literal source text stays and carries no

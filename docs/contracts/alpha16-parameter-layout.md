@@ -224,7 +224,15 @@ Button behaviour, handler support or Table/Grid visual equivalence.
   label as before. Since 19 November 2026 (`button-text-overlay-v1`) a
   requested product language's own program-scoped `Text` translation for the
   Button's `@Id` overlays the literal source text; without a matching
-  translation the literal stays. `Cell` is the existing 1-based
+  translation the literal stays. Since 29 November 2026
+  (`button-text-translated-fill-v1`, owner decision) this holds for a Button
+  with `@TextParameterRefId` and a placeholder too: a requested-language
+  translation is applied first and its own placeholder then fills from the named
+  text parameter (provenance `textFill` carries the translated template); a
+  placeholder-free translation and an explicit empty translation show as such
+  with no fill; with no translation, or no requested language, the source
+  template fills as before. No schema, migration or ProductDB version change:
+  the rule only changes display-time selection. `Cell` is the existing 1-based
   `row,column` parser. Anything else (local `Access`,
   other or qualified attributes, child elements, non-whitespace text, CDATA or
   entity content, malformed or out-of-range cells, list/invalid/nested-list

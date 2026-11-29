@@ -466,3 +466,88 @@ async fn native_external_write_between_preview_and_apply_refuses_and_keeps_exter
     assert_eq!(snapshot(&state3), external);
     assert_eq!(snapshot(&state3).info.name, "External");
 }
+
+#[tokio::test]
+async fn native_failed_history_write_publishes_nothing_and_a_fresh_preview_recovers() {
+    let (dir, state, app) = state_with_project(full_q9_project());
+    let native = dir.path().join("failing.knxdb");
+    let save = json!({"path": native});
+    assert_eq!(
+        request(&app, "POST", "/api/project/save-as", save).await.0,
+        StatusCode::OK
+    );
+    apply(
+        &app,
+        json!([{"target": {"kind": "project"}, "name": "First"}]),
+    )
+    .await;
+    let fingerprint = durable(&native);
+    let good_bytes = std::fs::read(&native).unwrap();
+    let scan = scan_of(&app).await;
+    let (status, preview) = request(
+        &app,
+        "POST",
+        "/api/missing-names/preview",
+        area_body(&scan, "Doomed"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+
+    // The file stays writable but is no longer a usable history store, so the
+    // durable write fails after the preview was confirmed.
+    std::fs::write(&native, b"not a sqlite database").unwrap();
+    let broken_bytes = std::fs::read(&native).unwrap();
+    let before = snapshot(&state);
+    let lengths = state.command_stack.lock().unwrap().history_lengths();
+    let generation = *state.history_generation.lock().unwrap();
+    let (status, failed) = request(
+        &app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": preview["token"], "confirmed": true}),
+    )
+    .await;
+    assert!(!status.is_success(), "{status} {failed}");
+    assert_ne!(
+        status,
+        StatusCode::CONFLICT,
+        "not a stale refusal: {failed}"
+    );
+    assert_eq!(failed["kind"], "missingNamePersistenceFailed", "{failed}");
+    assert_eq!(snapshot(&state), before);
+    assert_eq!(
+        state.command_stack.lock().unwrap().history_lengths(),
+        lengths
+    );
+    assert_eq!(*state.history_generation.lock().unwrap(), generation);
+    assert_eq!(std::fs::read(&native).unwrap(), broken_bytes);
+    assert_eq!(
+        scan_of(&app).await["snapshotRevision"],
+        scan["snapshotRevision"]
+    );
+
+    // Once the file is healthy again, a fresh preview and apply add exactly one entry.
+    std::fs::write(&native, &good_bytes).unwrap();
+    assert_eq!(durable(&native), fingerprint);
+    let scan = scan_of(&app).await;
+    let (status, fresh) = request(
+        &app,
+        "POST",
+        "/api/missing-names/preview",
+        area_body(&scan, "Recovered"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{fresh}");
+    let (status, applied) = request(
+        &app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": fresh["token"], "confirmed": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    let after = durable(&native);
+    assert_eq!(after.1.len(), fingerprint.1.len() + 1);
+    let (reopened, _) = reopen(dir.path(), &native).await;
+    assert_eq!(snapshot(&reopened), snapshot(&state));
+}

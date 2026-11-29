@@ -294,3 +294,175 @@ async fn session_only_knxproj_apply_save_as_knxdb_reopen_keeps_names_and_knxproj
     );
     assert_eq!(std::fs::read(&path).unwrap(), original_bytes);
 }
+
+/// Durable fingerprint of a native file: generation, both stacks and the version list.
+type Durable = (i64, Vec<Project>, Vec<Project>, Vec<(i64, String)>);
+
+fn durable(native: &std::path::Path) -> Durable {
+    let conn = knx_store::project_history::open_editor_store(native, false).unwrap();
+    let h = knx_store::project_history::load_editor(&conn)
+        .unwrap()
+        .unwrap();
+    let versions = knx_store::project_history::list_versions(&conn)
+        .unwrap()
+        .into_iter()
+        .map(|v| (v.id, v.image_hash))
+        .collect();
+    (h.generation, h.undo, h.redo, versions)
+}
+
+fn body(scan: &Value, name: &str) -> Value {
+    json!({
+        "serverIncarnation": scan["serverIncarnation"],
+        "projectIncarnation": scan["projectIncarnation"],
+        "snapshotRevision": scan["snapshotRevision"],
+        "entries": [{"target": {"kind": "project"}, "name": name}]
+    })
+}
+
+fn area_body(scan: &Value, name: &str) -> Value {
+    let mut b = body(scan, name);
+    b["entries"] = json!([{"target": {"kind": "area", "id": 1}, "name": name}]);
+    b
+}
+
+async fn scan_of(app: &axum::Router) -> Value {
+    request(app, "POST", "/api/missing-names/scan", json!({}))
+        .await
+        .1
+}
+
+#[tokio::test]
+async fn native_invalid_name_and_stale_refusals_leave_durable_history_unchanged() {
+    let (dir, state, app) = state_with_project(full_q9_project());
+    let native = dir.path().join("refusals.knxdb");
+    let save = json!({"path": native});
+    assert_eq!(
+        request(&app, "POST", "/api/project/save-as", save).await.0,
+        StatusCode::OK
+    );
+    // Old scan, kept to build a stale preview request later.
+    let old_scan = scan_of(&app).await;
+    apply(
+        &app,
+        json!([{"target": {"kind": "project"}, "name": "First"}]),
+    )
+    .await;
+    let fingerprint = durable(&native);
+    assert_eq!(fingerprint.1.len(), 1);
+    let before = snapshot(&state);
+
+    // Invalid name: refused at preview, nothing durable changes.
+    let scan = scan_of(&app).await;
+    let (status, refused) = request(
+        &app,
+        "POST",
+        "/api/missing-names/preview",
+        area_body(&scan, "  "),
+    )
+    .await;
+    assert_eq!(refused["kind"], "missingNameInvalidName", "{refused}");
+    assert_ne!(status, StatusCode::OK);
+    assert_eq!(durable(&native), fingerprint);
+
+    // Stale snapshot revision: refused at preview, nothing durable changes.
+    let (status, stale) = request(
+        &app,
+        "POST",
+        "/api/missing-names/preview",
+        area_body(&old_scan, "Stale"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{stale}");
+    assert_eq!(stale["kind"], "missingNameStale", "{stale}");
+    assert_eq!(durable(&native), fingerprint);
+    assert_eq!(snapshot(&state), before);
+
+    // Stale token at apply: preview, let another apply win, then the old token is refused.
+    let scan = scan_of(&app).await;
+    let (status, old_preview) = request(
+        &app,
+        "POST",
+        "/api/missing-names/preview",
+        area_body(&scan, "Loser"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{old_preview}");
+    apply(
+        &app,
+        json!([{"target": {"kind": "line", "id": 1}, "name": "Second"}]),
+    )
+    .await;
+    let after_second = durable(&native);
+    assert_eq!(after_second.1.len(), 2);
+    let project_second = snapshot(&state);
+    let (status, refused) = request(
+        &app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": old_preview["token"], "confirmed": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{refused}");
+    assert_eq!(refused["kind"], "missingNameStale", "{refused}");
+    assert_eq!(durable(&native), after_second);
+    assert_eq!(snapshot(&state), project_second);
+
+    // A fresh preview and apply succeed and add exactly one durable history entry.
+    apply(
+        &app,
+        json!([{"target": {"kind": "area", "id": 1}, "name": "Fresh"}]),
+    )
+    .await;
+    let after_fresh = durable(&native);
+    assert_eq!(after_fresh.1.len(), after_second.1.len() + 1);
+    assert!(after_fresh.2.is_empty());
+    let (state2, _) = reopen(dir.path(), &native).await;
+    assert_eq!(snapshot(&state2), snapshot(&state));
+}
+
+#[tokio::test]
+async fn native_external_write_between_preview_and_apply_refuses_and_keeps_external_edit() {
+    let (dir, state, app) = state_with_project(full_q9_project());
+    let native = dir.path().join("external.knxdb");
+    let save = json!({"path": native});
+    assert_eq!(
+        request(&app, "POST", "/api/project/save-as", save).await.0,
+        StatusCode::OK
+    );
+    let scan = scan_of(&app).await;
+    let (status, preview) = request(
+        &app,
+        "POST",
+        "/api/missing-names/preview",
+        body(&scan, "Mine"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+
+    // A second server process-equivalent edits the same file durably.
+    let (ext_state, ext_app) = reopen(dir.path(), &native).await;
+    apply(
+        &ext_app,
+        json!([{"target": {"kind": "project"}, "name": "External"}]),
+    )
+    .await;
+    let external = snapshot(&ext_state);
+    let fingerprint = durable(&native);
+
+    let before = snapshot(&state);
+    let (status, conflict) = request(
+        &app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": preview["token"], "confirmed": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{conflict}");
+    assert_eq!(conflict["kind"], "missingNameStale");
+    assert_eq!(snapshot(&state), before);
+    assert_eq!(durable(&native), fingerprint);
+    let (state3, _) = reopen(dir.path(), &native).await;
+    assert_eq!(snapshot(&state3), external);
+    assert_eq!(snapshot(&state3).info.name, "External");
+}

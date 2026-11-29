@@ -1,4 +1,4 @@
-/** The missing-names wizard on the real server: import, apply, Undo, Save As, reopen. */
+/** The missing-names wizard on the real server: import, apply, Undo, Save As, reopen; Q2 consumers. */
 import { openNavigationSections } from "./disclosure-fixture";
 import { openFileSubmenu } from "./file-menu";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
@@ -72,7 +72,7 @@ async function apply(m: Catalogue, dialog: Locator, names: Map<string, string>) 
   await dialog.getByRole("button", { name: m["missingNames.close"], exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }
-async function expectNames(page: Page, m: Catalogue, request: APIRequestContext, names: Map<string, string>) {
+async function expectNames(page: Page, m: Catalogue, request: APIRequestContext, names: Map<string, string>, id: number) {
   const current = await tree(request);
   // The server scan finds no candidate left: every applied kind now has a name.
   expect(await candidates(request)).toBe(0);
@@ -89,6 +89,49 @@ async function expectNames(page: Page, m: Catalogue, request: APIRequestContext,
   await nav.getByRole("button", { name: m["workbench.addresses"], exact: true }).click();
   for (const button of await page.locator("[data-ga-expand-all]").all()) await button.click();
   await expect(page.locator(".ga-workspace")).toContainText(GA);
+  await expectConsumers(page, m, request, true, id);
+}
+
+/** The device 1.1.7 as the API reports it: id, stored name and address. */
+async function device117(request: APIRequestContext): Promise<{ id: number; name: string; address: string }> {
+  const project = await (await request.get("/api/project")).json();
+  const found = project.installations.flatMap((i: any) => i.topology.flatMap((a: any) => a.lines.flatMap((l: any) => l.devices))).filter((d: any) => d.address === "1.1.7");
+  expect(found).toHaveLength(1);
+  return found[0];
+}
+async function openWorkspace(page: Page, m: Catalogue, key: "workbench.devices" | "workbench.addresses") {
+  await openNavigationSections(page);
+  const nav = page.getByRole("navigation", { name: m["workbench.navigation"], exact: true });
+  if (!await nav.isVisible()) await page.locator(".workbench-panel-controls").getByRole("button", { name: m["workbench.navigation"], exact: true }).click();
+  await nav.getByRole("button", { name: m[key], exact: true }).click();
+}
+/** Q2 (51.4d): device list, device editor and GA add-member picker show the name (or unnamed fallback) with 1.1.7. */
+async function expectConsumers(page: Page, m: Catalogue, request: APIRequestContext, named: boolean, id: number) {
+  const device = await device117(request);
+  expect(device.id).toBe(id);
+  expect(device.name.trim() === "").toBe(!named);
+  const label = named ? DEVICE : m["device.unnamed"].replace("{id}", String(id));
+  // Device list: the row with physical address 1.1.7 carries the label.
+  await openWorkspace(page, m, "workbench.devices");
+  const row = page.locator(`.devices-table tr[data-rename-kind="device"][data-rename-id="${id}"]`);
+  await expect(row).toContainText(label);
+  await expect(row).toContainText("1.1.7");
+  // Device editor: the Inspector opened from the row shows heading and address.
+  await row.locator("button.table-select", { hasText: label }).click();
+  const editor = page.locator(".inspector");
+  await expect(editor.getByRole("heading", { name: label, exact: true }).first()).toBeVisible();
+  // The editor splits the address into the prefix "1.1." and the editable device number "7".
+  await expect(editor).toContainText("1.1.");
+  await expect(editor.getByLabel(m["inspector.address.deviceOctet"], { exact: true })).toHaveValue("7");
+  // GA selection: the add-member device picker lists the device.
+  await openWorkspace(page, m, "workbench.addresses");
+  for (const button of await page.locator("[data-ga-expand-all]").all()) await button.click();
+  await page.locator(".ga-workspace td button").filter({ hasText: /^\d+\/\d+\/\d+$/ }).first().click();
+  // The fictional GA has no linked communication object, so the picker is the GA-side consumer here.
+  await page.locator(".ga-member-add-open").first().click();
+  const option = page.locator("select[data-ga-member-device] option", { hasText: "1.1.7" });
+  await expect(option).toHaveCount(1);
+  await expect(option).toHaveText(new RegExp(`^1\\.1\\.7 — ${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
 }
 async function start(page: Page, request: APIRequestContext, language: "en" | "de", width: number) {
   const reset = await request.post("/api/project/new", { data: { name: "Isolated reset", discardChanges: true } }); expect(reset.ok()).toBe(true);
@@ -132,6 +175,9 @@ for (const [language, width] of [["en", 1440], ["de", 400]] as const) {
     const total = await candidates(request);
     expect(total).toBeGreaterThan(0);
     await saveAs(page, m, target);
+    const { id, address } = await device117(request);
+    expect(address).toBe("1.1.7");
+    await expectConsumers(page, m, request, false, id);
 
     await page.locator(".file-menu > summary").click();
     await openFileSubmenu(page, "history");
@@ -143,22 +189,24 @@ for (const [language, width] of [["en", 1440], ["de", 400]] as const) {
     if (process.env.KNX_RENAME_CAPTURE) await page.screenshot({ path: join(process.env.KNX_RENAME_CAPTURE, `missing-names-${language}-${width}.png`) });
     await apply(m, dialog, names);
     record(`missing-names-native-${language}`, names);
-    await expectNames(page, m, request, names);
+    await expectNames(page, m, request, names, id);
 
     // One step: Undo brings every empty name back, Redo every name again.
     const toolbar = page.locator(".workbench-toolbar");
     await toolbar.getByRole("button", { name: m["toolbar.undo"], exact: true }).click();
     await expect.poll(() => candidates(request)).toBe(total);
+    await expectConsumers(page, m, request, false, id);
     await toolbar.getByRole("button", { name: m["toolbar.redo"], exact: true }).click();
     await expect.poll(() => candidates(request)).toBe(0);
     await page.locator('[data-crt-surface="save"]').click();
     await expect.poll(async () => JSON.parse(await tree(request)).is_modified).toBe(false);
 
     await page.reload(); await open(page, m, "toolbar.openNativeProject", target);
-    await expectNames(page, m, request, names);
+    await expectNames(page, m, request, names, id);
     // The native working history survives the reopen: Undo still removes every name.
     await toolbar.getByRole("button", { name: m["toolbar.undo"], exact: true }).click();
     await expect.poll(() => candidates(request)).toBe(total);
+    await expectConsumers(page, m, request, false, id);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(sourceHash()).toBe(before);
     finish(writes, errors, 1);
@@ -174,17 +222,18 @@ for (const [language, width] of [["en", 1440], ["de", 400]] as const) {
     const dialog = page.getByRole("dialog", { name: m["missingNames.title"], exact: true });
     await expect(dialog.locator("[data-session-only]")).toHaveText(m["missingNames.sessionOnly"]);
     const total = await candidates(request);
+    const { id } = await device117(request);
     const names = await selectAll(dialog);
     expect(names.size).toBe(total);
     await apply(m, dialog, names);
     record(`missing-names-session-${language}`, names);
-    await expectNames(page, m, request, names);
+    await expectNames(page, m, request, names, id);
     expect(sourceHash()).toBe(before);
 
     await saveAs(page, m, target);
     await expect.poll(async () => JSON.parse(await tree(request)).is_modified).toBe(false);
     await page.reload(); await open(page, m, "toolbar.openNativeProject", target);
-    await expectNames(page, m, request, names);
+    await expectNames(page, m, request, names, id);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     // Q14: the source .knxproj is never written.
     expect(sourceHash()).toBe(before);

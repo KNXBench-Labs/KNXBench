@@ -109,18 +109,23 @@ async function device117(request: APIRequestContext): Promise<{ id: number; name
   expect(found).toHaveLength(1);
   return found[0];
 }
-async function openWorkspace(page: Page, m: Catalogue, key: "workbench.devices" | "workbench.addresses") {
+async function openWorkspace(page: Page, m: Catalogue, key: "workbench.devices" | "workbench.addresses" | "workbench.topology") {
   await openNavigationSections(page);
   const nav = page.getByRole("navigation", { name: m["workbench.navigation"], exact: true });
   if (!await nav.isVisible()) await page.locator(".workbench-panel-controls").getByRole("button", { name: m["workbench.navigation"], exact: true }).click();
   await nav.getByRole("button", { name: m[key], exact: true }).click();
 }
-/** Q2 (51.4d): device list, device editor and GA add-member picker show the name (or unnamed fallback) with 1.1.7. */
+/** Q2 (51.4d, 51.4f): topology node, device list, device editor and GA add-member picker show the name (or unnamed fallback) with 1.1.7. */
 async function expectConsumers(page: Page, m: Catalogue, request: APIRequestContext, named: boolean, id: number) {
   const device = await device117(request);
   expect(device.id).toBe(id);
   expect(device.name.trim() === "").toBe(!named);
   const label = named ? DEVICE : m["device.unnamed"].replace("{id}", String(id));
+  // Topology: the diagram node for the device shows the label next to 1.1.7.
+  await openWorkspace(page, m, "workbench.topology");
+  const node = page.locator(".topology-line .diagram-device").filter({ hasText: "1.1.7" });
+  await expect(node).toHaveCount(1);
+  await expect(node.locator("strong")).toHaveText(label);
   // Device list: the row with physical address 1.1.7 carries the label.
   await openWorkspace(page, m, "workbench.devices");
   const row = page.locator(`.devices-table tr[data-rename-kind="device"][data-rename-id="${id}"]`);

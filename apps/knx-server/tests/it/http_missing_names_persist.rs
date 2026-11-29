@@ -551,3 +551,183 @@ async fn native_failed_history_write_publishes_nothing_and_a_fresh_preview_recov
     let (reopened, _) = reopen(dir.path(), &native).await;
     assert_eq!(snapshot(&reopened), snapshot(&state));
 }
+
+/// Every `BuildingPartType`, in declaration order; IDs 1 (Room) and 2 (Floor) come from the base.
+const EVERY_KIND: [BuildingPartType; 11] = [
+    BuildingPartType::Room,
+    BuildingPartType::Floor,
+    BuildingPartType::Building,
+    BuildingPartType::Corridor,
+    BuildingPartType::DistributionBoard,
+    BuildingPartType::BuildingPart,
+    BuildingPartType::Stairway,
+    BuildingPartType::RoomPart,
+    BuildingPartType::Area,
+    BuildingPartType::Ground,
+    BuildingPartType::Segment,
+];
+
+/// The exclusion project plus one blank part per remaining kind and a blank-text ComObject.
+fn project_with_every_building_kind() -> Project {
+    let mut project = project_with_excluded_fields();
+    for (index, kind) in EVERY_KIND.iter().enumerate().skip(2) {
+        let id = index as u32 + 1;
+        project.installations[0].buildings.push(BuildingPart {
+            id: BuildingPartId(id),
+            source: SourceRef {
+                ets_id: format!("BP-{id}"),
+                path: format!("/KNX/Project/BP-{id}"),
+            },
+            name: ["", " ", "\t"][index % 3].into(),
+            kind: *kind,
+            parent: None,
+            number: None,
+            default_line: None,
+            completion: CompletionStatus::Undefined,
+            children: vec![],
+            devices: vec![],
+        });
+    }
+    // Q9 excludes communication-object text: even a blank one is never a candidate.
+    let mut blank_text = project
+        .devices
+        .com_object(ComObjectInstanceId(1))
+        .unwrap()
+        .clone();
+    blank_text.id = ComObjectInstanceId(2);
+    blank_text.number = 1;
+    blank_text.source.ets_id = "CO-2".into();
+    blank_text.text = Override::Value(Resolved {
+        value: Text::Literal("  ".into()),
+        layer: Layer::Instance,
+    });
+    project.devices.insert_com_object(blank_text);
+    project
+        .devices
+        .get_mut(DeviceId(1))
+        .unwrap()
+        .com_objects
+        .push(ComObjectInstanceId(2));
+    project.ids = knx_core::project::IdAllocators::from_counts(1, 1, 1, 2, 1, 2, 11, 0, 0)
+        .with_function_counts(1, 1);
+    project
+}
+
+#[tokio::test]
+async fn native_knxdb_every_building_kind_survives_reopen_undo_redo_and_exclusions_stay_exact() {
+    let (dir, state, app) = state_with_project(project_with_every_building_kind());
+    let native = dir.path().join("every-kind.knxdb");
+    let (status, saved) = request(
+        &app,
+        "POST",
+        "/api/project/save-as",
+        json!({"path": native}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "save-as: {saved}");
+    let before = snapshot(&state);
+
+    // Only Q9 targets are candidates: no ComObject text, product data or member label.
+    let scan = scan_of(&app).await;
+    let mut targets: Vec<String> = scan["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["candidate"]["target"].to_string())
+        .collect();
+    targets.sort();
+    let mut wanted: Vec<String> = [
+        json!({"kind": "project"}),
+        json!({"kind": "installation", "id": 0}),
+        json!({"kind": "area", "id": 1}),
+        json!({"kind": "line", "id": 1}),
+        json!({"kind": "device", "id": 1}),
+        json!({"kind": "group_range", "id": 1}),
+        json!({"kind": "group_address", "id": 1}),
+        json!({"kind": "function", "id": 1}),
+    ]
+    .into_iter()
+    .chain((1..=11).map(|id| json!({"kind": "building_part", "id": id})))
+    .map(|target| target.to_string())
+    .collect();
+    wanted.sort();
+    assert_eq!(targets, wanted, "scan: {scan}");
+
+    let mut entries = vec![
+        json!({"target": {"kind": "project"}, "name": APPLIED[0]}),
+        json!({"target": {"kind": "installation", "id": 0}, "name": APPLIED[1]}),
+        json!({"target": {"kind": "area", "id": 1}, "name": APPLIED[4]}),
+        json!({"target": {"kind": "line", "id": 1}, "name": APPLIED[5]}),
+        json!({"target": {"kind": "device", "id": 1}, "name": APPLIED[6]}),
+        json!({"target": {"kind": "group_range", "id": 1}, "name": APPLIED[7]}),
+        json!({"target": {"kind": "group_address", "id": 1}, "name": APPLIED[8]}),
+        json!({"target": {"kind": "function", "id": 1}, "name": APPLIED[9]}),
+    ];
+    let part_name = |kind: BuildingPartType| format!("Fictional {kind:?}");
+    for (index, kind) in EVERY_KIND.iter().enumerate() {
+        entries.push(json!({"target": {"kind": "building_part", "id": index + 1},
+            "name": part_name(*kind)}));
+    }
+    let applied = apply(&app, Value::Array(entries)).await;
+    assert_eq!(applied["persistence"], "native-working-history");
+
+    let mut expected = before.clone();
+    set_names(&mut expected, APPLIED);
+    for part in &mut expected.installations[0].buildings {
+        part.name = part_name(part.kind);
+    }
+    let kinds: Vec<_> = expected.installations[0]
+        .buildings
+        .iter()
+        .map(|p| p.kind)
+        .collect();
+    assert_eq!(kinds, EVERY_KIND.to_vec(), "one part per kind");
+
+    // Reopen before Undo: whole project equals the expectation, exclusions byte-for-byte.
+    let (state2, app2) = reopen(dir.path(), &native).await;
+    let after = snapshot(&state2);
+    assert_eq!(after, expected, "only Q9 names may differ after reopen");
+    for id in [1, 2] {
+        assert_eq!(
+            after
+                .devices
+                .com_object(ComObjectInstanceId(id))
+                .unwrap()
+                .text,
+            before
+                .devices
+                .com_object(ComObjectInstanceId(id))
+                .unwrap()
+                .text
+        );
+    }
+    let device = after.devices.get(DeviceId(1)).unwrap();
+    assert_eq!(
+        (device.product_ref.as_str(), device.program_ref.as_str()),
+        ("M-0001_H-X_P-Y", "M-0001_A-1")
+    );
+    assert_eq!(after.functions[0].members, before.functions[0].members);
+
+    // Undo after reopen, save, reopen: exact blank/whitespace originals return.
+    assert_eq!(
+        request(&app2, "POST", "/api/undo", Value::Null).await.0,
+        StatusCode::OK
+    );
+    let (status, saved) = request(&app2, "POST", "/api/project/save", Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "save: {saved}");
+    let (state3, app3) = reopen(dir.path(), &native).await;
+    assert_eq!(
+        snapshot(&state3),
+        before,
+        "undo restores exact originals, nothing else"
+    );
+
+    // Redo from the reopened working history, then reopen once more.
+    assert_eq!(
+        request(&app3, "POST", "/api/redo", Value::Null).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(snapshot(&state3), expected);
+    let (state4, _app4) = reopen(dir.path(), &native).await;
+    assert_eq!(snapshot(&state4), expected, "redo is persisted too");
+}

@@ -180,6 +180,52 @@ describe("MissingNamesWizard", () => {
     expect(panel().querySelector("[data-missing-reevaluate]")).toBeNull();
   });
 
+  it("deselecting a selected parent blocks the preview until Re-evaluate, which sends no unselected parent (51.4i)", async () => {
+    client.reevaluateMissingNames.mockResolvedValue({ invalidated_targets: [target("group_address", 10)],
+      proposals: [proposal("group_address", 10, "Light", { gaps: [{ gap: "unselected_parent", parent: target("area", 1) }] })] });
+    await render();
+    await click(entryBox("area"));
+    await click(entryBox("group_address"));
+    await click(button("[data-missing-reevaluate]"));
+    expect(client.reevaluateMissingNames.mock.calls[0]![2]).toEqual([{ target: target("area", 1), name: "Area 1" }]);
+    await click(entryBox("area"));
+    expect(entryBox("area").checked).toBe(false);
+    expect(button("[data-missing-preview]").disabled).toBe(true);
+    await click(button("[data-missing-preview]"));
+    expect(client.previewMissingNames).not.toHaveBeenCalled();
+    await click(button("[data-missing-reevaluate]"));
+    expect(client.reevaluateMissingNames.mock.calls[1]![1]).toEqual([target("area", 1)]);
+    expect(client.reevaluateMissingNames.mock.calls[1]![2]).toEqual([]);
+    expect(nameInput("group_address").value).toBe("Light");
+    expect(button("[data-missing-preview]").disabled).toBe(false);
+  });
+
+  it("selecting a parent also needs Re-evaluate, and the parent's draft name is then sent (51.4i)", async () => {
+    client.reevaluateMissingNames.mockResolvedValue({ invalidated_targets: [], proposals: [] });
+    await render();
+    await click(entryBox("group_address"));
+    expect(button("[data-missing-preview]").disabled).toBe(false);
+    await click(entryBox("area"));
+    expect(button("[data-missing-preview]").disabled).toBe(true);
+    await click(button("[data-missing-reevaluate]"));
+    expect(client.reevaluateMissingNames.mock.calls[0]![2]).toEqual([{ target: target("area", 1), name: "Area 1" }]);
+    expect(button("[data-missing-preview]").disabled).toBe(false);
+  });
+
+  it("keeps a manually edited child through a parent change and submits that edit (51.4i)", async () => {
+    client.reevaluateMissingNames.mockResolvedValue({ invalidated_targets: [target("group_address", 10)],
+      proposals: [proposal("group_address", 10, "Area 9 Light")] });
+    await render();
+    await type(nameInput("group_address"), "My light");
+    await type(nameInput("area"), "Area 9");
+    await click(button("[data-missing-reevaluate]"));
+    expect(nameInput("group_address").value).toBe("My light");
+    expect(panel().querySelector("[data-recheck=kept]")).not.toBeNull();
+    await click(entryBox("group_address"));
+    await click(button("[data-missing-preview]"));
+    expect(client.previewMissingNames).toHaveBeenCalledWith(BINDING, [{ target: target("group_address", 10), name: "My light" }]);
+  });
+
   it("blocks the preview after a parent edit until Re-evaluate has run", async () => {
     client.reevaluateMissingNames.mockResolvedValue({ invalidated_targets: [], proposals: [] });
     await render();

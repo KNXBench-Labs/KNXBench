@@ -5176,6 +5176,34 @@ describe("App — automatic missing-name wizard (WP-51.3b)", () => {
       expect(later()).not.toBeNull();
     } finally { await act(async () => root.unmount()); }
   });
+
+  it("opens automatically after a completed .knxproj import, once per project session (51.4i)", async () => {
+    filePickerMock.pickOpenPath.mockResolvedValue("/tmp/project.knxproj");
+    apiMock.importProject.mockResolvedValue({ ...baseTree(), project_incarnation: 1 });
+    missingNamesScanMock.mockImplementationOnce(async () => candidates)
+      .mockImplementationOnce(() => Promise.reject(new Error("wizard scan")));
+    const root = await renderApp();
+    try {
+      await act(async () => findButton("Open project…").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      await act(async () => {});
+      expect(apiMock.importProject).toHaveBeenCalled();
+      expect(panel()).not.toBeNull();
+      expect(later()).not.toBeNull();
+      await act(async () => later()!.click());
+      expect(panel()).toBeNull();
+      expect(missingNamesScanMock).toHaveBeenCalledTimes(2);
+    } finally { await act(async () => root.unmount()); }
+  });
+
+  it("never opens automatically for a read-only project even with candidates (51.4i)", async () => {
+    const readOnlyScan = { items: [{ target: { kind: "device", id: 1 } }], readOnly: true } as unknown as MissingNameScan;
+    const root = await openProject(async () => readOnlyScan);
+    try {
+      expect(missingNamesScanMock).toHaveBeenCalledWith({ offset: 0, limit: 1 });
+      expect(panel()).toBeNull();
+      expect(missingNamesScanMock).toHaveBeenCalledTimes(1);
+    } finally { await act(async () => root.unmount()); }
+  });
 });
 
 describe("App — project notes workspace", () => {

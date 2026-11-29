@@ -1913,3 +1913,132 @@ async fn invalid_edited_names_refuse_the_whole_batch_without_change_or_undo() {
     assert_eq!(status, StatusCode::OK, "{preview}");
     assert_untouched(&state, &before);
 }
+
+async fn preview_apply(app: &axum::Router, scan: &Value, entries: Value) -> (StatusCode, Value) {
+    let body = entries_body(scan, entries);
+    let (status, preview) = request(app, "POST", "/api/missing-names/preview", body).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    request(
+        app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": preview["token"], "confirmed": true}),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn one_selection_applies_one_name_and_later_batches_get_separate_undos() {
+    let (_dir, state, app) = state_with_project(full_q9_project());
+    let blank_before = state.project.lock().unwrap().clone().unwrap();
+    let (_, scan) = request(&app, "POST", "/api/missing-names/scan", json!({})).await;
+    assert_eq!(scan["discovery"]["counts"]["total_candidates"], 9);
+
+    // Only the one selected row of nine shown candidates is written.
+    let (status, applied) = preview_apply(
+        &app,
+        &scan,
+        json!([{"target": {"kind": "area", "id": 1}, "name": "Area 1"}]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    let mut expected = blank_before.clone();
+    expected.installations[0].topology.areas[0].name = "Area 1".into();
+    assert_eq!(state.project.lock().unwrap().clone().unwrap(), expected);
+    assert_eq!(
+        state.command_stack.lock().unwrap().history_lengths(),
+        (1, 0)
+    );
+
+    // A second manual batch needs a fresh scan and is its own Undo entry.
+    let (_, rescan) = request(&app, "POST", "/api/missing-names/scan", json!({})).await;
+    assert_eq!(rescan["discovery"]["counts"]["total_candidates"], 8);
+    let (status, applied) = preview_apply(
+        &app,
+        &rescan,
+        json!([{"target": {"kind": "project"}, "name": "Main"}]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    assert_eq!(
+        state.command_stack.lock().unwrap().history_lengths(),
+        (2, 0)
+    );
+
+    // Each Undo reverts exactly one batch.
+    assert_eq!(
+        request(&app, "POST", "/api/undo", Value::Null).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(state.project.lock().unwrap().clone().unwrap(), expected);
+    assert_eq!(
+        request(&app, "POST", "/api/undo", Value::Null).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(state.project.lock().unwrap().clone().unwrap(), blank_before);
+    assert_eq!(
+        state.command_stack.lock().unwrap().history_lengths(),
+        (0, 2)
+    );
+}
+
+#[tokio::test]
+async fn only_selected_preview_rows_apply_and_a_confirmation_stale_after_a_newer_edit_is_refused() {
+    let (_dir, state, app) = state_with_project(full_q9_project());
+    let (_, scan) = request(&app, "POST", "/api/missing-names/scan", json!({})).await;
+    let entries = json!([
+        {"target": {"kind": "group_address", "id": 1}, "name": "Ceiling Light"},
+        {"target": {"kind": "device", "id": 1}, "name": "Switch Actuator"}
+    ]);
+    let (status, preview) = request(
+        &app,
+        "POST",
+        "/api/missing-names/preview",
+        entries_body(&scan, entries),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["preview"]["changed"], 2);
+
+    // A token that is not the shown one is refused and changes nothing.
+    let (status, newer) = request(
+        &app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": "not-the-shown-token", "confirmed": true}),
+    )
+    .await;
+    assert_ne!(status, StatusCode::OK, "{newer}");
+    let before = state.project.lock().unwrap().clone().unwrap();
+    assert_eq!(
+        state.command_stack.lock().unwrap().history_lengths(),
+        (0, 0)
+    );
+    // A newer project edit lands between preview and confirmation.
+    state
+        .project
+        .lock()
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .installations[0]
+        .topology
+        .areas[0]
+        .name = "Newer".into();
+    let newer_state = state.project.lock().unwrap().clone().unwrap();
+    assert_ne!(newer_state, before);
+    let (status, stale) = request(
+        &app,
+        "POST",
+        "/api/missing-names/apply",
+        json!({"token": preview["token"], "confirmed": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{stale}");
+    assert_eq!(stale["kind"], "missingNameStale");
+    assert_eq!(state.project.lock().unwrap().clone().unwrap(), newer_state);
+    assert_eq!(
+        state.command_stack.lock().unwrap().history_lengths(),
+        (0, 0)
+    );
+}

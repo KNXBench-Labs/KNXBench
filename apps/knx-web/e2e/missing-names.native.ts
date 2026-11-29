@@ -1,4 +1,4 @@
-/** The missing-names wizard on the real server: import, apply, Undo, Save As, reopen; Q2 consumers. */
+/** The missing-names wizard on the real server: apply, Undo, Save As, reopen, Q2 consumers. */
 import { openNavigationSections } from "./disclosure-fixture";
 import { openFileSubmenu } from "./file-menu";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";

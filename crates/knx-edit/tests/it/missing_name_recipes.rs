@@ -197,6 +197,17 @@ fn coded(gaps: &[EvidenceGap]) {
         };
         let code = code.unwrap_or_else(|| panic!("gap without detail code: {gap:?}"));
         assert_eq!(detail, code.text(), "{gap:?}");
+        EMITTED.lock().unwrap().push(code);
+    }
+}
+/// Codes emitted by any scenario run in this process (only ever grows, so order cannot hide one).
+static EMITTED: std::sync::Mutex<Vec<GapDetailCode>> = std::sync::Mutex::new(Vec::new());
+fn reason_code(gap: &EvidenceGap) -> Option<GapDetailCode> {
+    match gap {
+        EvidenceGap::Missing { detail_code, .. }
+        | EvidenceGap::Ambiguous { detail_code, .. }
+        | EvidenceGap::Insufficient { detail_code, .. } => *detail_code,
+        EvidenceGap::UnselectedParent { .. } => None,
     }
 }
 fn row(p: &Project, e: &[MissingNameEvidence], target: NameTargetId) -> MissingNameProposal {
@@ -222,7 +233,7 @@ fn manual(r: &MissingNameProposal) {
     assert_eq!(r.provenance.origin, NameOrigin::ManualRequired);
     assert!(!r.provenance.gaps.is_empty());
 }
-fn sole_refusal(r: &MissingNameProposal, kind: EvidenceSourceKind) {
+fn sole_refusal(r: &MissingNameProposal, kind: EvidenceSourceKind, code: GapDetailCode) {
     manual(r);
     let blockers: Vec<_> = r
         .provenance
@@ -236,6 +247,14 @@ fn sole_refusal(r: &MissingNameProposal, kind: EvidenceSourceKind) {
         })
         .collect();
     assert_eq!(blockers, vec![kind]);
+    let codes: Vec<_> = r
+        .provenance
+        .gaps
+        .iter()
+        .filter(|g| !matches!(g, EvidenceGap::Missing { .. }))
+        .filter_map(reason_code)
+        .collect();
+    assert_eq!(codes, vec![code], "{:?}", r.candidate.target);
 }
 
 #[test]
@@ -363,6 +382,7 @@ fn conflicting_ga_context_cannot_silently_fall_back_to_description() {
     sole_refusal(
         &row(&p, &evidence(), NameTargetId::GroupAddress(1)),
         EvidenceSourceKind::FunctionContext,
+        GapDetailCode::ContradictoryEvidence,
     );
 }
 
@@ -373,6 +393,7 @@ fn contradictory_member_text_requires_manual_even_with_description() {
     sole_refusal(
         &row(&p, &evidence(), NameTargetId::GroupAddress(1)),
         EvidenceSourceKind::FunctionMemberContext,
+        GapDetailCode::ContradictoryEvidence,
     );
 }
 
@@ -403,6 +424,7 @@ fn unclear_or_contradictory_external_text_and_product_association_require_manual
     sole_refusal(
         &row(&p, &e, NameTargetId::Project),
         EvidenceSourceKind::ProjectDescriptiveText,
+        GapDetailCode::ContradictoryEvidence,
     );
     let mut e = evidence();
     if let MissingNameEvidence::InstallationDescription { association, .. } = &mut e[1] {
@@ -411,6 +433,7 @@ fn unclear_or_contradictory_external_text_and_product_association_require_manual
     sole_refusal(
         &row(&p, &e, NameTargetId::Installation(0)),
         EvidenceSourceKind::InstallationDescriptiveText,
+        GapDetailCode::UnclearAssociation,
     );
     let mut e = evidence();
     if let MissingNameEvidence::ResolvedProduct { product_ref, .. } = &mut e[2] {
@@ -419,6 +442,7 @@ fn unclear_or_contradictory_external_text_and_product_association_require_manual
     sole_refusal(
         &row(&p, &e, NameTargetId::Device(1)),
         EvidenceSourceKind::ProductDesignation,
+        GapDetailCode::UnclearAssociation,
     );
     let mut e = evidence();
     let mut other = e[2].clone();
@@ -429,6 +453,7 @@ fn unclear_or_contradictory_external_text_and_product_association_require_manual
     sole_refusal(
         &row(&p, &e, NameTargetId::Device(1)),
         EvidenceSourceKind::ProductDesignation,
+        GapDetailCode::ContradictoryEvidence,
     );
 }
 
@@ -439,6 +464,7 @@ fn function_contradictory_description_and_comment_are_manual() {
     sole_refusal(
         &row(&p, &[], NameTargetId::Function(1)),
         EvidenceSourceKind::FunctionContext,
+        GapDetailCode::ContradictoryEvidence,
     );
 }
 
@@ -449,6 +475,7 @@ fn duplicate_target_identity_and_zero_function_id_cannot_auto_propose() {
     sole_refusal(
         &row(&p, &[], NameTargetId::Function(0)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::TargetIdentityNotUnique,
     );
     let mut p = fixture();
     let duplicate = p.installations[0].group_addresses[0].clone();
@@ -462,7 +489,11 @@ fn duplicate_target_identity_and_zero_function_id_cannot_auto_propose() {
         .collect();
     assert_eq!(rows.len(), 2);
     for r in rows {
-        sole_refusal(&r, EvidenceSourceKind::ParentName);
+        sole_refusal(
+            &r,
+            EvidenceSourceKind::ParentName,
+            GapDetailCode::TargetIdentityNotUnique,
+        );
     }
 }
 
@@ -476,6 +507,7 @@ fn line_uses_actual_unique_area_context_even_when_parent_name_is_blank() {
     sole_refusal(
         &row(&p, &[], NameTargetId::Line(1)),
         EvidenceSourceKind::TopologyAddress,
+        GapDetailCode::LineWithoutUniqueArea,
     );
 }
 
@@ -487,7 +519,11 @@ fn ambiguous_line_ownership_is_visible_and_manual() {
     area.address = 2;
     p.installations[0].topology.areas.push(area);
     let r = row(&p, &[], NameTargetId::Line(1));
-    sole_refusal(&r, EvidenceSourceKind::ParentName);
+    sole_refusal(
+        &r,
+        EvidenceSourceKind::ParentName,
+        GapDetailCode::AmbiguousParent,
+    );
     assert!(r.provenance.gaps.iter().any(|g| matches!(
         g,
         EvidenceGap::Ambiguous {
@@ -512,6 +548,11 @@ fn dangling_cyclic_and_ambiguous_named_location_ancestors_cannot_be_used() {
         sole_refusal(
             &row(&p, &evidence(), NameTargetId::Device(1)),
             EvidenceSourceKind::BuildingLocationPath,
+            [
+                GapDetailCode::DanglingStructuralDependency,
+                GapDetailCode::CyclicStructuralAncestry,
+                GapDetailCode::AmbiguousStructuralIdentity,
+            ][case],
         );
     }
 }
@@ -521,7 +562,11 @@ fn multiple_device_locations_are_manual_despite_usable_product() {
     let mut p = fixture();
     p.installations[0].buildings[0].devices.push(DeviceId(1));
     let r = row(&p, &evidence(), NameTargetId::Device(1));
-    sole_refusal(&r, EvidenceSourceKind::ParentName);
+    sole_refusal(
+        &r,
+        EvidenceSourceKind::ParentName,
+        GapDetailCode::AmbiguousParent,
+    );
     assert!(r.provenance.gaps.iter().any(|g| matches!(
         g,
         EvidenceGap::Ambiguous {
@@ -546,6 +591,7 @@ fn range_recipes_use_each_project_address_format_and_reject_reversed_spans() {
     sole_refusal(
         &row(&p, &[], NameTargetId::GroupRange(1)),
         EvidenceSourceKind::GroupRangeSpan,
+        GapDetailCode::ReversedRangeSpan,
     );
 }
 
@@ -611,7 +657,11 @@ fn generated_invalid_names_fail_manual_without_truncation_or_sanitization() {
             association: TextAssociation::Confirmed,
         }];
         let r = row(&p, &e, NameTargetId::Project);
-        sole_refusal(&r, EvidenceSourceKind::ParentName);
+        sole_refusal(
+            &r,
+            EvidenceSourceKind::ParentName,
+            GapDetailCode::GeneratedNameRejected,
+        );
         assert_eq!(r.provenance.sources[0].value, bad);
     }
     let mut p = fixture();
@@ -619,11 +669,13 @@ fn generated_invalid_names_fail_manual_without_truncation_or_sanitization() {
     sole_refusal(
         &row(&p, &[], NameTargetId::Function(1)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::GeneratedNameRejected,
     );
     p.installations[0].buildings[2].number = Some("bad\t7".into());
     sole_refusal(
         &row(&p, &[], NameTargetId::BuildingPart(1)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::GeneratedNameRejected,
     );
 }
 
@@ -651,6 +703,7 @@ fn incomplete_competing_function_context_is_not_ignored_for_description_or_compl
     sole_refusal(
         &row(&p, &evidence(), NameTargetId::GroupAddress(1)),
         EvidenceSourceKind::FunctionContext,
+        GapDetailCode::IncompleteCompetingFunctionContexts,
     );
 }
 
@@ -674,22 +727,26 @@ fn invalid_topology_addresses_and_structural_parent_references_are_manual() {
     sole_refusal(
         &row(&p, &[], NameTargetId::Area(1)),
         EvidenceSourceKind::TopologyAddress,
+        GapDetailCode::AreaAddressOutOfRange,
     );
     sole_refusal(
         &row(&p, &[], NameTargetId::Line(1)),
         EvidenceSourceKind::TopologyAddress,
+        GapDetailCode::TopologyAddressOutOfRange,
     );
     let mut p = fixture();
     p.installations[0].buildings[2].parent = Some(BuildingPartId(999));
     sole_refusal(
         &row(&p, &[], NameTargetId::BuildingPart(1)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::DanglingParent,
     );
     let mut p = fixture();
     p.installations[0].group_ranges[0].parent = Some(GroupRangeId(1));
     sole_refusal(
         &row(&p, &[], NameTargetId::GroupRange(1)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::CyclicParent,
     );
 }
 
@@ -700,6 +757,7 @@ fn review_function_location_cycle_must_refuse() {
     sole_refusal(
         &row(&p, &[], NameTargetId::Function(1)),
         EvidenceSourceKind::BuildingLocationPath,
+        GapDetailCode::CyclicStructuralAncestry,
     );
 }
 
@@ -710,6 +768,7 @@ fn review_function_location_dangling_ancestor_must_refuse() {
     sole_refusal(
         &row(&p, &[], NameTargetId::Function(1)),
         EvidenceSourceKind::BuildingLocationPath,
+        GapDetailCode::DanglingStructuralDependency,
     );
 }
 
@@ -726,6 +785,7 @@ fn review_function_ambiguous_installation_must_refuse() {
     sole_refusal(
         &row(&p, &[], NameTargetId::Function(1)),
         EvidenceSourceKind::BuildingLocationPath,
+        GapDetailCode::AmbiguousInstallationOwnership,
     );
 }
 
@@ -737,6 +797,7 @@ fn review_ga_cyclic_range_ancestor_must_refuse() {
     sole_refusal(
         &row(&p, &[], NameTargetId::GroupAddress(1)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::CyclicStructuralAncestry,
     );
 }
 
@@ -748,6 +809,7 @@ fn review_building_dangling_ancestor_must_refuse() {
     sole_refusal(
         &row(&p, &[], NameTargetId::BuildingPart(101)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::DanglingStructuralDependency,
     );
 }
 
@@ -760,6 +822,7 @@ fn review_device_ambiguous_topology_ancestor_must_refuse() {
     sole_refusal(
         &row(&p, &evidence(), NameTargetId::Device(1)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::AmbiguousLineOwnership,
     );
 }
 
@@ -933,6 +996,7 @@ fn named_range_ancestors_require_unique_identity_and_same_installation() {
                 sole_refusal(
                     &row(&p, &[], NameTargetId::GroupAddress(1)),
                     EvidenceSourceKind::ParentName,
+                    GapDetailCode::AncestorInOtherInstallation,
                 );
                 continue;
             }
@@ -941,6 +1005,10 @@ fn named_range_ancestors_require_unique_identity_and_same_installation() {
         sole_refusal(
             &row(&p, &[], NameTargetId::GroupAddress(1)),
             EvidenceSourceKind::ParentName,
+            [
+                GapDetailCode::DanglingStructuralDependency,
+                GapDetailCode::AmbiguousStructuralIdentity,
+            ][case],
         );
     }
 }
@@ -955,6 +1023,7 @@ fn duplicate_named_topology_area_identity_blocks_device() {
     sole_refusal(
         &row(&p, &evidence(), NameTargetId::Device(1)),
         EvidenceSourceKind::ParentName,
+        GapDetailCode::AmbiguousStructuralIdentity,
     );
 }
 
@@ -1102,7 +1171,11 @@ fn q10_unclear_or_mismatched_product_evidence_blocks_the_description_fallback() 
             assert_eq!(r.proposed_name.as_deref(), Some("Device description"));
             assert!(missing_kinds(&r).contains(&EvidenceSourceKind::ProductDesignation));
         } else {
-            sole_refusal(&r, EvidenceSourceKind::ProductDesignation);
+            sole_refusal(
+                &r,
+                EvidenceSourceKind::ProductDesignation,
+                GapDetailCode::UnclearAssociation,
+            );
             assert!(sources(&r).is_empty(), "{:?}", r.provenance);
         }
     }
@@ -1154,7 +1227,11 @@ fn q11_conflicting_location_context_is_manual_even_with_a_description() {
     f.members[0].id = FunctionMemberId(2);
     p.functions.push(f);
     let r = row(&p, &evidence(), NameTargetId::GroupAddress(1));
-    sole_refusal(&r, EvidenceSourceKind::FunctionContext);
+    sole_refusal(
+        &r,
+        EvidenceSourceKind::FunctionContext,
+        GapDetailCode::ContradictoryEvidence,
+    );
     let Some(EvidenceGap::Ambiguous { candidates, .. }) = blockers(&r).first().copied() else {
         panic!("{:?}", r.provenance)
     };
@@ -1288,6 +1365,7 @@ fn q15_project_and_installation_need_clearly_associated_text_never_ids() {
     sole_refusal(
         &row(&p, &e, NameTargetId::Project),
         E::ProjectDescriptiveText,
+        GapDetailCode::UnclearAssociation,
     );
     let r = row(&p, &evidence(), NameTargetId::Project);
     assert_eq!(
@@ -1332,7 +1410,11 @@ fn q11_refused_membership_blocks_the_description_fallback_without_sources() {
     p.functions.push(twin);
     p.functions[1].details.name.clear();
     let r = row(&p, &evidence(), NameTargetId::GroupAddress(1));
-    sole_refusal(&r, EvidenceSourceKind::FunctionContext);
+    sole_refusal(
+        &r,
+        EvidenceSourceKind::FunctionContext,
+        GapDetailCode::InvalidFunctionMembership,
+    );
     assert!(sources(&r).is_empty(), "{:?}", r.provenance);
 }
 
@@ -1379,4 +1461,112 @@ fn gap_detail_codes_are_stable_unique_snake_case_and_additive_on_the_wire() {
         .unwrap()
         .get("detail_code")
         .is_none());
+}
+
+/// Codes no fixture can reach, each with the reason; the coverage test fails if one is emitted.
+const UNREACHABLE_FROM_FIXTURES: &[GapDetailCode] = &[
+    // A device placed in two buildings is refused earlier as `AmbiguousParent` (see
+    // `multiple_device_locations_are_manual_despite_usable_product`), so the recipe's own
+    // placement check never sees more than one location.
+    GapDetailCode::MultipleDeviceLocations,
+    // Candidates are enumerated from `project.functions`, so a Function target whose function is
+    // missing cannot be produced by `propose_missing_names`; it is a defensive branch.
+    GapDetailCode::MissingFunction,
+    // A GA whose range lives in another installation is refused earlier as `DanglingParent`,
+    // because parent lookup is installation-scoped; the structural check is a defensive backstop.
+    GapDetailCode::GroupRangeInOtherInstallation,
+];
+/// A second, otherwise empty installation.
+fn add_foreign_installation(p: &mut Project) {
+    let mut other = p.installations[0].clone();
+    other.id = InstallationId(1);
+    other.buildings.clear();
+    other.topology.areas.clear();
+    other.topology.lines.clear();
+    other.group_addresses.clear();
+    other.group_ranges.clear();
+    p.installations.push(other);
+}
+
+#[test]
+fn line_whose_area_lives_in_another_installation_is_manual() {
+    let mut p = fixture();
+    let mut area = p.installations[0].topology.areas[0].clone();
+    area.id = AreaId(9);
+    p.installations[0].topology.areas[0].lines.clear();
+    add_foreign_installation(&mut p);
+    p.installations[1].topology.areas.push(area);
+    sole_refusal(
+        &row(&p, &[], NameTargetId::Line(1)),
+        EvidenceSourceKind::TopologyAddress,
+        GapDetailCode::LineAreaInstallationMismatch,
+    );
+}
+
+#[test]
+fn every_gap_detail_code_is_emitted_by_some_scenario() {
+    // Run every scenario in this thread so the check never depends on test order.
+    exact_recipes_cover_every_q9_kind_and_all_eleven_building_types_without_mutation();
+    absent_evidence_never_turns_ids_numbers_or_product_refs_into_semantics();
+    device_product_alone_without_location_and_description_without_product_show_gaps();
+    blank_parent_never_contributes_or_uses_its_automatic_proposal();
+    conflicting_ga_context_cannot_silently_fall_back_to_description();
+    contradictory_member_text_requires_manual_even_with_description();
+    ga_description_is_fallback_and_dpt_alone_is_insufficient();
+    unclear_or_contradictory_external_text_and_product_association_require_manual();
+    function_contradictory_description_and_comment_are_manual();
+    duplicate_target_identity_and_zero_function_id_cannot_auto_propose();
+    line_uses_actual_unique_area_context_even_when_parent_name_is_blank();
+    ambiguous_line_ownership_is_visible_and_manual();
+    dangling_cyclic_and_ambiguous_named_location_ancestors_cannot_be_used();
+    multiple_device_locations_are_manual_despite_usable_product();
+    range_recipes_use_each_project_address_format_and_reject_reversed_spans();
+    duplicate_labels_are_allowed_and_warned_without_suffixes();
+    all_nonblank_names_including_defaults_placeholders_addresses_and_feff_are_preserved();
+    generated_invalid_names_fail_manual_without_truncation_or_sanitization();
+    bounded_page_keeps_discovery_contract_and_is_deterministic();
+    incomplete_competing_function_context_is_not_ignored_for_description_or_complete_context();
+    ga_never_uses_an_automatic_function_or_location_name();
+    invalid_topology_addresses_and_structural_parent_references_are_manual();
+    review_function_location_cycle_must_refuse();
+    review_function_location_dangling_ancestor_must_refuse();
+    review_function_ambiguous_installation_must_refuse();
+    review_ga_cyclic_range_ancestor_must_refuse();
+    review_building_dangling_ancestor_must_refuse();
+    review_device_ambiguous_topology_ancestor_must_refuse();
+    review_fallback_provenance_only_contributors();
+    ga_fallback_has_only_contributing_sources_and_preserves_gaps();
+    complete_ga_context_keeps_exact_contributing_sources();
+    structural_checks_ignore_unrelated_invalid_named_contexts();
+    named_range_ancestors_require_unique_identity_and_same_installation();
+    duplicate_named_topology_area_identity_blocks_device();
+    device_location_and_topology_must_share_installation_in_either_order();
+    q10_device_without_any_basis_is_manual_and_names_each_missing_input();
+    q10_location_alone_never_names_a_device_and_leaves_no_location_source();
+    q10_exact_sources_for_full_recipe_and_product_alone();
+    q10_unclear_or_mismatched_product_evidence_blocks_the_description_fallback();
+    q11_dpt_alone_is_manual_and_never_appears_as_a_source();
+    q11_conflicting_location_context_is_manual_even_with_a_description();
+    q11_identical_contexts_from_two_memberships_are_unambiguous();
+    q12_building_part_uses_actual_number_and_type_only();
+    q15_topology_and_range_names_cite_only_the_actual_address();
+    q15_project_and_installation_need_clearly_associated_text_never_ids();
+    q15_function_uses_only_its_own_descriptive_text();
+    q11_refused_membership_blocks_the_description_fallback_without_sources();
+    gap_detail_codes_are_stable_unique_snake_case_and_additive_on_the_wire();
+    let seen = EMITTED.lock().unwrap().clone();
+    let missing: Vec<_> = GapDetailCode::ALL
+        .iter()
+        .filter(|c| !seen.contains(c) && !UNREACHABLE_FROM_FIXTURES.contains(c))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "codes never emitted by a scenario: {missing:?}"
+    );
+    for c in UNREACHABLE_FROM_FIXTURES {
+        assert!(
+            !seen.contains(c),
+            "{c:?} is emitted; drop it from the exception list"
+        );
+    }
 }

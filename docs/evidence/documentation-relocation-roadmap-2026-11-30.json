@@ -1,0 +1,1278 @@
+{
+ "version": 1,
+ "purpose": "Whole-file move of the former delivery-narrative roadmap; link edits restore the original bytes.",
+ "source": "docs/ROADMAP.md",
+ "source_revision": "019961da93f2050531b75bd046259a05fe4c8249",
+ "source_length": 103633,
+ "source_sha256": "b62881637532317159aafe9e8a99f7dec164cf2b16bd2b19ee916f7b18ac8f9a",
+ "archive": "docs/history/ROADMAP_2026-11-30.md",
+ "archive_sha256": "de08eeceda5213b166ab1cbcf143d7b1348520c864f3b8fd2632834ff350ff64",
+ "link_edits": [
+  {
+   "offset": 714,
+   "original": "open-work/WP-51-empty-project-object-name-wizard.md",
+   "replacement": "../open-work/WP-51-empty-project-object-name-wizard.md",
+   "moved_offset": 714
+  },
+  {
+   "offset": 1188,
+   "original": "status/2026-11-23-empty-column-preferences.md",
+   "replacement": "../status/2026-11-23-empty-column-preferences.md",
+   "moved_offset": 1191
+  },
+  {
+   "offset": 1464,
+   "original": "releases/alpha23.md",
+   "replacement": "../releases/alpha23.md",
+   "moved_offset": 1470
+  },
+  {
+   "offset": 2280,
+   "original": "open-work/WP-48-recent-change-correctness-audit.md",
+   "replacement": "../open-work/WP-48-recent-change-correctness-audit.md",
+   "moved_offset": 2289
+  },
+  {
+   "offset": 3600,
+   "original": "open-work/LS-02-online-catalogue.md",
+   "replacement": "../open-work/LS-02-online-catalogue.md",
+   "moved_offset": 3612
+  },
+  {
+   "offset": 3650,
+   "original": "adr/0176-manual-reko-catalogue-acquisition.md",
+   "replacement": "../adr/0176-manual-reko-catalogue-acquisition.md",
+   "moved_offset": 3665
+  },
+  {
+   "offset": 3723,
+   "original": "contracts/reko-online-catalogue.md",
+   "replacement": "../contracts/reko-online-catalogue.md",
+   "moved_offset": 3741
+  },
+  {
+   "offset": 3840,
+   "original": "releases/alpha22.md",
+   "replacement": "../releases/alpha22.md",
+   "moved_offset": 3861
+  },
+  {
+   "offset": 5145,
+   "original": "adr/0175-device-configuration-modules-are-declarative-data.md",
+   "replacement": "../adr/0175-device-configuration-modules-are-declarative-data.md",
+   "moved_offset": 5169
+  },
+  {
+   "offset": 6275,
+   "original": "status/2026-11-14-wp41-workspace-density.md",
+   "replacement": "../status/2026-11-14-wp41-workspace-density.md",
+   "moved_offset": 6302
+  },
+  {
+   "offset": 7282,
+   "original": "status/2026-11-14-wp06-folder-caption-language.md",
+   "replacement": "../status/2026-11-14-wp06-folder-caption-language.md",
+   "moved_offset": 7312
+  },
+  {
+   "offset": 8658,
+   "original": "status/2026-11-14-wp07-unresolved-module-owner.md",
+   "replacement": "../status/2026-11-14-wp07-unresolved-module-owner.md",
+   "moved_offset": 8691
+  },
+  {
+   "offset": 9591,
+   "original": "status/2026-11-14-parameter-navigation.md",
+   "replacement": "../status/2026-11-14-parameter-navigation.md",
+   "moved_offset": 9627
+  },
+  {
+   "offset": 9671,
+   "original": "contracts/parameter-workspace.md#evaluated-display-containers-source-candidate-after-alpha-21",
+   "replacement": "../contracts/parameter-workspace.md#evaluated-display-containers-source-candidate-after-alpha-21",
+   "moved_offset": 9710
+  },
+  {
+   "offset": 10279,
+   "original": "contracts/alpha16-parameter-layout.md#literal-program-owned-axis-translations",
+   "replacement": "../contracts/alpha16-parameter-layout.md#literal-program-owned-axis-translations",
+   "moved_offset": 10321
+  },
+  {
+   "offset": 10923,
+   "original": "status/2026-11-13-cli-tcp-write-consumers.md",
+   "replacement": "../status/2026-11-13-cli-tcp-write-consumers.md",
+   "moved_offset": 10968
+  },
+  {
+   "offset": 11363,
+   "original": "releases/alpha21.md",
+   "replacement": "../releases/alpha21.md",
+   "moved_offset": 11411
+  },
+  {
+   "offset": 12187,
+   "original": "adr/0174-last-downloaded-links-and-flags.md",
+   "replacement": "../adr/0174-last-downloaded-links-and-flags.md",
+   "moved_offset": 12238
+  },
+  {
+   "offset": 12722,
+   "original": "status/2026-11-10-background-activity-footer.md",
+   "replacement": "../status/2026-11-10-background-activity-footer.md",
+   "moved_offset": 12776
+  },
+  {
+   "offset": 13974,
+   "original": "releases/alpha20.md",
+   "replacement": "../releases/alpha20.md",
+   "moved_offset": 14031
+  },
+  {
+   "offset": 14775,
+   "original": "status/2026-11-10-server-web-tcp-scans.md",
+   "replacement": "../status/2026-11-10-server-web-tcp-scans.md",
+   "moved_offset": 14835
+  },
+  {
+   "offset": 15262,
+   "original": "contracts/tcp-tunnelling.md",
+   "replacement": "../contracts/tcp-tunnelling.md",
+   "moved_offset": 15325
+  },
+  {
+   "offset": 15307,
+   "original": "open-work/WP-29-knxnet-ip-tcp-tunnelling.md",
+   "replacement": "../open-work/WP-29-knxnet-ip-tcp-tunnelling.md",
+   "moved_offset": 15373
+  },
+  {
+   "offset": 15537,
+   "original": "status/2026-11-08-optional-tcp-tunnelling.md",
+   "replacement": "../status/2026-11-08-optional-tcp-tunnelling.md",
+   "moved_offset": 15606
+  },
+  {
+   "offset": 15922,
+   "original": "status/2026-11-10-cli-tcp-scans.md",
+   "replacement": "../status/2026-11-10-cli-tcp-scans.md",
+   "moved_offset": 15994
+  },
+  {
+   "offset": 16648,
+   "original": "status/2026-11-06-saved-instance-priority.md",
+   "replacement": "../status/2026-11-06-saved-instance-priority.md",
+   "moved_offset": 16723
+  },
+  {
+   "offset": 16875,
+   "original": "contracts/effective-object-priority.md",
+   "replacement": "../contracts/effective-object-priority.md",
+   "moved_offset": 16953
+  },
+  {
+   "offset": 17028,
+   "original": "contracts/saved-folder-currency.md",
+   "replacement": "../contracts/saved-folder-currency.md",
+   "moved_offset": 17109
+  },
+  {
+   "offset": 17165,
+   "original": "contracts/object-priority-edit.md",
+   "replacement": "../contracts/object-priority-edit.md",
+   "moved_offset": 17249
+  },
+  {
+   "offset": 17346,
+   "original": "adr/0158-object-priority-provenance.md",
+   "replacement": "../adr/0158-object-priority-provenance.md",
+   "moved_offset": 17433
+  },
+  {
+   "offset": 17793,
+   "original": "research/2026-11-06-object-priority-provenance.md",
+   "replacement": "../research/2026-11-06-object-priority-provenance.md",
+   "moved_offset": 17883
+  },
+  {
+   "offset": 18121,
+   "original": "status/2026-11-06-product-priority-provenance.md",
+   "replacement": "../status/2026-11-06-product-priority-provenance.md",
+   "moved_offset": 18214
+  },
+  {
+   "offset": 18612,
+   "original": "status/2026-11-06-declared-product-folder-captions.md",
+   "replacement": "../status/2026-11-06-declared-product-folder-captions.md",
+   "moved_offset": 18708
+  },
+  {
+   "offset": 19680,
+   "original": "status/2026-11-05-descriptor-pinned-json-backups.md",
+   "replacement": "../status/2026-11-05-descriptor-pinned-json-backups.md",
+   "moved_offset": 19779
+  },
+  {
+   "offset": 20516,
+   "original": "status/2026-11-05-saved-schema20-node-text.md",
+   "replacement": "../status/2026-11-05-saved-schema20-node-text.md",
+   "moved_offset": 20618
+  },
+  {
+   "offset": 21414,
+   "original": "status/2026-11-04-s2-05-software-matrix.md",
+   "replacement": "../status/2026-11-04-s2-05-software-matrix.md",
+   "moved_offset": 21519
+  },
+  {
+   "offset": 21930,
+   "original": "status/2026-11-04-usb-serial-ui.md",
+   "replacement": "../status/2026-11-04-usb-serial-ui.md",
+   "moved_offset": 22038
+  },
+  {
+   "offset": 22297,
+   "original": "research/2026-11-05-passive-serial-candidates.md",
+   "replacement": "../research/2026-11-05-passive-serial-candidates.md",
+   "moved_offset": 22408
+  },
+  {
+   "offset": 22599,
+   "original": "status/2026-11-05-wp26-passive-serial-candidates.md",
+   "replacement": "../status/2026-11-05-wp26-passive-serial-candidates.md",
+   "moved_offset": 22713
+  },
+  {
+   "offset": 22797,
+   "original": "status/2026-11-04-usb-tpuart.md",
+   "replacement": "../status/2026-11-04-usb-tpuart.md",
+   "moved_offset": 22914
+  },
+  {
+   "offset": 23447,
+   "original": "status/2026-11-04-s2-caption-recovery-authority.md",
+   "replacement": "../status/2026-11-04-s2-caption-recovery-authority.md",
+   "moved_offset": 23567
+  },
+  {
+   "offset": 24139,
+   "original": "status/2026-11-04-s2-ineligible-terminal-matrix.md",
+   "replacement": "../status/2026-11-04-s2-ineligible-terminal-matrix.md",
+   "moved_offset": 24262
+  },
+  {
+   "offset": 24802,
+   "original": "status/2026-11-04-system2-recovery-conversion.md",
+   "replacement": "../status/2026-11-04-system2-recovery-conversion.md",
+   "moved_offset": 24928
+  },
+  {
+   "offset": 25422,
+   "original": "status/2026-11-03-s2-caption-settlement-candidate.md",
+   "replacement": "../status/2026-11-03-s2-caption-settlement-candidate.md",
+   "moved_offset": 25551
+  },
+  {
+   "offset": 25986,
+   "original": "status/2026-11-03-wp08-color-time-successor.md",
+   "replacement": "../status/2026-11-03-wp08-color-time-successor.md",
+   "moved_offset": 26118
+  },
+  {
+   "offset": 26047,
+   "original": "contracts/color-time-successor-repair.md",
+   "replacement": "../contracts/color-time-successor-repair.md",
+   "moved_offset": 26182
+  },
+  {
+   "offset": 26564,
+   "original": "open-work/WP-25-import-findings-after-reopen.md",
+   "replacement": "../open-work/WP-25-import-findings-after-reopen.md",
+   "moved_offset": 26702
+  },
+  {
+   "offset": 27686,
+   "original": "releases/alpha19.md",
+   "replacement": "../releases/alpha19.md",
+   "moved_offset": 27827
+  },
+  {
+   "offset": 28372,
+   "original": "contracts/distribution-inspection.md#distribution-resources-and-passive-png-presentation",
+   "replacement": "../contracts/distribution-inspection.md#distribution-resources-and-passive-png-presentation",
+   "moved_offset": 28516
+  },
+  {
+   "offset": 28487,
+   "original": "limitations/KL-187-distribution-inspection.md",
+   "replacement": "../limitations/KL-187-distribution-inspection.md",
+   "moved_offset": 28634
+  },
+  {
+   "offset": 29191,
+   "original": "contracts/settings-workspace.md",
+   "replacement": "../contracts/settings-workspace.md",
+   "moved_offset": 29341
+  },
+  {
+   "offset": 29239,
+   "original": "manual/user-guide/09-settings-and-appearance.md#opening-settings",
+   "replacement": "../manual/user-guide/09-settings-and-appearance.md#opening-settings",
+   "moved_offset": 29392
+  },
+  {
+   "offset": 31569,
+   "original": "status/2026-11-01-diag03-closeout.md",
+   "replacement": "../status/2026-11-01-diag03-closeout.md",
+   "moved_offset": 31725
+  },
+  {
+   "offset": 32416,
+   "original": "releases/alpha18.md",
+   "replacement": "../releases/alpha18.md",
+   "moved_offset": 32575
+  },
+  {
+   "offset": 33217,
+   "original": "releases/alpha17.md",
+   "replacement": "../releases/alpha17.md",
+   "moved_offset": 33379
+  },
+  {
+   "offset": 33349,
+   "original": "evidence/release-alpha17-2026-10-26.json",
+   "replacement": "../evidence/release-alpha17-2026-10-26.json",
+   "moved_offset": 33514
+  },
+  {
+   "offset": 34089,
+   "original": "status/2026-10-28-system2-final-step-failure.md#software-acceptance-and-source-delivery",
+   "replacement": "../status/2026-10-28-system2-final-step-failure.md#software-acceptance-and-source-delivery",
+   "moved_offset": 34257
+  },
+  {
+   "offset": 34191,
+   "original": "contracts/system2-download-result.md#final-step-failure",
+   "replacement": "../contracts/system2-download-result.md#final-step-failure",
+   "moved_offset": 34362
+  },
+  {
+   "offset": 34818,
+   "original": "status/2026-10-28-system2-result-integration.md",
+   "replacement": "../status/2026-10-28-system2-result-integration.md",
+   "moved_offset": 34992
+  },
+  {
+   "offset": 35310,
+   "original": "open-work/WP-03-legacy-binary-enumerations.md",
+   "replacement": "../open-work/WP-03-legacy-binary-enumerations.md",
+   "moved_offset": 35487
+  },
+  {
+   "offset": 35929,
+   "original": "contracts/system2-patient-waits.md",
+   "replacement": "../contracts/system2-patient-waits.md",
+   "moved_offset": 36109
+  },
+  {
+   "offset": 36611,
+   "original": "status/2026-10-27-system2-patient-waits.md#acceptance-boundary",
+   "replacement": "../status/2026-10-27-system2-patient-waits.md#acceptance-boundary",
+   "moved_offset": 36794
+  },
+  {
+   "offset": 36883,
+   "original": "open-work/S2-03-up258-image-interpretation.md",
+   "replacement": "../open-work/S2-03-up258-image-interpretation.md",
+   "moved_offset": 37069
+  },
+  {
+   "offset": 37626,
+   "original": "open-work/S2-04-tunnel-loss-after-checkpoint.md",
+   "replacement": "../open-work/S2-04-tunnel-loss-after-checkpoint.md",
+   "moved_offset": 37815
+  },
+  {
+   "offset": 37951,
+   "original": "research/2026-10-27-docker-image-signing-design.md",
+   "replacement": "../research/2026-10-27-docker-image-signing-design.md",
+   "moved_offset": 38143
+  },
+  {
+   "offset": 38897,
+   "original": "limitations/structure-editor-scope.md#update-2026-10-27-explicit-catalogue-installation-target",
+   "replacement": "../limitations/structure-editor-scope.md#update-2026-10-27-explicit-catalogue-installation-target",
+   "moved_offset": 39092
+  },
+  {
+   "offset": 39287,
+   "original": "manual/user-guide/08-reports-and-diff.md#exporting-from-the-command-line",
+   "replacement": "../manual/user-guide/08-reports-and-diff.md#exporting-from-the-command-line",
+   "moved_offset": 39485
+  },
+  {
+   "offset": 39569,
+   "original": "contracts/group-address-csv-profiles.md",
+   "replacement": "../contracts/group-address-csv-profiles.md",
+   "moved_offset": 39770
+  },
+  {
+   "offset": 40070,
+   "original": "open-work/WP-11-native-linux-acceptance.md",
+   "replacement": "../open-work/WP-11-native-linux-acceptance.md",
+   "moved_offset": 40274
+  },
+  {
+   "offset": 40390,
+   "original": "status/2026-10-27-wp11-native-acceptance.md",
+   "replacement": "../status/2026-10-27-wp11-native-acceptance.md",
+   "moved_offset": 40597
+  },
+  {
+   "offset": 40469,
+   "original": "status/2026-10-27-wp11-positive-native-editors.md",
+   "replacement": "../status/2026-10-27-wp11-positive-native-editors.md",
+   "moved_offset": 40679
+  },
+  {
+   "offset": 40702,
+   "original": "status/2026-10-27-wp11-native-capture-export.md",
+   "replacement": "../status/2026-10-27-wp11-native-capture-export.md",
+   "moved_offset": 40915
+  },
+  {
+   "offset": 40953,
+   "original": "status/2026-11-03-wp11-native-properties.md",
+   "replacement": "../status/2026-11-03-wp11-native-properties.md",
+   "moved_offset": 41169
+  },
+  {
+   "offset": 41273,
+   "original": "status/2026-11-03-wp11-current-native-properties.md",
+   "replacement": "../status/2026-11-03-wp11-current-native-properties.md",
+   "moved_offset": 41492
+  },
+  {
+   "offset": 41758,
+   "original": "status/2026-11-03-wp11-current-native-height.md",
+   "replacement": "../status/2026-11-03-wp11-current-native-height.md",
+   "moved_offset": 41980
+  },
+  {
+   "offset": 42317,
+   "original": "status/2026-11-03-wp11-current-native-navigation.md",
+   "replacement": "../status/2026-11-03-wp11-current-native-navigation.md",
+   "moved_offset": 42542
+  },
+  {
+   "offset": 43329,
+   "original": "status/2026-11-07-wp11-file-submenu-viewport.md",
+   "replacement": "../status/2026-11-07-wp11-file-submenu-viewport.md",
+   "moved_offset": 43557
+  },
+  {
+   "offset": 43693,
+   "original": "status/2026-11-14-wp11-editor-focus-candidate.md",
+   "replacement": "../status/2026-11-14-wp11-editor-focus-candidate.md",
+   "moved_offset": 43924
+  },
+  {
+   "offset": 44875,
+   "original": "open-work/OWN-01-owner-decisions.md",
+   "replacement": "../open-work/OWN-01-owner-decisions.md",
+   "moved_offset": 45109
+  },
+  {
+   "offset": 45298,
+   "original": "status/2026-10-26-website-headline-typing.md",
+   "replacement": "../status/2026-10-26-website-headline-typing.md",
+   "moved_offset": 45535
+  },
+  {
+   "offset": 45568,
+   "original": "status/2026-10-26-flow-group-names.md",
+   "replacement": "../status/2026-10-26-flow-group-names.md",
+   "moved_offset": 45808
+  },
+  {
+   "offset": 45763,
+   "original": "status/2026-10-26-project-version-timeline.md",
+   "replacement": "../status/2026-10-26-project-version-timeline.md",
+   "moved_offset": 46006
+  },
+  {
+   "offset": 45998,
+   "original": "status/2026-10-26-catalogue-table.md",
+   "replacement": "../status/2026-10-26-catalogue-table.md",
+   "moved_offset": 46244
+  },
+  {
+   "offset": 46056,
+   "original": "open-work/S2-01-pid7-raw-response.md",
+   "replacement": "../open-work/S2-01-pid7-raw-response.md",
+   "moved_offset": 46305
+  },
+  {
+   "offset": 46347,
+   "original": "status/2026-10-25-system2-pid7-diagnostic.md",
+   "replacement": "../status/2026-10-25-system2-pid7-diagnostic.md",
+   "moved_offset": 46599
+  },
+  {
+   "offset": 46784,
+   "original": "status/2026-10-26-up258-pid7-width.md",
+   "replacement": "../status/2026-10-26-up258-pid7-width.md",
+   "moved_offset": 47039
+  },
+  {
+   "offset": 46835,
+   "original": "research/2026-10-26-up258-pid7-width.md",
+   "replacement": "../research/2026-10-26-up258-pid7-width.md",
+   "moved_offset": 47093
+  },
+  {
+   "offset": 47227,
+   "original": "open-work/S2-02-gateway-busy-after-failed-runs.md",
+   "replacement": "../open-work/S2-02-gateway-busy-after-failed-runs.md",
+   "moved_offset": 47488
+  },
+  {
+   "offset": 47726,
+   "original": "open-work/S2-05-result-and-settlement.md#field-run-8-november-2026",
+   "replacement": "../open-work/S2-05-result-and-settlement.md#field-run-8-november-2026",
+   "moved_offset": 47990
+  },
+  {
+   "offset": 47828,
+   "original": "contracts/download-settlement-receipt.md",
+   "replacement": "../contracts/download-settlement-receipt.md",
+   "moved_offset": 48095
+  },
+  {
+   "offset": 48054,
+   "original": "status/2026-10-25-download-settlement-receipt.md",
+   "replacement": "../status/2026-10-25-download-settlement-receipt.md",
+   "moved_offset": 48324
+  },
+  {
+   "offset": 48572,
+   "original": "status/2026-10-25-parameter-number-bounds.md",
+   "replacement": "../status/2026-10-25-parameter-number-bounds.md",
+   "moved_offset": 48845
+  },
+  {
+   "offset": 48751,
+   "original": "contracts/duplicate-image-segment-start.md",
+   "replacement": "../contracts/duplicate-image-segment-start.md",
+   "moved_offset": 49027
+  },
+  {
+   "offset": 49084,
+   "original": "status/2026-10-25-duplicate-segment-start.md",
+   "replacement": "../status/2026-10-25-duplicate-segment-start.md",
+   "moved_offset": 49363
+  },
+  {
+   "offset": 49273,
+   "original": "contracts/regular-download-prewrite-stop.md",
+   "replacement": "../contracts/regular-download-prewrite-stop.md",
+   "moved_offset": 49555
+  },
+  {
+   "offset": 49497,
+   "original": "status/2026-10-25-regular-prewrite-stop.md",
+   "replacement": "../status/2026-10-25-regular-prewrite-stop.md",
+   "moved_offset": 49782
+  },
+  {
+   "offset": 49881,
+   "original": "contracts/inactive-byte-write-selection.md",
+   "replacement": "../contracts/inactive-byte-write-selection.md",
+   "moved_offset": 50169
+  },
+  {
+   "offset": 50041,
+   "original": "status/2026-10-30-inactive-byte-write-selection.md",
+   "replacement": "../status/2026-10-30-inactive-byte-write-selection.md",
+   "moved_offset": 50332
+  },
+  {
+   "offset": 50753,
+   "original": "contracts/memory-transfer-budget.md",
+   "replacement": "../contracts/memory-transfer-budget.md",
+   "moved_offset": 51047
+  },
+  {
+   "offset": 51290,
+   "original": "status/2026-10-26-memory-transfer-budget.md",
+   "replacement": "../status/2026-10-26-memory-transfer-budget.md",
+   "moved_offset": 51587
+  },
+  {
+   "offset": 51403,
+   "original": "contracts/regular-merge-fragment-admission.md",
+   "replacement": "../contracts/regular-merge-fragment-admission.md",
+   "moved_offset": 51703
+  },
+  {
+   "offset": 51766,
+   "original": "status/2026-10-25-regular-merge-fragment-admission.md",
+   "replacement": "../status/2026-10-25-regular-merge-fragment-admission.md",
+   "moved_offset": 52069
+  },
+  {
+   "offset": 51992,
+   "original": "contracts/partial-identity-comparison.md",
+   "replacement": "../contracts/partial-identity-comparison.md",
+   "moved_offset": 52298
+  },
+  {
+   "offset": 52572,
+   "original": "status/2026-10-25-programming-scope-and-identity.md",
+   "replacement": "../status/2026-10-25-programming-scope-and-identity.md",
+   "moved_offset": 52881
+  },
+  {
+   "offset": 52739,
+   "original": "contracts/hardware-identity-comparison.md",
+   "replacement": "../contracts/hardware-identity-comparison.md",
+   "moved_offset": 53051
+  },
+  {
+   "offset": 53090,
+   "original": "status/2026-10-25-hardware-identity-width.md",
+   "replacement": "../status/2026-10-25-hardware-identity-width.md",
+   "moved_offset": 53405
+  },
+  {
+   "offset": 53323,
+   "original": "contracts/post-download-check.md",
+   "replacement": "../contracts/post-download-check.md",
+   "moved_offset": 53641
+  },
+  {
+   "offset": 53607,
+   "original": "status/2026-10-25-post-download-check.md",
+   "replacement": "../status/2026-10-25-post-download-check.md",
+   "moved_offset": 53928
+  },
+  {
+   "offset": 53811,
+   "original": "contracts/post-download-run-state.md",
+   "replacement": "../contracts/post-download-run-state.md",
+   "moved_offset": 54135
+  },
+  {
+   "offset": 54109,
+   "original": "status/2026-10-29-property-run-state-observation.md",
+   "replacement": "../status/2026-10-29-property-run-state-observation.md",
+   "moved_offset": 54436
+  },
+  {
+   "offset": 54365,
+   "original": "contracts/post-download-run-state-0700.md",
+   "replacement": "../contracts/post-download-run-state-0700.md",
+   "moved_offset": 54695
+  },
+  {
+   "offset": 54617,
+   "original": "status/2026-10-30-descriptor-qualified-0700-run-state.md",
+   "replacement": "../status/2026-10-30-descriptor-qualified-0700-run-state.md",
+   "moved_offset": 54950
+  },
+  {
+   "offset": 54830,
+   "original": "contracts/backup-application-identity.md",
+   "replacement": "../contracts/backup-application-identity.md",
+   "moved_offset": 55166
+  },
+  {
+   "offset": 55343,
+   "original": "status/2026-10-25-backup-application-identity.md",
+   "replacement": "../status/2026-10-25-backup-application-identity.md",
+   "moved_offset": 55682
+  },
+  {
+   "offset": 55527,
+   "original": "contracts/regular-restore-exemplar-binding.md",
+   "replacement": "../contracts/regular-restore-exemplar-binding.md",
+   "moved_offset": 55869
+  },
+  {
+   "offset": 55949,
+   "original": "status/2026-10-29-regular-restore-exemplar.md",
+   "replacement": "../status/2026-10-29-regular-restore-exemplar.md",
+   "moved_offset": 56294
+  },
+  {
+   "offset": 56129,
+   "original": "contracts/download-settlement-source-freshness.md",
+   "replacement": "../contracts/download-settlement-source-freshness.md",
+   "moved_offset": 56477
+  },
+  {
+   "offset": 56528,
+   "original": "status/2026-10-25-download-source-freshness.md",
+   "replacement": "../status/2026-10-25-download-source-freshness.md",
+   "moved_offset": 56879
+  },
+  {
+   "offset": 56749,
+   "original": "contracts/memory-region-read-service.md",
+   "replacement": "../contracts/memory-region-read-service.md",
+   "moved_offset": 57103
+  },
+  {
+   "offset": 57078,
+   "original": "status/2026-10-25-memory-region-reads.md",
+   "replacement": "../status/2026-10-25-memory-region-reads.md",
+   "moved_offset": 57435
+  },
+  {
+   "offset": 57265,
+   "original": "contracts/load-control-response-state.md",
+   "replacement": "../contracts/load-control-response-state.md",
+   "moved_offset": 57625
+  },
+  {
+   "offset": 57602,
+   "original": "status/2026-10-25-load-control-response.md",
+   "replacement": "../status/2026-10-25-load-control-response.md",
+   "moved_offset": 57965
+  },
+  {
+   "offset": 57860,
+   "original": "contracts/memory-response-service-pairing.md",
+   "replacement": "../contracts/memory-response-service-pairing.md",
+   "moved_offset": 58226
+  },
+  {
+   "offset": 58273,
+   "original": "status/2026-10-25-memory-response-pairing.md",
+   "replacement": "../status/2026-10-25-memory-response-pairing.md",
+   "moved_offset": 58642
+  },
+  {
+   "offset": 58561,
+   "original": "goals/alpha16-release-plan-2026-10-23.md#current-acceptance-disposition--24-october-2026",
+   "replacement": "../goals/alpha16-release-plan-2026-10-23.md#current-acceptance-disposition--24-october-2026",
+   "moved_offset": 58933
+  },
+  {
+   "offset": 59362,
+   "original": "releases/alpha16.md#parent-verified-local-amd64-artifact-identities",
+   "replacement": "../releases/alpha16.md#parent-verified-local-amd64-artifact-identities",
+   "moved_offset": 59737
+  },
+  {
+   "offset": 61313,
+   "original": "evidence/release-alpha16-2026-10-24.json",
+   "replacement": "../evidence/release-alpha16-2026-10-24.json",
+   "moved_offset": 61691
+  },
+  {
+   "offset": 62122,
+   "original": "goals/alpha16-release-plan-2026-10-23.md",
+   "replacement": "../goals/alpha16-release-plan-2026-10-23.md",
+   "moved_offset": 62503
+  },
+  {
+   "offset": 62847,
+   "original": "contracts/monitor-project-export.md",
+   "replacement": "../contracts/monitor-project-export.md",
+   "moved_offset": 63231
+  },
+  {
+   "offset": 63129,
+   "original": "IMPLEMENTATION_STATUS.md#monitoring-snapshot-export--source-delivery",
+   "replacement": "implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery",
+   "moved_offset": 63516
+  },
+  {
+   "offset": 63560,
+   "original": "contracts/up258-system2-validation.md",
+   "replacement": "../contracts/up258-system2-validation.md",
+   "moved_offset": 63967
+  },
+  {
+   "offset": 63883,
+   "original": "contracts/up258-system2-validation.md#open-point-dispositions-21-october-2026",
+   "replacement": "../contracts/up258-system2-validation.md#open-point-dispositions-21-october-2026",
+   "moved_offset": 64293
+  },
+  {
+   "offset": 64375,
+   "original": "contracts/product-promotion-repair.md",
+   "replacement": "../contracts/product-promotion-repair.md",
+   "moved_offset": 64788
+  },
+  {
+   "offset": 64702,
+   "original": "IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery",
+   "replacement": "implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery",
+   "moved_offset": 65118
+  },
+  {
+   "offset": 65029,
+   "original": "goals/alpha16-successor-sequence-2026-10-19.md#current-state",
+   "replacement": "../goals/alpha16-successor-sequence-2026-10-19.md#current-state",
+   "moved_offset": 65465
+  },
+  {
+   "offset": 65396,
+   "original": "contracts/project-encrypted-directory-admission.md",
+   "replacement": "../contracts/project-encrypted-directory-admission.md",
+   "moved_offset": 65835
+  },
+  {
+   "offset": 65871,
+   "original": "research/2026-10-24-zip-bit6-flag-consistency.md",
+   "replacement": "../research/2026-10-24-zip-bit6-flag-consistency.md",
+   "moved_offset": 66313
+  },
+  {
+   "offset": 66346,
+   "original": "research/2026-10-26-zip-aes-extra-field-consistency.md",
+   "replacement": "../research/2026-10-26-zip-aes-extra-field-consistency.md",
+   "moved_offset": 66791
+  },
+  {
+   "offset": 66784,
+   "original": "history/OPEN_WORK_2026-10-25.md#wp-17--master-identity-provenance",
+   "replacement": "OPEN_WORK_2026-10-25.md#wp-17--master-identity-provenance",
+   "moved_offset": 67232
+  },
+  {
+   "offset": 67532,
+   "original": "releases/alpha15.md",
+   "replacement": "../releases/alpha15.md",
+   "moved_offset": 67972
+  },
+  {
+   "offset": 69232,
+   "original": "releases/alpha14.md",
+   "replacement": "../releases/alpha14.md",
+   "moved_offset": 69675
+  },
+  {
+   "offset": 69532,
+   "original": "releases/alpha14-acceptance.md",
+   "replacement": "../releases/alpha14-acceptance.md",
+   "moved_offset": 69978
+  },
+  {
+   "offset": 69586,
+   "original": "evidence/release-alpha14-2026-10-18.json",
+   "replacement": "../evidence/release-alpha14-2026-10-18.json",
+   "moved_offset": 70035
+  },
+  {
+   "offset": 69973,
+   "original": "releases/alpha13.md",
+   "replacement": "../releases/alpha13.md",
+   "moved_offset": 70425
+  },
+  {
+   "offset": 70201,
+   "original": "evidence/release-alpha13-2026-10-16.json",
+   "replacement": "../evidence/release-alpha13-2026-10-16.json",
+   "moved_offset": 70656
+  },
+  {
+   "offset": 70523,
+   "original": "research/2026-10-16-up258-production-decision.md",
+   "replacement": "../research/2026-10-16-up258-production-decision.md",
+   "moved_offset": 70981
+  },
+  {
+   "offset": 70642,
+   "original": "history/REMOVED_DOCS.md#reporter-request-removal-23-october-2026",
+   "replacement": "REMOVED_DOCS.md#reporter-request-removal-23-october-2026",
+   "moved_offset": 71103
+  },
+  {
+   "offset": 71045,
+   "original": "contracts/offline-system300-property-tables.md",
+   "replacement": "../contracts/offline-system300-property-tables.md",
+   "moved_offset": 71498
+  },
+  {
+   "offset": 71720,
+   "original": "contracts/offline-download-expansion.md",
+   "replacement": "../contracts/offline-download-expansion.md",
+   "moved_offset": 72176
+  },
+  {
+   "offset": 71948,
+   "original": "contracts/offline-download-codecs.md",
+   "replacement": "../contracts/offline-download-codecs.md",
+   "moved_offset": 72407
+  },
+  {
+   "offset": 72044,
+   "original": "contracts/offline-download-system2-image.md",
+   "replacement": "../contracts/offline-download-system2-image.md",
+   "moved_offset": 72506
+  },
+  {
+   "offset": 72218,
+   "original": "contracts/offline-property-plan-simulation.md",
+   "replacement": "../contracts/offline-property-plan-simulation.md",
+   "moved_offset": 72683
+  },
+  {
+   "offset": 72958,
+   "original": "contracts/offline-systemb-object-table.md",
+   "replacement": "../contracts/offline-systemb-object-table.md",
+   "moved_offset": 73426
+  },
+  {
+   "offset": 73556,
+   "original": "contracts/offline-relative-source-segments.md",
+   "replacement": "../contracts/offline-relative-source-segments.md",
+   "moved_offset": 74027
+  },
+  {
+   "offset": 74326,
+   "original": "contracts/offline-systemb-link-tables.md",
+   "replacement": "../contracts/offline-systemb-link-tables.md",
+   "moved_offset": 74800
+  },
+  {
+   "offset": 74659,
+   "original": "contracts/offline-systemb-object-table.md#p4d-explicit-complete-construction-16-october-2026",
+   "replacement": "../contracts/offline-systemb-object-table.md#p4d-explicit-complete-construction-16-october-2026",
+   "moved_offset": 75136
+  },
+  {
+   "offset": 75274,
+   "original": "contracts/offline-download-system1-image.md",
+   "replacement": "../contracts/offline-download-system1-image.md",
+   "moved_offset": 75754
+  },
+  {
+   "offset": 76106,
+   "original": "contracts/source-fixup-integrity.md",
+   "replacement": "../contracts/source-fixup-integrity.md",
+   "moved_offset": 76589
+  },
+  {
+   "offset": 77037,
+   "original": "releases/alpha12.md",
+   "replacement": "../releases/alpha12.md",
+   "moved_offset": 77523
+  },
+  {
+   "offset": 77468,
+   "original": "evidence/p4-device-comparison-parameters-2026-10-15.json",
+   "replacement": "../evidence/p4-device-comparison-parameters-2026-10-15.json",
+   "moved_offset": 77957
+  },
+  {
+   "offset": 77740,
+   "original": "contracts/universal-device-support.md",
+   "replacement": "../contracts/universal-device-support.md",
+   "moved_offset": 78232
+  },
+  {
+   "offset": 78269,
+   "original": "contracts/offline-name-recipe.md",
+   "replacement": "../contracts/offline-name-recipe.md",
+   "moved_offset": 78764
+  },
+  {
+   "offset": 78895,
+   "original": "evidence/offline-name-recipe-2026-10-12.json",
+   "replacement": "../evidence/offline-name-recipe-2026-10-12.json",
+   "moved_offset": 79393
+  },
+  {
+   "offset": 79137,
+   "original": "contracts/RELEASE_NOTIFICATIONS.md",
+   "replacement": "../contracts/RELEASE_NOTIFICATIONS.md",
+   "moved_offset": 79638
+  },
+  {
+   "offset": 79485,
+   "original": "IMPORT_INTEGRITY.md",
+   "replacement": "../IMPORT_INTEGRITY.md",
+   "moved_offset": 79989
+  },
+  {
+   "offset": 80044,
+   "original": "status/2026-10-10-import-expansion-verification.md",
+   "replacement": "../status/2026-10-10-import-expansion-verification.md",
+   "moved_offset": 80551
+  },
+  {
+   "offset": 80136,
+   "original": "status/2026-10-10-import-expansion-integration.md",
+   "replacement": "../status/2026-10-10-import-expansion-integration.md",
+   "moved_offset": 80646
+  },
+  {
+   "offset": 80599,
+   "original": "status/LEDGER.md",
+   "replacement": "../status/LEDGER.md",
+   "moved_offset": 81112
+  },
+  {
+   "offset": 80708,
+   "original": "OPEN_WORK.md",
+   "replacement": "../OPEN_WORK.md",
+   "moved_offset": 81224
+  },
+  {
+   "offset": 80887,
+   "original": "history/REMOVED_DOCS.md",
+   "replacement": "REMOVED_DOCS.md",
+   "moved_offset": 81406
+  },
+  {
+   "offset": 81047,
+   "original": "contracts/checked-date-text-editor.md",
+   "replacement": "../contracts/checked-date-text-editor.md",
+   "moved_offset": 81558
+  },
+  {
+   "offset": 81369,
+   "original": "open-work/WP-08-parameter-value-codecs.md",
+   "replacement": "../open-work/WP-08-parameter-value-codecs.md",
+   "moved_offset": 81883
+  },
+  {
+   "offset": 81541,
+   "original": "status/2026-10-08-ideas-roadmap-audit.md",
+   "replacement": "../status/2026-10-08-ideas-roadmap-audit.md",
+   "moved_offset": 82058
+  },
+  {
+   "offset": 82731,
+   "original": "status/LEDGER.md",
+   "replacement": "../status/LEDGER.md",
+   "moved_offset": 83251
+  },
+  {
+   "offset": 83184,
+   "original": "COMMUNICATION_OBJECT_TABLE.md",
+   "replacement": "../COMMUNICATION_OBJECT_TABLE.md",
+   "moved_offset": 83707
+  },
+  {
+   "offset": 83812,
+   "original": "OFFLINE_PROCEDURE_RESOLUTION.md",
+   "replacement": "../OFFLINE_PROCEDURE_RESOLUTION.md",
+   "moved_offset": 84338
+  },
+  {
+   "offset": 83894,
+   "original": "status/2026-10-09-offline-ap1-verification.md",
+   "replacement": "../status/2026-10-09-offline-ap1-verification.md",
+   "moved_offset": 84423
+  },
+  {
+   "offset": 84476,
+   "original": "contracts/project-name-editing.md",
+   "replacement": "../contracts/project-name-editing.md",
+   "moved_offset": 85008
+  },
+  {
+   "offset": 84530,
+   "original": "status/2026-10-09-project-name-editing-verification.md",
+   "replacement": "../status/2026-10-09-project-name-editing-verification.md",
+   "moved_offset": 85065
+  },
+  {
+   "offset": 84972,
+   "original": "PROJECT_HISTORY.md",
+   "replacement": "../PROJECT_HISTORY.md",
+   "moved_offset": 85510
+  },
+  {
+   "offset": 85459,
+   "original": "DEVICE_NAVIGATION.md",
+   "replacement": "../DEVICE_NAVIGATION.md",
+   "moved_offset": 86000
+  },
+  {
+   "offset": 86271,
+   "original": "COMMUNITY_EVIDENCE.md",
+   "replacement": "../COMMUNITY_EVIDENCE.md",
+   "moved_offset": 86815
+  },
+  {
+   "offset": 86642,
+   "original": "WEBSITE.md",
+   "replacement": "../WEBSITE.md",
+   "moved_offset": 87189
+  },
+  {
+   "offset": 86888,
+   "original": "adr/0092-lcars-built-in-presentation.md",
+   "replacement": "../adr/0092-lcars-built-in-presentation.md",
+   "moved_offset": 87438
+  },
+  {
+   "offset": 86951,
+   "original": "DESIGN_LCARS.md",
+   "replacement": "../DESIGN_LCARS.md",
+   "moved_offset": 87504
+  },
+  {
+   "offset": 87357,
+   "original": "adr/0089-achievements.md",
+   "replacement": "../adr/0089-achievements.md",
+   "moved_offset": 87913
+  },
+  {
+   "offset": 87840,
+   "original": "spec-audits/2026-10-07-dpt-document-audit.md",
+   "replacement": "../spec-audits/2026-10-07-dpt-document-audit.md",
+   "moved_offset": 88399
+  },
+  {
+   "offset": 88607,
+   "original": "adr/0085-readable-flow-and-source-windows.md",
+   "replacement": "../adr/0085-readable-flow-and-source-windows.md",
+   "moved_offset": 89169
+  },
+  {
+   "offset": 88674,
+   "original": "TELEGRAM_FLOW_VISUALIZATION.md#23-readable-area-source-windows-and-project-links-2026-10-07",
+   "replacement": "../TELEGRAM_FLOW_VISUALIZATION.md#23-readable-area-source-windows-and-project-links-2026-10-07",
+   "moved_offset": 89239
+  },
+  {
+   "offset": 89127,
+   "original": "APPIMAGE_LAUNCHER.md",
+   "replacement": "../APPIMAGE_LAUNCHER.md",
+   "moved_offset": 89695
+  },
+  {
+   "offset": 89174,
+   "original": "adr/0021-appimage-is-the-first-linux-package.md#2026-10-07-amendment-owned-display-policy-kl-158",
+   "replacement": "../adr/0021-appimage-is-the-first-linux-package.md#2026-10-07-amendment-owned-display-policy-kl-158",
+   "moved_offset": 89745
+  },
+  {
+   "offset": 89445,
+   "original": "status/LEDGER.md",
+   "replacement": "../status/LEDGER.md",
+   "moved_offset": 90019
+  },
+  {
+   "offset": 89882,
+   "original": "TELEGRAM_FLOW_VISUALIZATION.md",
+   "replacement": "../TELEGRAM_FLOW_VISUALIZATION.md",
+   "moved_offset": 90459
+  },
+  {
+   "offset": 89929,
+   "original": "adr/0077-session-local-telegram-flow-view.md",
+   "replacement": "../adr/0077-session-local-telegram-flow-view.md",
+   "moved_offset": 90509
+  },
+  {
+   "offset": 90869,
+   "original": "TELEGRAM_FLOW_VISUALIZATION.md#22-ar21-rerun-of-findings-6-and-7-and-acceptance-alpha-2026-10-05",
+   "replacement": "../TELEGRAM_FLOW_VISUALIZATION.md#22-ar21-rerun-of-findings-6-and-7-and-acceptance-alpha-2026-10-05",
+   "moved_offset": 91452
+  },
+  {
+   "offset": 91296,
+   "original": "DESIGN_RETRO_GREEN_CRT.md",
+   "replacement": "../DESIGN_RETRO_GREEN_CRT.md",
+   "moved_offset": 91882
+  },
+  {
+   "offset": 92261,
+   "original": "OPEN_WORK.md",
+   "replacement": "../OPEN_WORK.md",
+   "moved_offset": 92850
+  },
+  {
+   "offset": 92732,
+   "original": "IMPLEMENTATION_STATUS.md",
+   "replacement": "../IMPLEMENTATION_STATUS.md",
+   "moved_offset": 93324
+  },
+  {
+   "offset": 92843,
+   "original": "RESEARCH.md",
+   "replacement": "../RESEARCH.md",
+   "moved_offset": 93438
+  },
+  {
+   "offset": 92963,
+   "original": "ARCHITECTURE.md",
+   "replacement": "../ARCHITECTURE.md",
+   "moved_offset": 93561
+  },
+  {
+   "offset": 92997,
+   "original": "DATA_MODEL.md",
+   "replacement": "../DATA_MODEL.md",
+   "moved_offset": 93598
+  },
+  {
+   "offset": 93720,
+   "original": "COMPATIBILITY.md",
+   "replacement": "../COMPATIBILITY.md",
+   "moved_offset": 94324
+  },
+  {
+   "offset": 93758,
+   "original": "IMPORT_EXPORT.md",
+   "replacement": "../IMPORT_EXPORT.md",
+   "moved_offset": 94365
+  },
+  {
+   "offset": 94538,
+   "original": "PRODUCT_DATABASE_CORPUS.md",
+   "replacement": "../PRODUCT_DATABASE_CORPUS.md",
+   "moved_offset": 95148
+  },
+  {
+   "offset": 94583,
+   "original": "COMPATIBILITY.md",
+   "replacement": "../COMPATIBILITY.md",
+   "moved_offset": 95196
+  },
+  {
+   "offset": 94622,
+   "original": "KNOWN_LIMITATIONS.md",
+   "replacement": "../KNOWN_LIMITATIONS.md",
+   "moved_offset": 95238
+  },
+  {
+   "offset": 95746,
+   "original": "IMPLEMENTATION_STATUS.md",
+   "replacement": "../IMPLEMENTATION_STATUS.md",
+   "moved_offset": 96365
+  },
+  {
+   "offset": 95993,
+   "original": "THEME_PACKS.md",
+   "replacement": "../THEME_PACKS.md",
+   "moved_offset": 96615
+  },
+  {
+   "offset": 96024,
+   "original": "adr/0060-versioned-declarative-theme-packs.md",
+   "replacement": "../adr/0060-versioned-declarative-theme-packs.md",
+   "moved_offset": 96649
+  },
+  {
+   "offset": 97943,
+   "original": "LANGUAGE_PACKS.md",
+   "replacement": "../LANGUAGE_PACKS.md",
+   "moved_offset": 98571
+  },
+  {
+   "offset": 102536,
+   "original": "manual/README.md",
+   "replacement": "../manual/README.md",
+   "moved_offset": 103167
+  }
+ ]
+}

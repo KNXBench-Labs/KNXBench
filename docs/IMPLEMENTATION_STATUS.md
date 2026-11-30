@@ -76,12 +76,3 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 | [LS-06](open-work/LS-06-wider-product-scope.md) | Later | Wider product scope |
 | [LS-07](open-work/LS-07-optional-hardening.md) | Later | Wider hardening and catalogue cleanup beyond the delivered JSON writers |
 | [LS-08](open-work/LS-08-knxproj-writer.md) | Later | Unsigned `.knxproj` writer prototype, not merged; ADR-0028 still holds |
-
-## Moved fragments
-
-These two old fragments are still linked from the roadmap; they now live in the archive.
-
-<a id="monitoring-snapshot-export--source-delivery"></a>
-- [Monitoring snapshot export: source delivery](history/implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery)
-<a id="product-column-promotion-repair--source-delivery"></a>
-- [Product column promotion repair: source delivery](history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery)

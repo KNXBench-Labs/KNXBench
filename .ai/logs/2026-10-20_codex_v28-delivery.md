@@ -12,4 +12,4 @@
 - Next CLAIM: WP-04.1 measurement only, one `tools/measure_productdb` module with focused tests, init/resolve example and testing-method documentation. No measurement has run and no installer/parser change is claimed. WP-04 remains open; WP-04.2/.3 and WP-19 remain later packages.
 - This tail is not committed or published by its author; parent acceptance/publication and private archival/owned retirement remain pending. Cleanup is not complete. No new release artifact, compatibility, hardware, UI, bus/device, deployment or vendor claim.
 
-[Definitive source-delivery record](../../docs/IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery).
+[Definitive source-delivery record](../../docs/history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery).

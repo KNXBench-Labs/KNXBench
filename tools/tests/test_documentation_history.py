@@ -195,6 +195,35 @@ class DocumentationHistoryTests(unittest.TestCase):
             receipt_path.write_text(json.dumps(receipt))
             self.assertTrue(any('no longer matches' in e for e in module.check(root)))
 
+    def test_relocation_retarget_is_a_recorded_reversible_edit(self):
+        module = self.module()
+        original = '[a](STATUS.md#gone) [b](STATUS.md#kept)\n'
+        retarget = {'STATUS.md#gone': 'journal/J.md#gone'}
+        moved, edits = module.relocate(original, 'docs/R.md', 'docs/history/R.md',
+                                       keep_fragments=True, retarget=retarget)
+        self.assertIn('(journal/J.md#gone)', moved)
+        self.assertIn('(../STATUS.md#kept)', moved)
+        self.assertEqual(module.restore_links(moved, edits), original)
+
+    def test_roadmap_archive_restores_original_bytes_and_anchors(self):
+        module = self.module()
+        root = Path(__file__).resolve().parents[2]
+        receipt_path = root / 'docs/evidence/documentation-relocation-roadmap-2026-11-30.json'
+        receipt = json.loads(receipt_path.read_text())
+        self.assertEqual((receipt['source'], receipt['archive']),
+                         ('docs/ROADMAP.md', 'docs/history/ROADMAP_2026-11-30.md'))
+        module.check_relocation(root, receipt_path)
+        moved = (root / receipt['archive']).read_text()
+        original = module.restore_links(moved, receipt['link_edits'])
+        # Every heading anchor of the former roadmap still resolves in the archive.
+        slugs = lambda text: {line.lstrip('#').strip() for line in text.splitlines()
+                              if line.startswith('#')}
+        self.assertEqual(slugs(original), slugs(moved))
+        # The rewritten roadmap keeps the heading REL-01 links to.
+        current = (root / 'docs/ROADMAP.md').read_text()
+        self.assertIn('\n## Docker signing design before the first stable release\n', current)
+        self.assertIn('(history/ROADMAP_2026-11-30.md)', current)
+
 
 if __name__ == '__main__':
     unittest.main()

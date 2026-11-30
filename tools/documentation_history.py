@@ -78,9 +78,13 @@ ALIAS_INDEXES = {'docs/IMPLEMENTATION_STATUS.md': 'docs/history/implementation/R
 RELOCATION_RECEIPTS = 'documentation-relocation-*.json'
 
 
-def relocate(source: str, old_file: str, new_file: str,
-             keep_fragments: bool = False) -> tuple[str, list[dict]]:
-    """Rebase local link destinations only and record exact inverse edits."""
+def relocate(source: str, old_file: str, new_file: str, keep_fragments: bool = False,
+             retarget: dict[str, str] | None = None) -> tuple[str, list[dict]]:
+    """Rebase local link destinations only and record exact inverse edits.
+
+    `retarget` maps an original destination to a reviewed new one, for links
+    whose fragment itself moved; it is recorded like any other edit.
+    """
     old_dir, new_dir = posixpath.dirname(old_file), posixpath.dirname(new_file)
     destinations = {}
     for link in links_in(source):
@@ -95,6 +99,8 @@ def relocate(source: str, old_file: str, new_file: str,
         # Pure fragments must still find the global original alias inventory.
         target = posixpath.normpath(posixpath.join(old_dir, path)) if path else old_file
         rewritten = posixpath.relpath(target, new_dir) + (mark + fragment if mark else '')
+        if retarget and raw in retarget:
+            rewritten = retarget[raw]
         if rewritten != raw:
             destinations[raw] = rewritten
     edits = []

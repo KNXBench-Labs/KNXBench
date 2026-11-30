@@ -4205,7 +4205,8 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 .bus-compose-fields label { display: flex; flex-direction: column; gap: 5px; }
 /* Issue #51: the destination combobox wraps input + dropdown in a span so the
    listbox can overlay the fields below instead of stretching the flex row. */
-.bus-compose-destination-picker { display: grid; gap: 4px; position: relative; width: min(100%, var(--workspace-scalar-width)); min-width: 0; }
+/* The label is a column flex box: the inherited .ga-picker flex-basis (16rem) would become the height. */
+.bus-compose-destination-picker { flex: 0 0 auto; display: grid; gap: 4px; position: relative; width: min(100%, var(--workspace-scalar-width)); min-width: 0; }
 .bus-compose-destination-picker > input { width: 100%; box-sizing: border-box; }
 /* WP-47.1: the list overlays below and scrolls on its own — never the field. */
 .bus-compose-destination-picker .ga-picker-list { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; }

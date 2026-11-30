@@ -54,7 +54,7 @@ async function structure(request: APIRequestContext) {
 const tree = async (request: APIRequestContext) => JSON.stringify(await (await request.get("/api/project")).json());
 
 /** Selects every entry, names the device and GA, fills each empty name and returns kind → names. */
-async function selectAll(dialog: Locator): Promise<Map<string, string>> {
+async function selectAll(dialog: Locator, edit?: { proposed: Map<string, string> }): Promise<Map<string, string>> {
   await expect(dialog.locator("[data-missing-entry]").first()).toBeVisible();
   for (const group of await dialog.locator("[data-missing-group]").all()) {
     const all = group.locator("h4 input[type=checkbox]");
@@ -69,6 +69,24 @@ async function selectAll(dialog: Locator): Promise<Map<string, string>> {
     const reevaluate = dialog.locator("[data-missing-reevaluate]");
     if (!await reevaluate.isVisible()) break;
     await reevaluate.click();
+  }
+  if (edit) {
+    // 51.4q: overwrite every proposal with a typed name; a parent's edit needs Re-evaluate before the next preview.
+    for (const input of await dialog.locator("[data-missing-name]").all()) {
+      const key = (await input.getAttribute("data-missing-name"))!;
+      const value = await input.inputValue();
+      if (value !== (key.startsWith("device:") ? DEVICE : key.startsWith("group_address:") ? GA : `Fictional ${key}`)) edit.proposed.set(key, value);
+    }
+    for (let round = 0; round < 4; round += 1) {
+      for (const input of await dialog.locator("[data-missing-name]").all()) {
+        const key = (await input.getAttribute("data-missing-name"))!;
+        const typed = key.startsWith("device:") ? DEVICE : key.startsWith("group_address:") ? GA : `Edited ${key}`;
+        if (await input.inputValue() !== typed) await input.fill(typed);
+      }
+      const reevaluate = dialog.locator("[data-missing-reevaluate]");
+      if (!await reevaluate.isVisible()) break;
+      await reevaluate.click();
+    }
   }
   const names = new Map<string, string>();
   for (const input of await dialog.locator("[data-missing-name]").all()) names.set((await input.getAttribute("data-missing-name"))!, await input.inputValue());
@@ -177,6 +195,51 @@ function record(label: string, names: Map<string, string>) {
   console.log(`${label} named kinds: ${JSON.stringify(kinds)}`);
   if (process.env.KNX_RENAME_CAPTURE) writeFileSync(join(process.env.KNX_RENAME_CAPTURE, `${label}.json`), JSON.stringify(Object.fromEntries(names), null, 2));
 }
+
+test("en native .knxdb: every edited proposal is applied as typed, survives Undo, save and reopen", async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const m = en;
+  const target = "missing-names-edited-en.knxdb"; rmSync(join(data, target), { force: true });
+  const before = sourceHash();
+  const { errors, writes } = await start(page, request, "en", 1440);
+  await open(page, m, "toolbar.openProject", SOURCE);
+  const auto = page.getByRole("dialog", { name: m["missingNames.title"], exact: true });
+  await expect(auto.locator("[data-missing-entry]").first()).toBeVisible();
+  await auto.locator("[data-missing-later]").click();
+  const total = await candidates(request);
+  await saveAs(page, m, target);
+  const { id } = await device117(request);
+  const base = await structure(request);
+  await page.locator(".file-menu > summary").click();
+  await openFileSubmenu(page, "history");
+  await page.getByRole("menuitem", { name: m["missingNames.palette"], exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: m["missingNames.title"], exact: true });
+  const proposed = new Map<string, string>();
+  const names = await selectAll(dialog, { proposed });
+  expect(names.size).toBe(total);
+  // Every field now holds the typed name, none still holds an offered proposal.
+  for (const [key, name] of names) {
+    expect(name).toBe(key.startsWith("device:") ? DEVICE : key.startsWith("group_address:") ? GA : `Edited ${key}`);
+    expect(proposed.get(key)).not.toBe(name);
+  }
+  console.log(`edited proposals: ${proposed.size} of ${names.size}`);
+  await apply(m, dialog, names);
+  await expectNames(page, m, request, names, id);
+  expect(await structure(request)).toEqual(base);
+  const current = await tree(request);
+  for (const old of proposed.values()) if (old) expect(current).not.toContain(JSON.stringify(old));
+  const toolbar = page.locator(".workbench-toolbar");
+  await toolbar.getByRole("button", { name: m["toolbar.undo"], exact: true }).click();
+  await expect.poll(() => candidates(request)).toBe(total);
+  await toolbar.getByRole("button", { name: m["toolbar.redo"], exact: true }).click();
+  await expect.poll(() => candidates(request)).toBe(0);
+  await page.locator('[data-crt-surface="save"]').click();
+  await expect.poll(async () => JSON.parse(await tree(request)).is_modified).toBe(false);
+  await page.reload(); await open(page, m, "toolbar.openNativeProject", target);
+  await expectNames(page, m, request, names, id);
+  expect(sourceHash()).toBe(before);
+  finish(writes, errors, 1);
+});
 
 for (const [language, width] of [["en", 1440], ["de", 400]] as const) {
   test(`${language} native .knxdb: apply, Undo, save, reopen, Undo after reopen at ${width}px`, async ({ page, request }) => {

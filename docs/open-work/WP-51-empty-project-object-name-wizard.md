@@ -532,11 +532,13 @@ and 51.2a–51.2c (offline recipes, preview, invalidation, atomic batch apply,
 server API and native write-before-publish apply) are published. 51.3a (web
 dialog and manual entry) and 51.3b (automatic opening, Later) are published and
 51.3c (Q17 read-only rule) is published; 51.3d (Q2 device-name display) is
-published on `main`. Work-branch slices 51.3e–51.3g and 51.4b–51.4p tick all 13
+published on `main`. Work-branch slices 51.3e–51.3g and 51.4b–51.4q tick all 13
 acceptance-matrix rows with recorded evidence. Still open: ESLint cannot run in
 `apps/knx-web` (it asks to migrate the config), so the web files are only
-typechecked with `tsc`; preview editing is proven per target class and only
-against a mocked server in the browser. 51.4p added the user guide section
+typechecked with `tsc`. 51.4q adds a browser test against the real isolated
+server (`missing-names.native.ts`): every proposal of the fictional Q9 project
+is overwritten with a typed name, applied, undone, redone, saved and reopened;
+the 5 native tests pass. 51.4p added the user guide section
 (`docs/manual/user-guide/02-projects.md`, "Naming unnamed objects"; docs checks
 and the local-info check pass, no code change). The Wizard as a whole is not
 declared complete. Source-derived details still

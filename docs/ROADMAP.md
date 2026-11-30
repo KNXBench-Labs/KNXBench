@@ -65,9 +65,12 @@ needs its own primary source or authorised observation.
 
 ### Transport, hardware and runtime limits
 
-- [WP-26](open-work/WP-26-status-bar-bus-connection.md) — wider hardware and
-  protocol limits of the status-bar bus connection; the passive Linux
-  USB-serial listing is not a USB census.
+- [WP-26b](open-work/WP-26b-serial-bus-management-readonly.md) — read-only
+  bus management over the serial adapter: simulator first, then one live read.
+- [WP-53](open-work/WP-53-knx-usb-hid-transport.md) — KNX USB HID transport;
+  research only, no hardware.
+- [WP-54](open-work/WP-54-ft12-serial-transport.md) — FT1.2 serial transport;
+  research only.
 - [WP-29](open-work/WP-29-knxnet-ip-tcp-tunnelling.md) — TCP tunnelling:
   real-gateway interoperability (loopback/simulator evidence only) and TCP for
   the other device workflows. UDP stays the default, without fallback.

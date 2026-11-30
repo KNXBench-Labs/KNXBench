@@ -1,7 +1,20 @@
 # WP-26 — Bus-connection drop-up in the status bar
 
 Owner request: 2 November 2026. Implementation authorized by the current task-queue
-Go, with System-2 work first. Active scope and owner: `.ai/CURRENT_STATE.md`.
+Go, with System-2 work first.
+
+**Status: DONE with documented boundaries (owner decision 30 November 2026).**
+Delivered: the shared IP connection controller and status-bar drop-up, explicit
+Linux TP-UART serial connect (settings, footer, monitor) and the passive
+USB-serial candidate listing. Boundaries that stay: the candidate listing is not a
+USB census or compatibility check; physical adapter compatibility is only what
+the recorded evidence covers (KNOWN_LIMITATIONS); KNX USB HID, FT1.2, further
+serial adapters and device management, downloads or scans over serial are not
+delivered. Hardware remainders moved to
+[WP-26b](WP-26b-serial-bus-management-readonly.md) (read-only serial bus
+management), [WP-53](WP-53-knx-usb-hid-transport.md) (KNX USB HID research) and
+[WP-54](WP-54-ft12-serial-transport.md) (FT1.2 research). The history below is
+retained unchanged.
 
 ## Admitted implementation order (2 November 2026)
 

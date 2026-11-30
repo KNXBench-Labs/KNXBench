@@ -14,3 +14,8 @@
 ## Catalogue keyboard selection (DONE; owner WebUI; observed 2026-11-26)
 - Delivered on `origin/main` via PR #154 (merge `ca93fa4d5`, tree-identical to gated commit `13e95e411`): when `Product` is hidden, each row's native selection button moves to its first visible metadata cell with product identity in the accessible name, preserving valid column preferences and reload behavior.
 - Change-scoped 11-stage package gate passed (`inputsFrozen=True`, `userDataTouched=[]`, `web-gate` 36 stages / 1,553 browser tests: 1,454 functional, 99 exclusive; earlier load timeout in `background-activity.e2e.ts:215` passed cleanly in an isolated targeted run). Review used documented coordinator self-review while external CLI reviewers were at usage limits. Root checkout and foreign tracks preserved; no release, bus, hardware or VM authority.
+
+<!-- archived 2026-11-30 from .ai/CURRENT_STATE.md -->
+## Root checkout cleanup (DONE; observed 2026-11-30)
+- Root checkout reset to `origin/main`; private and local files kept in place (`OriginalData/`, `.private/`, `data/`, `tools/update_local_docker.sh`, untracked local docs); tests use them. Merged and ancestor branches deleted locally and on origin; 5 local branches kept by owner decision.
+- Parked branch `feat/simulator-control-records-20261029` is recorded as LS-09 (later scope, no consumer named); `work/knxproj-writer-20261114` stays as LS-08.

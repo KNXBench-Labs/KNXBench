@@ -2,6 +2,8 @@
 ## WP-51 empty-name wizard (PARKED; owner WebUI main session; observed 2026-11-30 08:41)
 - Slices 51.1a–51.4q are on `origin/main`: all 13 acceptance-matrix rows ticked, user guide published. The wizard is not declared complete.
 - Open: no ESLint in `apps/knx-web` (only `tsc`), native `<input type=file>` choosers not counted by auto-open, remaining source-derived details in `docs/open-work/WP-51-empty-project-object-name-wizard.md`. Next: owner names the next slice or the completion declaration. No bus/hardware/release/deploy.
+## WP-52 Windows Docker storage guidance (PARKED; owner WebUI main session; observed 2026-11-30 14:40)
+- Stages 52.1/52.2 delivered as docs only (guide storage advice, guarded migration, `docs/research/wp52-docker-storage-sqlite.md`); 52.3 Windows runtime validation NOT run, procedure unverified. Next: owner authorises a Windows/Docker validation environment. No bus/hardware/release/deploy.
 ## WP-05 parameter layout fidelity (PARKED; owner WebUI; observed 2026-11-30 08:41)
 - Owner decisions of 29 November 2026 are delivered (translated Button template fill, owner axis-tooltip wording). `CollapseIfEmpty` stays unchanged until a primary source gives its value type.
 - Next: Repeat-scoped Button coverage, historical Button rows without `element_id` and axis-query budget reuse need evidence; WP-06 open items wait for owner decisions. No bus/hardware/release/deploy.
@@ -17,8 +19,5 @@
 ## PRG-01 (PARKED at evidence wall; N1–N14 on origin/main; observed 2026-11-30 08:41)
 - All four open axes (run-state N4, parameter policies N5, mutation effects N6, recovery N14) end at the evidence wall recorded in `docs/open-work/PRG-01-programming-gaps.md`. Simulator/loopback only; KNX-compatible, hardware-untested.
 - Next step needs owner evidence (primary-source rules or authorised device observation) or a decision; no further increment authorised.
-## Root checkout cleanup (DONE; observed 2026-11-30)
-- Root checkout reset to `origin/main`; private and local files kept in place (`OriginalData/`, `.private/`, `data/`, `tools/update_local_docker.sh`, untracked local docs); tests use them. Merged and ancestor branches deleted locally and on origin; 5 local branches kept by owner decision.
-- Parked branch `feat/simulator-control-records-20261029` is recorded as LS-09 (later scope, no consumer named); `work/knxproj-writer-20261114` stays as LS-08.
 ## Retained boundaries (STANDING; observed 2026-11-30 08:41)
 - Long-standing STANDING acceptance/reference sections and finished tracks live in `.ai/archive/` per `.ai/archive/README.md`; root intentionally stale/dirty, foreign tracks preserved, private bytes stay private.

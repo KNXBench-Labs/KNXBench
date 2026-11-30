@@ -1956,7 +1956,7 @@ main {
 
 .bus-monitor-endpoint-fields {
   display: flex;
-  flex: 1 1 16rem;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   gap: 0.5rem;
   min-width: 0;
@@ -1970,7 +1970,7 @@ main {
   font-size: 0.8rem;
 }
 
-.bus-monitor-host-field { flex: 1 1 11rem; min-width: 0; }
+.bus-monitor-host-field { flex: 0 1 16rem; min-width: 0; }
 .bus-monitor-port-field { flex: 0 1 6rem; }
 .bus-monitor-endpoint-fields input { box-sizing: border-box; max-width: 100%; width: 100%; }
 .bus-monitor-host,
@@ -2131,23 +2131,32 @@ main {
 }
 
 .line-scan-config {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  align-items: end;
+  align-items: flex-end;
+  min-width: 0;
 }
 
 .line-scan-config label {
   display: grid;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  justify-items: start;
   color: var(--knx-muted);
   font-size: 12px;
 }
 
-.line-scan-config label:first-child,
+.line-scan-config > p,
 .line-scan-actions {
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
 }
+/* Content-sized fields: numbers need ~5 digits, the gateway an address with port, the transport its longest option. */
+.line-scan-config input[type="number"] { width: 7rem; }
+.line-scan-config input:not([type="number"]) { width: 16rem; }
+.line-scan-config select { width: auto; min-width: 8rem; }
+.line-scan-config input, .line-scan-config select { max-width: 100%; box-sizing: border-box; }
 
 .line-scan-actions,
 .line-scan-add-exclusion {
@@ -4086,7 +4095,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 /* Compact link row: picker, direction and Link share one line where the
    width allows; the #47 direction hint and errors wrap below. */
 .com-object-edit-fields .group-link-list > .tree-new-row { padding: 2px 0; }
-.com-object-edit-fields .group-link-list > .tree-new-row > .ga-picker { flex: 1 1 14rem; }
+.com-object-edit-fields .group-link-list > .tree-new-row > .ga-picker { flex: 1 1 14rem; max-width: 32rem; }
 /* Nested links are flex children of a narrow editor: their intrinsic text
    width must not force the entire list (or a translated button) off-screen. */
 .com-object-edit-fields .group-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }

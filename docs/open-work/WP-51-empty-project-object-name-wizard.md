@@ -582,3 +582,7 @@ body without `restoreFocusRef`; with it, focus goes there). Not verified: a real
 (window-focus fallback, a dismissed dialog that emits no event) and the Tauri webview. No defect
 was found.
 Report a genuine scope blocker rather than inventing source evidence or silently narrowing the entity set.
+
+## Project/installation name source (2026-11-30)
+
+Researched in `docs/research/2026-11-30-project-installation-name-source.md`: no verifiable source (`ProjectInformation@Comment` is empty or absent in all samples, installations have no description attribute). Both names stay manual; no domain field, migration or importer change.

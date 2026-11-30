@@ -18,7 +18,7 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 
 | ID | Status | Still open |
 | --- | --- | --- |
-| [WP-51](open-work/WP-51-empty-project-object-name-wizard.md) | Partial, in progress | Rest of 51.3 and 51.4; ESLint is not runnable (web uses only `tsc`); preview editing is only mocked per target class; user docs |
+| [WP-51](open-work/WP-51-empty-project-object-name-wizard.md) | Done with boundaries | Real desktop file chooser and Tauri webview unverified; project/installation names stay manual; lint is Oxlint, not ESLint |
 | [WP-31](open-work/WP-31-device-editor-unavailable-after-save.md) | Partial | Issue #36 is closed; broader runtime/locking limits and non-exhaustive route coverage remain; programming-state settlement waits for a save without holding the project lock |
 | [WP-42](open-work/WP-42-device-configuration-modules.md) | Partial | Format, storage, editor and offline export ship in Alpha 23; no physical device, bus or download path |
 

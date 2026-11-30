@@ -19,3 +19,10 @@
 ## Root checkout cleanup (DONE; observed 2026-11-30)
 - Root checkout reset to `origin/main`; private and local files kept in place (`OriginalData/`, `.private/`, `data/`, `tools/update_local_docker.sh`, untracked local docs); tests use them. Merged and ancestor branches deleted locally and on origin; 5 local branches kept by owner decision.
 - Parked branch `feat/simulator-control-records-20261029` is recorded as LS-09 (later scope, no consumer named); `work/knxproj-writer-20261114` stays as LS-08.
+
+<!-- archived 2026-11-30 from .ai/CURRENT_STATE.md -->
+## WP-51 empty-name wizard (DONE with boundaries; observed 2026-11-30)
+- Closed as done: all slices on `origin/main`, 13/13 matrix rows, user guide. Boundaries: real desktop chooser and Tauri webview unverified, project/installation names manual, Oxlint not ESLint. No bus/hardware/release/deploy.
+## WP-31 settlement during a Save (DONE; observed 2026-11-30)
+- `settle_programming` no longer holds the project lock while a Save writes: retry loop, waits for the store path with nothing held, incarnation re-checked per pass, never refused. On `origin/main` (`ae1d62d4f`, gate green; later commits doc/comment only).
+- Open: no fairness against back-to-back Saves; only the System-2 settlement is tested during a Save (download/address programming share the function). No bus/hardware/release/deploy.

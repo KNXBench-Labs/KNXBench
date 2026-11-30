@@ -24,10 +24,6 @@ Short summaries from [OPEN_WORK](OPEN_WORK.md); the detail files are binding.
 
 ### In progress
 
-- [WP-51](open-work/WP-51-empty-project-object-name-wizard.md) — wizard for
-  empty project-object names. Partial; not declared complete. Open: web lint
-  (only `tsc` runs), uncounted native file choosers and the source-derived
-  details in the detail file.
 - [WP-05](open-work/WP-05-parameter-layout-fidelity.md) — parameter layout
   fidelity: module/Repeat, templates/text references, remaining layout and
   Button behaviour. The next steps need evidence.

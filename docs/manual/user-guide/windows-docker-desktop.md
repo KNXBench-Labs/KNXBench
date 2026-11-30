@@ -451,7 +451,13 @@ docker stop -t 130 knxbench
 if ($LASTEXITCODE -ne 0) { throw 'Stop failed; do not copy anything.' }
 $Running = docker inspect --format '{{.State.Running}}' knxbench
 if ($LASTEXITCODE -ne 0 -or $Running -ne 'false') { throw 'knxbench is still running; stop here.' }
+docker update --restart no knxbench
+if ($LASTEXITCODE -ne 0) { throw 'Could not disable automatic restart; stop here.' }
 ```
+
+The last command keeps a Docker or PC restart from starting the container while
+you copy; rollback may restore the recorded policy with
+`docker update --restart <recorded policy> knxbench`.
 
 Also close anything else that may write into these folders: another container
 using them (check `docker ps`), database viewers, sync or backup tools. KNXBench
@@ -472,6 +478,10 @@ foreach ($Folder in @($SourceData, $SourceConfig)) {
     if (-not (Get-ChildItem -LiteralPath $Folder -Force | Select-Object -First 1)) { throw "Empty source folder: $Folder" }
     if ($Folder -match ',') { throw "Folder names with commas are not supported here: $Folder" }
 }
+$Existing[0].Mounts | Select-Object Destination, Source | Format-Table | Out-String | Write-Host
+Write-Host "SourceData   = $SourceData (must be the Source shown for /data)"
+Write-Host "SourceConfig = $SourceConfig (must be the Source shown for /config)"
+if ((Read-Host 'Type YES if both match the table above') -cne 'YES') { throw 'Sources not confirmed; stop here.' }
 $SourceData = (Resolve-Path -LiteralPath $SourceData).ProviderPath.TrimEnd('\')
 $SourceConfig = (Resolve-Path -LiteralPath $SourceConfig).ProviderPath.TrimEnd('\')
 if ($SourceData -eq $SourceConfig -or
@@ -539,8 +549,9 @@ helper. The helper is the same KNXBench image, pinned by ID, so no extra image i
 downloaded; `--network none` keeps it offline, and every source is mounted
 read-only. `diff -r` compares file contents, not permissions. File permissions of
 a Windows folder are presented by Docker Desktop; KNXBench has not checked which
-modes the copy receives, so watch the startup log in step 6. If a check fails,
-leave the new volumes unused and keep the originals.
+modes the copy receives, so watch the startup log as in step 6 of the main guide. If a check fails,
+leave the new volumes unused and keep the originals. To retry, choose other
+volume names: change `$DestData`/`$DestConfig` and the two `--mount` lines in step 5.
 
 **5. Recreate with the same image and settings.** Keep the original container
 as rollback by renaming it:
@@ -550,13 +561,13 @@ $HashEntry = @($Existing[0].Config.Env | Where-Object { $_ -like 'KNX_AUTH_PASSW
 if ($HashEntry.Count -ne 1) { throw 'Expected one configured login hash; stop here.' }
 $PasswordHash = $HashEntry[0].Substring('KNX_AUTH_PASSWORD_HASH='.Length)
 if ([string]::IsNullOrWhiteSpace($PasswordHash)) { throw 'Missing login hash; stop here.' }
+$Existing = $null
 docker rename knxbench knxbench-original
 if ($LASTEXITCODE -ne 0) { throw 'Rename failed; stop here.' }
 ```
 
-If the inventory showed restart policy `always`, also run
-`docker update --restart no knxbench-original` so Docker cannot start the
-original alongside the new container; note it for rollback. Then re-enter step
+The original already has restart disabled (step 2), so Docker cannot start it
+alongside the new container. Then re-enter step
 5's `New-KnxbenchContainer` function with **your recorded** hostname, port
 bindings, `KNX_PORT`, restart policy and every other option, changing **only**
 its two `--mount` lines to:
@@ -586,7 +597,7 @@ docker logs knxbench
 ```
 
 Both `/data` and `/config` must show type `volume` with your two new names. Then
-check, as in step 6: the HTTPS **fingerprint matches the one you accepted
+check, as in step 6 of the main guide: the HTTPS **fingerprint matches the one you accepted
 before** (a new fingerprint means the copied TLS material was not used:
 investigate, do not just accept it); the correct password signs in and a wrong
 one is refused; your saved projects open; a product you know is in the product
@@ -603,14 +614,19 @@ docker stop -t 130 knxbench
 if ($LASTEXITCODE -ne 0) { throw 'Stop failed; resolve this before rollback.' }
 docker rename knxbench knxbench-migrated
 if ($LASTEXITCODE -ne 0) { throw 'Rename failed; stop here.' }
+docker update --restart no knxbench-migrated
+if ($LASTEXITCODE -ne 0) { throw 'Could not disable restart of the migrated container; stop here.' }
 docker rename knxbench-original knxbench
 if ($LASTEXITCODE -ne 0) { throw 'Rename failed; stop here.' }
 docker start knxbench
 if ($LASTEXITCODE -ne 0) { throw 'Original container did not start; inspect docker logs knxbench.' }
 ```
 
-This restarts the untouched original pair with the original image and options.
-Restore `--restart always` with `docker update` if you changed it, then verify
+If `knxbench-migrated` already exists from an earlier attempt, rename that one
+first (`docker rename knxbench-migrated knxbench-migrated-old`). The `docker update`
+line keeps Docker from starting the migrated container next to the restored
+original after a restart. This restarts the untouched original pair with the original image and options.
+Restore the recorded restart policy with `docker update` (step 2 disabled it), then verify
 login and projects. Keep the migrated volumes for inspection; a failed attempt
 never requires deleting or overwriting the original folders or backups.
 

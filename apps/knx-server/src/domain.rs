@@ -3381,6 +3381,18 @@ fn persist_native_working_reported(
 ) -> Result<bool, String> {
     let started = std::time::Instant::now();
     let path = state.store_path.lock().expect("state mutex poisoned");
+    persist_native_working_held(state, &path, started, (project, stack), baselines)
+}
+
+/// [`persist_native_working_reported`] with the store path already held by the
+/// caller; `started` is when the caller began waiting for it.
+fn persist_native_working_held(
+    state: &AppState,
+    path: &crate::store_path::StorePathGuard<'_>,
+    started: std::time::Instant,
+    (project, stack): (&knx_core::Project, &knx_core::CommandStack),
+    baselines: &[knx_core::commissioning::parameter_baseline::BaselineEdit],
+) -> Result<bool, String> {
     let Some(path) = path.as_deref() else {
         return Ok(false);
     };
@@ -3652,58 +3664,76 @@ pub(crate) enum SettleOutcome {
 /// write is not an edit: no undo step, but the change is persisted like one
 /// and published as a new revision. Skipped, and logged, when another
 /// project was opened, created or imported since the write began.
+///
+/// A settlement records a hardware fact, so a running Save never refuses it;
+/// it waits for that Save without holding the project, then starts over (WP-31).
 pub(crate) fn settle_programming(
     state: &AppState,
     incarnation: u64,
     source: &str,
     settle: impl FnOnce(&mut knx_core::Project, &mut knx_core::CommandStack) -> Option<Settled>,
 ) -> SettleOutcome {
-    let mut lock = state.project.lock().expect("state mutex poisoned");
-    let Some(project) = lock.as_mut() else {
-        return SettleOutcome::NoProject;
-    };
-    if state.project_incarnation.load(Ordering::Relaxed) != incarnation {
-        log_outcome::<()>(
-            state,
-            source,
-            "Programming state not updated: another project is open now".into(),
-            None,
-            &Ok(()),
-        );
-        return SettleOutcome::OtherProject;
-    }
-    let mut stack = state.command_stack.lock().expect("state mutex poisoned");
-    let mut candidate = project.clone();
-    let mut candidate_stack = stack.clone();
-    let Some(settled) = settle(&mut candidate, &mut candidate_stack) else {
-        return SettleOutcome::Declined;
-    };
-    let (outcome, result) = if settled.changed {
-        match persist_native_working_reported(
-            state,
-            &candidate,
-            &candidate_stack,
-            &settled.baselines,
-        ) {
-            Ok(written) => {
-                *project = candidate;
-                *stack = candidate_stack;
-                apply_baseline_edits(state, &settled.baselines);
-                next_project_revision(state);
-                let outcome = if written {
-                    SettleOutcome::Persisted
-                } else {
-                    SettleOutcome::SessionOnly
-                };
-                (outcome, Ok(()))
-            }
-            Err(error) => (SettleOutcome::PersistFailed, Err(error)),
+    let started = std::time::Instant::now();
+    loop {
+        let mut lock = state.project.lock().expect("state mutex poisoned");
+        let Some(project) = lock.as_mut() else {
+            return SettleOutcome::NoProject;
+        };
+        if state.project_incarnation.load(Ordering::Relaxed) != incarnation {
+            log_outcome::<()>(
+                state,
+                source,
+                "Programming state not updated: another project is open now".into(),
+                None,
+                &Ok(()),
+            );
+            return SettleOutcome::OtherProject;
         }
-    } else {
-        (SettleOutcome::LoggedOnly, Ok(()))
-    };
-    log_outcome(state, source, settled.message, settled.detail, &result);
-    outcome
+        let mut stack = state.command_stack.lock().expect("state mutex poisoned");
+        // Busy only while a Save writes (`StorePath::lock_unless_saving`). Wait
+        // for it with nothing held: taking the project under the path would
+        // reverse the Save's lock order. The settlement is computed afresh after.
+        let Some(path) = state.store_path.lock_if_free() else {
+            drop(stack);
+            drop(lock);
+            drop(state.store_path.lock().expect("state mutex poisoned"));
+            continue;
+        };
+        let mut candidate = project.clone();
+        let mut candidate_stack = stack.clone();
+        let Some(settled) = settle(&mut candidate, &mut candidate_stack) else {
+            return SettleOutcome::Declined;
+        };
+        let (outcome, result) = if settled.changed {
+            let persisted = persist_native_working_held(
+                state,
+                &path,
+                started,
+                (&candidate, &candidate_stack),
+                &settled.baselines,
+            );
+            drop(path);
+            match persisted {
+                Ok(written) => {
+                    *project = candidate;
+                    *stack = candidate_stack;
+                    apply_baseline_edits(state, &settled.baselines);
+                    next_project_revision(state);
+                    let outcome = if written {
+                        SettleOutcome::Persisted
+                    } else {
+                        SettleOutcome::SessionOnly
+                    };
+                    (outcome, Ok(()))
+                }
+                Err(error) => (SettleOutcome::PersistFailed, Err(error)),
+            }
+        } else {
+            (SettleOutcome::LoggedOnly, Ok(()))
+        };
+        log_outcome(state, source, settled.message, settled.detail, &result);
+        return outcome;
+    }
 }
 
 fn apply(state: &AppState, cmd: knx_core::Command) -> Result<knx_projection::ProjectTree, String> {

@@ -139,10 +139,12 @@ Remaining limits:
   project-history panel and its version actions) no longer wait for a save
   and no longer hold the project lock while one runs: since 22 November 2026 they answer `409 projectSaving`
   at once and change nothing ([section below](#22-november-2026-file-transaction-routes-refuse-during-a-save-instead-of-waiting)).
-  Left blocking on purpose: the programming-state settlement after a download
-  (it persists synchronously under the project lock and records a hardware
-  fact, so it must not be refused), and Save, Save As, Open, New and
-  whole-project replacement, which are the file writers themselves.
+  Left blocking on purpose: Save, Save As, Open, New and whole-project
+  replacement, which are the file writers themselves. The programming-state
+  settlement after a download or address write still waits for a running save
+  (it records a hardware fact, so it must not be refused), but since 30
+  November 2026 it waits without holding the project lock
+  ([section below](#30-november-2026-programming-settlement-waits-for-a-save-without-the-project-lock)).
 - The System-2 download worker's source checks, observed-evidence admission
   and terminal project settlement already ran off the runtime. Its remaining
   final project-binding wait does too since 13 November (WP-31h, below).
@@ -547,7 +549,8 @@ no automatic retry, server and web in one package.
   backstop. Web: unit tests for the mapping and the notes editor, and a
   Playwright fixture spec (note apply refused, draft kept, retry applies).
 - **Not covered.** Programming-state settlement still waits for a running save
-  (see Remaining limits; it records a hardware fact). A save that ends between
+  (see Remaining limits; it records a hardware fact); since 30 November 2026 it
+  no longer holds the project lock meanwhile (section below). A save that ends between
   a request's refusal check and its own file write is excluded by construction
   (the project lock is held), not by a timing test.
 
@@ -590,3 +593,40 @@ no automatic retry, server and web in one package.
   message. (3) The second `lock_unless_saving` in selective import apply (before
   durable admission) is partly redundant with the first; no test distinguishes
   them and it stays as defence in depth.
+
+### 30 November 2026: programming settlement waits for a Save without the project lock
+
+`domain::settle_programming` (download, address programming and System-2
+settlement) used to take the project and command-stack locks and then block on
+the store path while a Save wrote its file, so every device read and edit queued
+behind it for the rest of the Save. It must still not be refused: the
+settlement records what the hardware now holds, its parameter-baseline edits
+ride the synchronous journal transaction, and a failed write applies nothing.
+
+- **Change.** The settlement now loops: take the project lock, check the
+  project incarnation (`OtherProject`), take the command stack, then
+  `StorePath::lock_if_free`. While a Save holds the path it drops the stack and
+  project, waits for the path with nothing else held (taking and releasing it
+  at once), and starts over, so the settlement is computed afresh against the
+  project as the Save left it. With the path held it computes the settlement on
+  clones, writes the journal through `persist_native_working_held` with that
+  same guard, releases the path and applies project, stack, baselines and the
+  revision only after a successful write, as before. It never takes the
+  project lock while holding the store path, the reverse of Save's order. The
+  `history_generation` lock after the path stays blocking (see
+  `StorePath::lock_unless_saving`).
+- **Tests** (`device_system2/tests/settlement_during_save.rs`). Each holds the
+  store path as a Save does, runs a System-2 settlement on a thread, requires a
+  project-lock probe to answer within five seconds while the settlement is
+  still waiting, then releases the path:
+  `a_settlement_waits_for_a_save_without_blocking_readers_then_persists`
+  (`Persisted`, flags and revision applied in memory and in the file's working
+  state), `a_path_unwritable_after_the_save_applies_nothing`
+  (`PersistenceFailed`, memory, revision and file unchanged) and
+  `another_project_opened_during_the_save_is_not_settled` (`OtherProject`,
+  nothing changed). With the old `settle_programming` restored, all three fail
+  at the five-second probe.
+- **Residuals.** A settlement that keeps losing the race to back-to-back Saves
+  waits for each in turn; it is not bounded by a timer. Only the System-2 entry
+  point is tested during a hold; the download and address-programming callers
+  share the same function.

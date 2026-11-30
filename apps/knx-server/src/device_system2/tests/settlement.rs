@@ -49,12 +49,12 @@ fn project() -> Project {
     project.ids.next_device_id().unwrap();
     project
 }
-fn fresh() -> SharedState {
+pub(super) fn fresh() -> SharedState {
     let state = Arc::new(AppState::default());
     *state.project.lock().unwrap() = Some(project());
     state
 }
-fn meta(state: &AppState) -> Metadata {
+pub(super) fn meta(state: &AppState) -> Metadata {
     Metadata {
         schema_version: 1,
         operation_id: "0123456789abcdef0123456789abcdef".into(),
@@ -79,7 +79,7 @@ fn progress(outcome: LocalOutcome, result: DownloadResult, mutation: bool) -> Op
     };
     p
 }
-fn belief(state: &SharedState) -> ProgrammingParts {
+pub(super) fn belief(state: &SharedState) -> ProgrammingParts {
     let guard = state.project.lock().unwrap();
     let c = &guard
         .as_ref()
@@ -95,7 +95,7 @@ fn belief(state: &SharedState) -> ProgrammingParts {
         group_addresses: c.communication_part_loaded,
     }
 }
-fn mark_all(state: &SharedState, programmed: bool) {
+pub(super) fn mark_all(state: &SharedState, programmed: bool) {
     let binding = domain::SnapshotBinding {
         server_incarnation: state.server_incarnation.clone(),
         project_incarnation: state.project_incarnation.load(Ordering::SeqCst),
@@ -108,7 +108,7 @@ fn mark_all(state: &SharedState, programmed: bool) {
     domain::apply_bound_prepared(state, &binding, "Test", command).unwrap();
 }
 const NONE: ProgrammingParts = ProgrammingParts::NONE;
-fn failed() -> OperationProgress {
+pub(super) fn failed() -> OperationProgress {
     progress(
         LocalOutcome::Failed,
         DownloadResult::TransferCompleteVerificationUnfinished,

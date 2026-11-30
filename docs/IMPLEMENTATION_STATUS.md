@@ -19,7 +19,7 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 | ID | Status | Still open |
 | --- | --- | --- |
 | [WP-51](open-work/WP-51-empty-project-object-name-wizard.md) | Partial, in progress | Rest of 51.3 and 51.4; ESLint is not runnable (web uses only `tsc`); preview editing is only mocked per target class; user docs |
-| [WP-31](open-work/WP-31-device-editor-unavailable-after-save.md) | Partial | Issue #36 is closed; broader runtime/locking limits and non-exhaustive route coverage remain; programming-state settlement still waits during a save |
+| [WP-31](open-work/WP-31-device-editor-unavailable-after-save.md) | Partial | Issue #36 is closed; broader runtime/locking limits and non-exhaustive route coverage remain; programming-state settlement waits for a save without holding the project lock |
 | [WP-42](open-work/WP-42-device-configuration-modules.md) | Partial | Format, storage, editor and offline export ship in Alpha 23; no physical device, bus or download path |
 
 ## Parameters, objects and modules

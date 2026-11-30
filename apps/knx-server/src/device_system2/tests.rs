@@ -3,6 +3,7 @@ pub(crate) mod diagnostic_bundle_fallback;
 mod mounted_hardware;
 mod patient_wiring;
 mod settlement;
+mod settlement_during_save;
 mod system2_result;
 
 use super::dto::*;

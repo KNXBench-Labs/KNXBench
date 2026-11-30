@@ -154,6 +154,53 @@ and **Refresh state** loads the current name before you apply again. A refused
 name also keeps your draft.
 [Behavior and acceptance boundary](../../contracts/installation-node.md).
 
+## Naming unnamed objects (Fill missing names)
+
+**Source on `main`, not yet in a release.** After an import or when you open a
+project, KNXBench checks for objects whose name is empty or only whitespace. A
+name that already has text is never touched, including defaults, placeholders
+and address-looking names. If it finds candidates, it opens the **Name unnamed
+objects** dialog by itself, at most once per project session. **Later** closes
+it; you can reopen it at any time from **File → Fill missing names…** or the
+command palette. A read-only project never opens it by itself, and there you can
+review the proposals but not apply them.
+
+The dialog covers the project, installations, building parts (every supported
+kind), areas, lines, devices, group ranges, group addresses and functions.
+Parents come before children.
+
+1. Each entry shows a proposed name with its source (for example the product
+   designation or an existing description). KNXBench only proposes from what is
+   in the project and never invents a room purpose or function. With no basis the
+   field is empty and you type a name. A group address is never named from its
+   data type alone.
+2. Tick the entries to name, singly or per kind, and edit any name. If you change
+   a parent's name, press **Update proposals** so the names that depend on it are
+   checked again; names you typed yourself are kept.
+3. **Show preview** lists the exact before and after. Equal names are allowed and
+   only produce a warning.
+4. **Name … objects** applies the previewed names. Nothing changes before that
+   step, and Later, Escape or closing the dialog never rename anything.
+
+At most 256 entries can be named at a time; 257 are refused without any change,
+and the dialog does not split them for you. Run it again for the next batch. A
+batch is one **Undo** step, so Undo removes every name from that batch and
+restores the previous empty names. Identifiers, addresses, group links and
+parameters do not change. The device name then shows next to its physical
+address in the topology, device list, device editor and group-address member
+lists.
+
+On a native working file the names are written to its history before they appear
+and survive closing and reopening, including Undo and Redo. A project imported
+from `.knxproj` has no native file yet: the dialog says so, the names live in the
+session, and they are saved with **Save As**. The original `.knxproj` is never
+changed. If the project changed since the search, or the project file cannot be
+written, nothing is named and you search again.
+
+*Verification scope:* checked with a real server and browser on a small fictional
+project (one device, English at 1440 px and German at 400 px) and with unit
+tests; not yet with large real projects.
+
 ## Starting a new project
 
 **New project…** opens a wizard. The first step asks for four fields:

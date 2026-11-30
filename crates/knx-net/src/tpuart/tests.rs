@@ -5,6 +5,7 @@ use crate::cemi::{FrameControl, GroupValue};
 use knx_core::GroupAddress;
 use tokio::io::DuplexStream;
 
+mod scan;
 mod startup;
 
 // Independent NCN5130 Table 12/13 + standard TP1 layout vectors. FCS is one's

@@ -333,7 +333,25 @@ impl ScanTransport for TpuartClient {
         transport: Tpci,
         service: ApplicationService,
     ) -> Result<(), BusError> {
-        self.send_frame(destination, transport, service).await
+        // NCN5130 folds L_Data.con into the send result instead of an event. Probes read
+        // the connect confirm as an event (a positive one is their OccupiedSilent
+        // evidence), so republish the confirmed request the way a tunnel delivers it.
+        let confirmed = LDataFrame {
+            kind: LDataMessageKind::Confirmation { error: false },
+            source: self.source,
+            destination,
+            transport,
+            service: service.clone(),
+            control: None,
+        };
+        self.send_frame(destination, transport, service).await?;
+        let _ = self
+            .events
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .sender
+            .send(TunnelEvent::Telegram(confirmed));
+        Ok(())
     }
 }
 

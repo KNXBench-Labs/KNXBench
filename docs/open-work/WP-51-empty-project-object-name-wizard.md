@@ -539,11 +539,21 @@ is overwritten with a typed name, applied, undone, redone, saved and reopened;
 the 5 native tests pass. 51.4p added the user guide section
 (`docs/manual/user-guide/02-projects.md`, "Naming unnamed objects"; docs checks
 and the local-info check pass, no code change). The Wizard as a whole is not
-declared complete. Source-derived details still
-to establish within this plan:
-exact descriptive-text/product-resolution access for every type, validated command
-coverage and history serialization, address/span formatting, scan/page budgets
-and completeness signals, preview invalidation/API plumbing, manual-draft
-retention and the exact surviving focus target. Resolve these from current code
-and tests without weakening the approved rules; report a genuine scope blocker
-rather than inventing source evidence or silently narrowing the entity set.
+declared complete. Audit of the former "source-derived details" (static read of
+code and test names, no tests re-run): resolved from current code and tests are
+validated command coverage and history serialization (`missing_name_apply.rs`;
+`all_nine_q9_targets_scan_preview_apply_and_single_undo_restores_exact_blank_and_whitespace`,
+`native_knxdb_all_q9_names_survive_reopen_before_undo_then_undo_redo_reopen_exactly`),
+address/span formatting (`range_recipes_use_each_project_address_format_and_reject_reversed_spans`),
+scan/page budgets and completeness signals (`DEFAULT_SCAN_LIMIT` 10 000, `DEFAULT_PAGE_SIZE` 100;
+`q17_pagination_and_incomplete_scan_suppresses_full_totals`), preview invalidation/API plumbing
+(`stale_snapshot_conflict_and_auth_guard_refuse_requests`, `client.test.ts`), manual-draft
+retention within one open wizard (`drafts.test.ts`) and the surviving focus target for palette and
+menu openers (`missing-names-keyboard.e2e.ts`). Decision for project and installation names:
+`ProjectInfo` and `Installation` carry no description or comment field and the importer does not lift
+`ProjectInformation@Comment`, so no clearly associated text exists in the model. They are always
+manual input, which Q15 allows; the recipe evidence variants are exercised by synthetic tests only.
+Adding a source would need a domain field, import, migration and a `docs/research` note first.
+Still unevidenced: focus after an automatically opened wizard is closed or deferred, and whether
+drafts survive closing and manually reopening the wizard (not specified by the approved rules).
+Report a genuine scope blocker rather than inventing source evidence or silently narrowing the entity set.

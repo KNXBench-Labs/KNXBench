@@ -163,6 +163,7 @@ contract before it is assigned.
 - [LS-07](open-work/LS-07-optional-hardening.md) — wider hardening and
   catalogue-cleanup extensions.
 - [LS-08](open-work/LS-08-knxproj-writer.md) — unsigned `.knxproj` writer
+- [LS-09](open-work/LS-09-simulator-task-records.md) — simulator System-2 task records, subtypes 3 and 4
   (parked prototype branch, not reviewed or merged). ADR-0028 (no `.knxproj`
   writer) still holds.
 

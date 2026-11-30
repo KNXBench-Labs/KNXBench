@@ -37,3 +37,4 @@ including the delivered WP-37 and WP-49, are in the
 | LS-06 | Wider product scope | Later scope | [LS-06](open-work/LS-06-wider-product-scope.md) |
 | LS-07 | Optional hardening and catalogue-cleanup extensions | Bounded descriptor-pinned JSON writers delivered; wider hardening and catalogue scope remains later | [LS-07](open-work/LS-07-optional-hardening.md) |
 | LS-08 | Unsigned `.knxproj` writer (parked prototype branch) | Later scope (owner 21 Nov): unpublished branch `work/knxproj-writer-20261114`, 11 commits, not reviewed or merged; ADR-0028 (no `.knxproj` writer) still holds; ETS 6.4.1 refuses unsigned archives | [LS-08](open-work/LS-08-knxproj-writer.md) |
+| LS-09 | Simulator System-2 task records, subtypes 3 and 4 (parked branch) | Later scope (owner 30 Nov): unpublished branch `feat/simulator-control-records-20261029`, 1 commit on pre-rewrite history, not reviewed or merged; no consumer named | [LS-09](open-work/LS-09-simulator-task-records.md) |

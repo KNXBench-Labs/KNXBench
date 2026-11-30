@@ -76,3 +76,4 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 | [LS-06](open-work/LS-06-wider-product-scope.md) | Later | Wider product scope |
 | [LS-07](open-work/LS-07-optional-hardening.md) | Later | Wider hardening and catalogue cleanup beyond the delivered JSON writers |
 | [LS-08](open-work/LS-08-knxproj-writer.md) | Later | Unsigned `.knxproj` writer prototype, not merged; ADR-0028 still holds |
+| [LS-09](open-work/LS-09-simulator-task-records.md) | Later | Simulator task records for subtypes 3 and 4, parked branch, not merged |

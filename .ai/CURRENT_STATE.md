@@ -17,5 +17,8 @@
 ## PRG-01 (PARKED at evidence wall; N1–N14 on origin/main; observed 2026-11-30 08:41)
 - All four open axes (run-state N4, parameter policies N5, mutation effects N6, recovery N14) end at the evidence wall recorded in `docs/open-work/PRG-01-programming-gaps.md`. Simulator/loopback only; KNX-compatible, hardware-untested.
 - Next step needs owner evidence (primary-source rules or authorised device observation) or a decision; no further increment authorised.
+## Root checkout cleanup (DONE; observed 2026-11-30)
+- Root checkout reset to `origin/main`; private and local files kept in place (`OriginalData/`, `.private/`, `data/`, `tools/update_local_docker.sh`, untracked local docs); tests use them. Merged and ancestor branches deleted locally and on origin; 5 local branches kept by owner decision.
+- Parked branch `feat/simulator-control-records-20261029` is recorded as LS-09 (later scope, no consumer named); `work/knxproj-writer-20261114` stays as LS-08.
 ## Retained boundaries (STANDING; observed 2026-11-30 08:41)
 - Long-standing STANDING acceptance/reference sections and finished tracks live in `.ai/archive/` per `.ai/archive/README.md`; root intentionally stale/dirty, foreign tracks preserved, private bytes stay private.

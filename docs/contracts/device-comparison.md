@@ -3,7 +3,7 @@
 Implementation scope: [ADR-0130](../adr/0130-session-device-comparison.md).
 Package 1 implements the table/batch surface; package 2 captures actual image
 parameter bit attribution and adds named values. Acceptance and publication remain separate
-in [implementation status](../IMPLEMENTATION_STATUS.md).
+in [the delivery log](../history/implementation/JOURNAL_2026-10_to_2026-11.md).
 
 ## Scope, admission and cancellation
 

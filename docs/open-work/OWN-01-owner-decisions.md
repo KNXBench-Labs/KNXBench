@@ -361,7 +361,7 @@ delivered work, and none is decided here.
   coordinator self-review while external CLI reviewers were at usage limits.
   This closes neither other consumers' selection questions nor broader
   accessibility acceptance. See the
-  [bounded result](../IMPLEMENTATION_STATUS.md#catalogue-direct-keyboard-selection-26-november-2026-published-as-pr-154).
+  [bounded result](../history/implementation/JOURNAL_2026-10_to_2026-11.md#catalogue-direct-keyboard-selection-26-november-2026-published-as-pr-154).
 
 ## Deferred by recorded decision (reopen only on a new decision)
 

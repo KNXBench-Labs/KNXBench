@@ -90,7 +90,7 @@ keeps the draft. The leaf additionally scrolls a refusal alert into view and res
 the global control height on its opt-in checkbox. Evidence: App/host/editor unit
 tests, 11 intercepted production-build Chromium cases (EN/DE, Porcelain/Graphite,
 1440/400) and one loopback-only real-server smoke; see
-[IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md). Self-review only.
+[the delivery log](../history/implementation/JOURNAL_2026-10_to_2026-11.md). Self-review only.
 
 ## Follow-ups: service target catalogue, unload guard, review names (12 October 2026)
 

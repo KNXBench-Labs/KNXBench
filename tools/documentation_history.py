@@ -72,7 +72,14 @@ def anchors(source: str) -> list[dict]:
     return sorted(result, key=lambda a: a['offset'])
 
 
-def relocate(source: str, old_file: str, new_file: str) -> tuple[str, list[dict]]:
+# Receipt-pinned original aliases that moved out of their source into a separate index.
+ALIAS_INDEXES = {'docs/IMPLEMENTATION_STATUS.md': 'docs/history/implementation/README.md'}
+# Whole-file moves whose link edits must restore the original bytes exactly.
+RELOCATION_RECEIPTS = 'documentation-relocation-*.json'
+
+
+def relocate(source: str, old_file: str, new_file: str,
+             keep_fragments: bool = False) -> tuple[str, list[dict]]:
     """Rebase local link destinations only and record exact inverse edits."""
     old_dir, new_dir = posixpath.dirname(old_file), posixpath.dirname(new_file)
     destinations = {}
@@ -82,6 +89,9 @@ def relocate(source: str, old_file: str, new_file: str) -> tuple[str, list[dict]
         if parsed.scheme or parsed.netloc or raw.startswith('/'):
             continue
         path, mark, fragment = raw.partition('#')
+        if keep_fragments and not path:
+            # A whole-file move keeps its own headings and aliases.
+            continue
         # Pure fragments must still find the global original alias inventory.
         target = posixpath.normpath(posixpath.join(old_dir, path)) if path else old_file
         rewritten = posixpath.relpath(target, new_dir) + (mark + fragment if mark else '')
@@ -134,6 +144,27 @@ def check_redaction(key: str, redaction: dict) -> None:
         raise ValueError(f'{key}: redaction does not name the replaced bytes')
 
 
+def check_relocation(root: Path, receipt_path: Path) -> None:
+    """A whole-file move must restore the original bytes and keep every anchor."""
+    receipt = json.loads(receipt_path.read_text())
+    if receipt['version'] != 1:
+        raise ValueError(f'{receipt_path.name}: unsupported relocation receipt')
+    path = root / receipt['archive']
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f'{receipt_path.name}: archive path escapes repository')
+    moved = path.read_text()
+    if hashlib.sha256(moved.encode()).hexdigest() != receipt['archive_sha256']:
+        raise ValueError(f"{receipt['archive']}: archived history changed")
+    original = restore_links(moved, receipt['link_edits'])
+    if (len(original) != receipt['source_length']
+            or hashlib.sha256(original.encode()).hexdigest() != receipt['source_sha256']):
+        raise ValueError(f"{receipt['archive']}: original source reconstruction failed")
+    kept = {a['id'] for a in anchors(moved)}
+    missing = [a['id'] for a in anchors(original) if a['id'] not in kept]
+    if missing:
+        raise ValueError(f"{receipt['archive']}: missing original fragment {missing[0]}")
+
+
 def check(root: Path) -> list[str]:
     """Verify every frozen block, inverse link rewrite and complete source digest."""
     receipt_path = root / 'docs/evidence/documentation-reorganization-2026-10-13.json'
@@ -145,7 +176,7 @@ def check(root: Path) -> list[str]:
             restored = []
             offset = 0
             redacted = False
-            index = (root / source['source']).read_text()
+            index = (root / ALIAS_INDEXES.get(source['source'], source['source'])).read_text()
             for record in source['records']:
                 key = record['key']
                 path = root / record['file']
@@ -185,6 +216,8 @@ def check(root: Path) -> list[str]:
             digest = hashlib.sha256(''.join(restored).encode()).hexdigest()
             if not redacted and digest != source['sha256']:
                 raise ValueError(f"{source['source']}: incomplete/reordered original source")
+        for relocation in sorted((root / 'docs/evidence').glob(RELOCATION_RECEIPTS)):
+            check_relocation(root, relocation)
     except (OSError, ValueError, KeyError, TypeError) as error:
         return [f'Documentation history: {error}']
     return []

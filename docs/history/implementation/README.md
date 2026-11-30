@@ -1,9 +1,691 @@
 # Delivery history by ISO week
 
-[Current delivery index](../../IMPLEMENTATION_STATUS.md).
+What is still open is in the [current implementation status](../../IMPLEMENTATION_STATUS.md).
+The complete former delivery log (October to November 2026) is archived
+unchanged except for rebased links in [JOURNAL_2026-10_to_2026-11](JOURNAL_2026-10_to_2026-11.md);
+[its receipt](../../evidence/documentation-relocation-2026-11-30.json) restores the original bytes.
 
 - [2026-W42](2026-W42.md) — 32 original records.
 - [2026-W41](2026-W41.md) — 174 original records.
 - [2026-W40](2026-W40.md) — 101 original records.
 
 The older September archive remains at [its existing path](../IMPLEMENTATION_STATUS_2026-09.md); it is not duplicated here.
+
+## Original fragment index
+
+The aliases below are the original fragments of the delivery log for these
+weeks. The [preservation receipt](../../evidence/documentation-reorganization-2026-10-13.json)
+pins each of them to its weekly dossier.
+
+### 2026-W42
+
+<a id="2026-10-14--texts-and-status-claims-catch-up"></a>
+- [2026-10-14 — Texts and status claims catch up](2026-W42.md#2026-10-14--texts-and-status-claims-catch-up)
+<a id="2026-10-14--devices-made-in-knxbench-get-instructions"></a>
+- [2026-10-14 — Devices made in KNXBench get instructions](2026-W42.md#2026-10-14--devices-made-in-knxbench-get-instructions)
+<a id="2026-10-14--stored-bus-access-read-only-and-hidden-until-asked"></a>
+- [2026-10-14 — Stored bus access: read-only, and hidden until asked](2026-W42.md#2026-10-14--stored-bus-access-read-only-and-hidden-until-asked)
+<a id="2026-10-14--the-desktop-webview-asks-before-a-reload"></a>
+- [2026-10-14 — The desktop webview asks before a reload](2026-W42.md#2026-10-14--the-desktop-webview-asks-before-a-reload)
+<a id="2026-10-14--issue-17-page-1-learns-its-page-name"></a>
+- [2026-10-14 — Issue #17: `{{0:Page 1}}` learns its page name](2026-W42.md#2026-10-14--issue-17-page-1-learns-its-page-name)
+<a id="2026-10-14--about-thanks-the-community-from-a-bundled-board"></a>
+- [2026-10-14 — About thanks the community, from a bundled board](2026-W42.md#2026-10-14--about-thanks-the-community-from-a-bundled-board)
+<a id="2026-10-14--catalogue-backups-can-go-and-every-install-is-previewed"></a>
+- [2026-10-14 — Catalogue backups can go, and every install is previewed](2026-W42.md#2026-10-14--catalogue-backups-can-go-and-every-install-is-previewed)
+<a id="2026-10-13--issue-18-the-download-tab-names-the-device-at-once"></a>
+- [2026-10-13 — Issue #18: the Download tab names the device at once](2026-W42.md#2026-10-13--issue-18-the-download-tab-names-the-device-at-once)
+<a id="2026-10-13--issue-13-the-log-learns-to-tell-time"></a>
+- [2026-10-13 — Issue #13: the Log learns to tell time](2026-W42.md#2026-10-13--issue-13-the-log-learns-to-tell-time)
+<a id="2026-10-13--goal-b7-rename-several-addresses-literally"></a>
+- [2026-10-13 — Goal B7: rename several addresses, literally](2026-W42.md#2026-10-13--goal-b7-rename-several-addresses-literally)
+<a id="2026-10-13--kl-164-two-windows-two-steps"></a>
+- [2026-10-13 — KL-164: two windows, two steps](2026-W42.md#2026-10-13--kl-164-two-windows-two-steps)
+<a id="2026-10-13--issues-12-and-15-one-new-menu-per-page"></a>
+- [2026-10-13 — Issues #12 and #15: one + New menu per page](2026-W42.md#2026-10-13--issues-12-and-15-one-new-menu-per-page)
+<a id="2026-10-13--issue-11-the-address-tree-opens-compact-and-remembers"></a>
+- [2026-10-13 — Issue #11: the address tree opens compact and remembers](2026-W42.md#2026-10-13--issue-11-the-address-tree-opens-compact-and-remembers)
+<a id="2026-10-13--goal-b1b-functions-move-into-the-room"></a>
+- [2026-10-13 — Goal B1b: Functions move into the room](2026-W42.md#2026-10-13--goal-b1b-functions-move-into-the-room)
+<a id="2026-10-13--session-log-holds-16000-entries-and-drops-the-least-important-first"></a>
+- [2026-10-13 — Session log holds 16000 entries and drops the least important first](2026-W42.md#2026-10-13--session-log-holds-16000-entries-and-drops-the-least-important-first)
+<a id="2026-10-13--issues-14-and-16-buttons-stay-put-collapsed-channels-stay-shut"></a>
+- [2026-10-13 — Issues #14 and #16: buttons stay put, collapsed channels stay shut](2026-W42.md#2026-10-13--issues-14-and-16-buttons-stay-put-collapsed-channels-stay-shut)
+<a id="2026-10-13--goal-b1a-the-workbench-learns-to-say-changed-elsewhere"></a>
+- [2026-10-13 — Goal B1a: the workbench learns to say "changed elsewhere"](2026-W42.md#2026-10-13--goal-b1a-the-workbench-learns-to-say-changed-elsewhere)
+<a id="2026-10-13--goal-a6a7-no-new-evidence-and-gates-tied-to-their-plans"></a>
+- [2026-10-13 — Goal A6/A7: no new evidence, and gates tied to their plans](2026-W42.md#2026-10-13--goal-a6a7-no-new-evidence-and-gates-tied-to-their-plans)
+<a id="2026-10-13--goal-a5-legacy-strings-and-long-enums-mapped-like-ets4"></a>
+- [2026-10-13 — Goal A5: legacy strings and long enums, mapped like ETS4](2026-W42.md#2026-10-13--goal-a5-legacy-strings-and-long-enums-mapped-like-ets4)
+<a id="2026-10-13--goal-a4-project-functions-and-a-blocked-site-design"></a>
+- [2026-10-13 — Goal A4: project Functions, and a site design that waits for evidence](2026-W42.md#2026-10-13--goal-a4-project-functions-and-a-blocked-site-design)
+<a id="2026-10-13--goal-a3-a-stop-that-waits-for-the-device-it-is-writing"></a>
+- [2026-10-13 — Goal A3: a stop that waits for the device it is writing](2026-W42.md#2026-10-13--goal-a3-a-stop-that-waits-for-the-device-it-is-writing)
+<a id="2026-10-13--goal-a2-writes-that-know-which-project-they-mean"></a>
+- [2026-10-13 — Goal A2: writes that know which project they mean](2026-W42.md#2026-10-13--goal-a2-writes-that-know-which-project-they-mean)
+<a id="2026-10-13--issue-7-follow-up-desktop-downloads-ask-before-they-land"></a>
+- [2026-10-13 — Issue #7 follow-up: desktop downloads ask before they land](2026-W42.md#2026-10-13--issue-7-follow-up-desktop-downloads-ask-before-they-land)
+<a id="2026-10-13--issue-7-retained-files-stop-drowning-the-import-findings"></a>
+- [2026-10-13 — Issue #7: retained files stop drowning the import findings](2026-W42.md#2026-10-13--issue-7-retained-files-stop-drowning-the-import-findings)
+<a id="2026-10-13--issue-7-the-appimage-may-save-its-own-logs-again"></a>
+- [2026-10-13 — Issue #7: the AppImage may save its own logs again](2026-W42.md#2026-10-13--issue-7-the-appimage-may-save-its-own-logs-again)
+<a id="2026-10-13--goal-a1-old-projects-stay-old-until-you-change-them"></a>
+- [2026-10-13 — Goal A1: old projects stay old until you change them](2026-W42.md#2026-10-13--goal-a1-old-projects-stay-old-until-you-change-them)
+<a id="2026-10-13--alpha-11-published-and-downloaded-artifacts-verified"></a>
+- [2026-10-13 — Alpha 11 published and downloaded artifacts verified](2026-W42.md#2026-10-13--alpha-11-published-and-downloaded-artifacts-verified)
+<a id="2026-10-13--plug-in-data-pair-test-a-plug-in-edit-touches-only-the-plug-ins-bytes"></a>
+- [2026-10-13 — Plug-in data pair test: a plug-in edit touches only the plug-in's bytes](2026-W42.md#2026-10-13--plug-in-data-pair-test-a-plug-in-edit-touches-only-the-plug-ins-bytes)
+<a id="2026-10-13--adr-0121-part-b-the-download-tab-asks-testers-for-a-word-and-explains-how"></a>
+- [2026-10-13 — ADR-0121 part B: the download tab asks testers for a word, and explains how](2026-W42.md#2026-10-13--adr-0121-part-b-the-download-tab-asks-testers-for-a-word-and-explains-how)
+<a id="2026-10-13--issues-8-9-10-a-picker-that-listens-trees-that-indent-a-gateway-that-says-who-has-it"></a>
+- [2026-10-13 — Issues #8, #9, #10: a picker that listens, trees that indent, a gateway that says who has it](2026-W42.md#2026-10-13--issues-8-9-10-a-picker-that-listens-trees-that-indent-a-gateway-that-says-who-has-it)
+<a id="2026-10-13--individual-limitations-dossiers-and-a-short-status-reading-view"></a>
+- [2026-10-13 — Individual limitations dossiers and a short status reading view](2026-W42.md#2026-10-13--individual-limitations-dossiers-and-a-short-status-reading-view)
+<a id="2026-10-13--parked-ux-feedback-ported-steady-toasts-flow-images-motion-per-category"></a>
+- [2026-10-13 — Parked UX feedback ported: steady toasts, flow images, motion per category](2026-W42.md#2026-10-13--parked-ux-feedback-ported-steady-toasts-flow-images-motion-per-category)
+<a id="2026-10-13--tester-download-reports-part-a-of-the-verification-flow"></a>
+- [2026-10-13 — Tester download reports (part A of the verification flow)](2026-W42.md#2026-10-13--tester-download-reports-part-a-of-the-verification-flow)
+<a id="2026-10-13--kl-170-follow-up-named-base-image-byte-order-warning"></a>
+- [2026-10-13 — KL-170 follow-up: named base-image byte-order warning](2026-W42.md#2026-10-13--kl-170-follow-up-named-base-image-byte-order-warning)
+<a id="2026-10-13--notes-follow-ups-object-targets-unload-guard-translated-review"></a>
+- [2026-10-13 — Notes follow-ups: object targets, unload guard, translated review](2026-W42.md#2026-10-13--notes-follow-ups-object-targets-unload-guard-translated-review)
+<a id="2026-10-13--kl-170-byte-order-evidence-review-and-a-read-only-probe"></a>
+- [2026-10-13 — KL-170: byte-order evidence review and a read-only probe](2026-W42.md#2026-10-13--kl-170-byte-order-evidence-review-and-a-read-only-probe)
+<a id="2026-10-12--alpha-10-published-and-downloaded-artifacts-verified"></a>
+- [2026-10-12 — Alpha 10 published and downloaded artifacts verified](2026-W42.md#2026-10-12--alpha-10-published-and-downloaded-artifacts-verified)
+<a id="2026-10-12--device-editor-layout-test-follows-the-name-first-dpt-contract-alpha-10-prerequisite"></a>
+- [2026-10-12 — Device-editor layout test follows the name-first DPT contract (Alpha 10 prerequisite)](2026-W42.md#2026-10-12--device-editor-layout-test-follows-the-name-first-dpt-contract-alpha-10-prerequisite)
+<a id="2026-10-12--native-import-evidence-ported-onto-main"></a>
+- [2026-10-12 — Native import evidence ported onto main](2026-W42.md#2026-10-12--native-import-evidence-ported-onto-main)
+<a id="2026-10-12--ets-57-projects-import-real-protected-exports-decrypt-issue-7"></a>
+- [2026-10-12 — ETS 5.7 projects import; real protected exports decrypt (issue #7)](2026-W42.md#2026-10-12--ets-57-projects-import-real-protected-exports-decrypt-issue-7)
+<a id="2026-10-12--appimage-no-longer-ships-libwayland-client-issue-6"></a>
+- [2026-10-12 — AppImage no longer ships libwayland-client (issue #6)](2026-W42.md#2026-10-12--appimage-no-longer-ships-libwayland-client-issue-6)
+<a id="2026-10-12--catalogue-updates-with-a-preview-in-the-web"></a>
+- [2026-10-12 — Catalogue updates with a preview in the web](2026-W42.md#2026-10-12--catalogue-updates-with-a-preview-in-the-web)
+<a id="2026-10-12--checked-parameter-editors-in-the-device-editor"></a>
+- [2026-10-12 — Checked parameter editors in the device editor](2026-W42.md#2026-10-12--checked-parameter-editors-in-the-device-editor)
+<a id="2026-10-12--installation-instructions-in-the-device-editor-drafts-survive-save"></a>
+- [2026-10-12 — Installation instructions in the device editor; drafts survive Save](2026-W42.md#2026-10-12--installation-instructions-in-the-device-editor-drafts-survive-save)
+<a id="2026-10-12--group-address-members-gateway-choice-device--download-hand-off-step-guide"></a>
+- [2026-10-12 — Group-address members, gateway choice, device → download hand-off, step guide](2026-W42.md#2026-10-12--group-address-members-gateway-choice-device--download-hand-off-step-guide)
+<a id="2026-10-12--project-notes-in-the-workbench-session-1-host"></a>
+- [2026-10-12 — Project notes in the workbench (Session 1 host)](2026-W42.md#2026-10-12--project-notes-in-the-workbench-session-1-host)
+<a id="2026-10-12--previewed-recoverable-catalogue-updates-ap7"></a>
+- [2026-10-12 — Previewed, recoverable catalogue updates (AP7)](2026-W42.md#2026-10-12--previewed-recoverable-catalogue-updates-ap7)
+<a id="2026-10-12--opt-in-mcp-literal-rename-writer-ap6"></a>
+- [2026-10-12 — Opt-in MCP literal rename writer (AP6)](2026-W42.md#2026-10-12--opt-in-mcp-literal-rename-writer-ap6)
+<a id="2026-10-12--connection-matrix-object-inventory"></a>
+- [2026-10-12 — Connection matrix object inventory](2026-W42.md#2026-10-12--connection-matrix-object-inventory)
+<a id="2026-10-12--labelled-unsaved-changes-dialogs-compact-about-actionable-project-status"></a>
+- [2026-10-12 — Labelled unsaved-changes dialogs, compact About, actionable project status](2026-W42.md#2026-10-12--labelled-unsaved-changes-dialogs-compact-about-actionable-project-status)
+<a id="2026-10-12--offline-application-boundary-local-ap6-prerequisite"></a>
+- [2026-10-12 — Offline application boundary, local AP6 prerequisite](2026-W42.md#2026-10-12--offline-application-boundary-local-ap6-prerequisite)
+<a id="2026-10-12--four-group-address-presentations"></a>
+- [2026-10-12 — Four group-address presentations](2026-W42.md#2026-10-12--four-group-address-presentations)
+<a id="2026-10-12--port-8484-and-linux-host-network-deployment-defaults"></a>
+- [2026-10-12 — Port 8484 and Linux host-network deployment defaults](2026-W42.md#2026-10-12--port-8484-and-linux-host-network-deployment-defaults)
+<a id="2026-10-12--bounded-offline-literal-naming-recipe"></a>
+- [2026-10-12 — Bounded offline literal naming recipe](2026-W42.md#2026-10-12--bounded-offline-literal-naming-recipe)
+<a id="2026-10-12--release-notification-reader-documentation-completed"></a>
+- [2026-10-12 — Release notification reader documentation completed](2026-W42.md#2026-10-12--release-notification-reader-documentation-completed)
+<a id="2026-10-12--ap3-primary-contract-qualification-not-new-editors"></a>
+- [2026-10-12 — AP3 primary contract qualification, not new editors](2026-W42.md#2026-10-12--ap3-primary-contract-qualification-not-new-editors)
+<a id="2026-10-12--bounded-project-note-editor-leaf-candidate"></a>
+- [2026-10-12 — Bounded project-note editor leaf candidate](2026-W42.md#2026-10-12--bounded-project-note-editor-leaf-candidate)
+<a id="2026-10-12--named-dpts-and-bus-monitor-dropdown"></a>
+- [2026-10-12 — Named DPTs and bus-monitor dropdown](2026-W42.md#2026-10-12--named-dpts-and-bus-monitor-dropdown)
+### 2026-W41
+
+<a id="2026-10-11--github-release-notifications"></a>
+- [2026-10-11 — GitHub release notifications](2026-W41.md#2026-10-11--github-release-notifications)
+<a id="2026-10-11--notes-authenticated-http-adapter-candidate"></a>
+- [2026-10-11 — Notes authenticated HTTP adapter candidate](2026-W41.md#2026-10-11--notes-authenticated-http-adapter-candidate)
+<a id="2026-10-11--alpha-9-release-media-and-manualsite-refresh"></a>
+- [2026-10-11 — Alpha 9 release media and manual/site refresh](2026-W41.md#2026-10-11--alpha-9-release-media-and-manualsite-refresh)
+<a id="2026-10-11--structure-headings-stop-fleeing-the-mouse-issue-5"></a>
+- [2026-10-11 — Structure headings stop fleeing the mouse (issue #5)](2026-W41.md#2026-10-11--structure-headings-stop-fleeing-the-mouse-issue-5)
+<a id="2026-10-11--ap8-collector-source-publication-verified"></a>
+- [2026-10-11 — AP8 collector source publication verified](2026-W41.md#2026-10-11--ap8-collector-source-publication-verified)
+<a id="2026-10-11--notes-foundationservice-bounded-integration-acceptance"></a>
+- [2026-10-11 — Notes Foundation/service bounded integration acceptance](2026-W41.md#2026-10-11--notes-foundationservice-bounded-integration-acceptance)
+<a id="2026-10-11--native-notes-service-candidate-ap4-still-incomplete"></a>
+- [2026-10-11 — Native notes service candidate (AP4 still incomplete)](2026-W41.md#2026-10-11--native-notes-service-candidate-ap4-still-incomplete)
+<a id="2026-10-11--native-notes-foundation-local-candidate-ap4-incomplete"></a>
+- [2026-10-11 — Native notes Foundation local candidate (AP4 incomplete)](2026-W41.md#2026-10-11--native-notes-foundation-local-candidate-ap4-incomplete)
+<a id="2026-10-11--ap3-optional-exact-parameter-source-evidence-not-editor-completion"></a>
+- [2026-10-11 — AP3 optional exact parameter source evidence (not editor completion)](2026-W41.md#2026-10-11--ap3-optional-exact-parameter-source-evidence-not-editor-completion)
+<a id="2026-10-11--native-instruction-foundation-not-the-full-rtf-editor"></a>
+- [2026-10-11 — native instruction foundation, not the full RTF editor](2026-W41.md#2026-10-11--native-instruction-foundation-not-the-full-rtf-editor)
+<a id="2026-10-11--bounded-installation-instruction-editing-accepted-for-session1-handoff"></a>
+- [2026-10-11 — Bounded installation instruction editing accepted for Session1 handoff](2026-W41.md#2026-10-11--bounded-installation-instruction-editing-accepted-for-session1-handoff)
+<a id="2026-10-11--importapplication-repair-accepted-on-main-integration"></a>
+- [2026-10-11 — import/application repair accepted on main integration](2026-W41.md#2026-10-11--importapplication-repair-accepted-on-main-integration)
+<a id="2026-10-11--read-only-recorded-device-state-accepted-locally"></a>
+- [2026-10-11 — read-only recorded device state accepted locally](2026-W41.md#2026-10-11--read-only-recorded-device-state-accepted-locally)
+<a id="2026-10-11--local-read-only-modeled-project-information"></a>
+- [2026-10-11 — local read-only modeled project information](2026-W41.md#2026-10-11--local-read-only-modeled-project-information)
+<a id="2026-10-11--local-reviewed-native-export-privacy"></a>
+- [2026-10-11 — local reviewed native export privacy](2026-W41.md#2026-10-11--local-reviewed-native-export-privacy)
+<a id="2026-10-11--local-retained-payload-catalogue-and-inert-download"></a>
+- [2026-10-11 — local retained-payload catalogue and inert download](2026-W41.md#2026-10-11--local-retained-payload-catalogue-and-inert-download)
+<a id="2026-10-11--local-selective-source-report-access"></a>
+- [2026-10-11 — local selective-source report access](2026-W41.md#2026-10-11--local-selective-source-report-access)
+<a id="2026-10-11--local-cli-original-report-capture-follow-up"></a>
+- [2026-10-11 — local CLI original-report capture follow-up](2026-W41.md#2026-10-11--local-cli-original-report-capture-follow-up)
+<a id="2026-10-11--local-durable-original-import-evidence"></a>
+- [2026-10-11 — local durable original import evidence](2026-W41.md#2026-10-11--local-durable-original-import-evidence)
+<a id="2026-10-11--local-importapplication-lifecycle-repair"></a>
+- [2026-10-11 — local import/application lifecycle repair](2026-W41.md#2026-10-11--local-importapplication-lifecycle-repair)
+<a id="2026-10-11--login-notification-details-and-size-limits-accepted-on-main-integration"></a>
+- [2026-10-11 — login, notification details and size limits accepted on main integration](2026-W41.md#2026-10-11--login-notification-details-and-size-limits-accepted-on-main-integration)
+<a id="2026-10-11--login-identity-actionable-notifications-and-larger-source-admission"></a>
+- [2026-10-11 — login identity, actionable notifications and larger source admission](2026-W41.md#2026-10-11--login-identity-actionable-notifications-and-larger-source-admission)
+<a id="2026-10-11--dpt-dropdown-published-on-main-after-merged-source-acceptance"></a>
+- [2026-10-11 — DPT dropdown published on main after merged-source acceptance](2026-W41.md#2026-10-11--dpt-dropdown-published-on-main-after-merged-source-acceptance)
+<a id="2026-10-11--local-ende-dpt-selection-and-field-provenance"></a>
+- [2026-10-11 — local EN/DE DPT selection and field provenance](2026-W41.md#2026-10-11--local-ende-dpt-selection-and-field-provenance)
+<a id="2026-10-11--installation-node-source-published-on-main"></a>
+- [2026-10-11 — installation-node source published on main](2026-W41.md#2026-10-11--installation-node-source-published-on-main)
+<a id="2026-10-11--installation-node-main-integration-accepted"></a>
+- [2026-10-11 — installation-node main integration accepted](2026-W41.md#2026-10-11--installation-node-main-integration-accepted)
+<a id="2026-10-11--import-status-published-on-main"></a>
+- [2026-10-11 — import status published on main](2026-W41.md#2026-10-11--import-status-published-on-main)
+<a id="2026-10-11--local-import-banner-readability-correction"></a>
+- [2026-10-11 — local import-banner readability correction](2026-W41.md#2026-10-11--local-import-banner-readability-correction)
+<a id="2026-10-11--device-download-layout-published-on-main"></a>
+- [2026-10-11 — device-download layout published on main](2026-W41.md#2026-10-11--device-download-layout-published-on-main)
+<a id="2026-10-11--local-device-download-configuration-layout-repair"></a>
+- [2026-10-11 — local device-download configuration layout repair](2026-W41.md#2026-10-11--local-device-download-configuration-layout-repair)
+<a id="2026-10-11--local-installation-nodes-get-a-nameplate-and-editable-properties"></a>
+- [2026-10-11 — local installation nodes get a nameplate and editable Properties](2026-W41.md#2026-10-11--local-installation-nodes-get-a-nameplate-and-editable-properties)
+<a id="2026-10-11--local-collector-delivery-and-scoped-measurement-contract"></a>
+- [2026-10-11 — local collector delivery and scoped measurement contract](2026-W41.md#2026-10-11--local-collector-delivery-and-scoped-measurement-contract)
+<a id="2026-10-11--ap9-hardware-prerequisites-and-plans-no-execution"></a>
+- [2026-10-11 — AP9 hardware prerequisites and plans, no execution](2026-W41.md#2026-10-11--ap9-hardware-prerequisites-and-plans-no-execution)
+<a id="2026-10-11--kl146-owner-approved-diagnostic-candidate"></a>
+- [2026-10-11 — KL146 owner-approved diagnostic candidate](2026-W41.md#2026-10-11--kl146-owner-approved-diagnostic-candidate)
+<a id="2026-10-11--bounded-rtf-adapter-foundation-ap2-still-open"></a>
+- [2026-10-11 — bounded RTF adapter foundation (AP2 still open)](2026-W41.md#2026-10-11--bounded-rtf-adapter-foundation-ap2-still-open)
+<a id="2026-10-10--secure-key-provenance-not-secure-runtime"></a>
+- [2026-10-10 — Secure key provenance, not Secure runtime](2026-W41.md#2026-10-10--secure-key-provenance-not-secure-runtime)
+<a id="2026-10-10--alpha8-released-and-independently-verified"></a>
+- [2026-10-10 — Alpha.8 released and independently verified](2026-W41.md#2026-10-10--alpha8-released-and-independently-verified)
+<a id="2026-10-11--kl175-bounded-raw-header-evidence-delivered"></a>
+- [2026-10-11 — KL175 bounded raw-header evidence delivered](2026-W41.md#2026-10-11--kl175-bounded-raw-header-evidence-delivered)
+<a id="2026-10-10--kl174-bounded-payload-contentrole-evidence"></a>
+- [2026-10-10 — KL174 bounded payload content/role evidence](2026-W41.md#2026-10-10--kl174-bounded-payload-contentrole-evidence)
+<a id="2026-10-10--kl-173-independent-servicenative-evidence"></a>
+- [2026-10-10 — KL-173 independent service/native evidence](2026-W41.md#2026-10-10--kl-173-independent-servicenative-evidence)
+<a id="2026-10-10--kl-1-final-source-preservation-acceptance"></a>
+- [2026-10-10 — KL-1 final source-preservation acceptance](2026-W41.md#2026-10-10--kl-1-final-source-preservation-acceptance)
+<a id="2026-10-10--kl-1-preservation-only-reconciliation-candidate"></a>
+- [2026-10-10 — KL-1 preservation-only reconciliation candidate](2026-W41.md#2026-10-10--kl-1-preservation-only-reconciliation-candidate)
+<a id="2026-10-10--archive-budgetreadable-refusals-main-integration-accepted"></a>
+- [2026-10-10 — Archive budget/readable refusals: main integration accepted](2026-W41.md#2026-10-10--archive-budgetreadable-refusals-main-integration-accepted)
+<a id="2026-10-10--import-regression-main-integration-acceptance"></a>
+- [2026-10-10 — Import regression main-integration acceptance](2026-W41.md#2026-10-10--import-regression-main-integration-acceptance)
+<a id="2026-10-10--kl-68pdb-01-final-integrated-source-admission"></a> <a id="implementation_statusmd"></a>
+- [2026-10-10 — KL-68/PDB-01 final integrated source admission](2026-W41.md#2026-10-10--kl-68pdb-01-final-integrated-source-admission)
+<a id="2026-10-11--alpha9-published-and-downloaded-artifacts-verified"></a>
+- [2026-10-11 — Alpha9 published and downloaded artifacts verified](2026-W41.md#2026-10-11--alpha9-published-and-downloaded-artifacts-verified)
+<a id="2026-10-10--project-archive-budget-1024-mib-local-source"></a>
+- [2026-10-10 — Project archive budget: 1024 MiB (local source)](2026-W41.md#2026-10-10--project-archive-budget-1024-mib-local-source)
+<a id="2026-10-10--kl-68pdb-01-own-stored-module-instance-values-read-only"></a>
+- [2026-10-10 — KL-68/PDB-01: own stored module-instance values, read-only](2026-W41.md#2026-10-10--kl-68pdb-01-own-stored-module-instance-values-read-only)
+<a id="2026-10-10--kl-170172-public-source-research-no-runtime-change"></a>
+- [2026-10-10 — KL-170–172 public-source research (no runtime change)](2026-W41.md#2026-10-10--kl-170172-public-source-research-no-runtime-change)
+<a id="2026-10-10--independent-local-revalidation-no-publication"></a>
+- [2026-10-10 — Independent local revalidation, no publication](2026-W41.md#2026-10-10--independent-local-revalidation-no-publication)
+<a id="2026-10-10--import-integrity-merged-candidate-accepted"></a> <a id="import-integrity-implementation--local-acceptance-2026-10-10"></a>
+- [2026-10-10 — Import-integrity merged candidate accepted](2026-W41.md#2026-10-10--import-integrity-merged-candidate-accepted)
+<a id="2026-10-10--local-categorized-test-catalogue"></a>
+- [2026-10-10 — Local categorized test catalogue](2026-W41.md#2026-10-10--local-categorized-test-catalogue)
+<a id="2026-10-10--kl-8-secure-capable-programs-without-secure-pinned"></a>
+- [2026-10-10 — KL-8: secure-capable programs without Secure, pinned](2026-W41.md#2026-10-10--kl-8-secure-capable-programs-without-secure-pinned)
+<a id="2026-10-10--kl-106-audit-retained-ets-source-data-stays-out-of-shared-outputs"></a>
+- [2026-10-10 — KL-106 audit: retained ETS source data stays out of shared outputs](2026-W41.md#2026-10-10--kl-106-audit-retained-ets-source-data-stays-out-of-shared-outputs)
+<a id="2026-10-10--private-schema-23-sample-kl-125-lifted-six-limitations-recorded"></a>
+- [2026-10-10 — Private schema-23 sample: KL-125 lifted, six limitations recorded](2026-W41.md#2026-10-10--private-schema-23-sample-kl-125-lifted-six-limitations-recorded)
+<a id="2026-10-10--import-expansion-combined-source-integration-accepted"></a> <a id="alpha7-published-and-externally-verified--2026-10-10"></a> <a id="alpha7-release-candidate--2026-10-10"></a>
+- [2026-10-10 — Import expansion: combined-source integration accepted](2026-W41.md#2026-10-10--import-expansion-combined-source-integration-accepted)
+<a id="2026-10-09--docker-uploads-and-companion-return-source-fixes"></a>
+- [2026-10-09 — Docker uploads and companion return: source fixes](2026-W41.md#2026-10-09--docker-uploads-and-companion-return-source-fixes)
+<a id="2026-10-10--selective-imports-original-local-acceptance"></a>
+- [2026-10-10 — Selective imports: original local acceptance](2026-W41.md#2026-10-10--selective-imports-original-local-acceptance)
+<a id="2026-10-09--communication-object-table-final-namesap1logo-candidate"></a>
+- [2026-10-09 — Communication-object table: final names/AP1/logo candidate](2026-W41.md#2026-10-09--communication-object-table-final-namesap1logo-candidate)
+<a id="2026-10-09--communication-object-table-meets-the-rename-desk-main-delivery"></a>
+- [2026-10-09 — Communication-object table meets the rename desk (main delivery)](2026-W41.md#2026-10-09--communication-object-table-meets-the-rename-desk-main-delivery)
+<a id="2026-10-09--communication-objects-get-headings-not-a-guessing-game-local"></a>
+- [2026-10-09 — Communication objects get headings, not a guessing game (local)](2026-W41.md#2026-10-09--communication-objects-get-headings-not-a-guessing-game-local)
+<a id="2026-10-09--header-logo-the-k-gets-a-proper-badge"></a>
+- [2026-10-09 — Header logo: the K gets a proper badge](2026-W41.md#2026-10-09--header-logo-the-k-gets-a-proper-badge)
+<a id="2026-10-09--offline-ap1-integration-keeps-its-bus-pass-offline"></a>
+- [2026-10-09 — Offline AP1 integration keeps its bus pass offline](2026-W41.md#2026-10-09--offline-ap1-integration-keeps-its-bus-pass-offline)
+<a id="2026-10-09--offline-ap1-evidence-order-without-a-bus-ticket"></a>
+- [2026-10-09 — Offline AP1 evidence: order without a bus ticket](2026-W41.md#2026-10-09--offline-ap1-evidence-order-without-a-bus-ticket)
+<a id="2026-10-09--names-can-change-identities-keep-their-day-job"></a>
+- [2026-10-09 — Names can change; identities keep their day job](2026-W41.md#2026-10-09--names-can-change-identities-keep-their-day-job)
+<a id="2026-10-09--native-history-remembers-restarts-not-hardware-writes"></a>
+- [2026-10-09 — Native history remembers restarts, not hardware writes](2026-W41.md#2026-10-09--native-history-remembers-restarts-not-hardware-writes)
+<a id="2026-10-09--bathroom-button-loaded-checked-put-back-research-1921"></a>
+- [2026-10-09 — Bathroom button: loaded, checked, put back (RESEARCH §19.21)](2026-W41.md#2026-10-09--bathroom-button-loaded-checked-put-back-research-1921)
+<a id="2026-10-09--download-coverage-main-integration-the-whole-suitcase-again"></a>
+- [2026-10-09 — Download coverage main integration: the whole suitcase, again](2026-W41.md#2026-10-09--download-coverage-main-integration-the-whole-suitcase-again)
+<a id="2026-10-09--full-download-coverage-stops-tripping-over-the-big-zip-kl-151"></a>
+- [2026-10-09 — Full download coverage stops tripping over the big ZIP (KL §151)](2026-W41.md#2026-10-09--full-download-coverage-stops-tripping-over-the-big-zip-kl-151)
+<a id="2026-10-09--the-attic-presence-detector-goes-live-and-comes-back-unchanged-research-1919"></a>
+- [2026-10-09 — The attic presence detector goes live and comes back unchanged (RESEARCH §19.19)](2026-W41.md#2026-10-09--the-attic-presence-detector-goes-live-and-comes-back-unchanged-research-1919)
+<a id="2026-10-09--legacy-programs-learn-to-download-on-paper-adr-0094-l4"></a>
+- [2026-10-09 — Legacy programs learn to download, on paper (ADR-0094, L4)](2026-W41.md#2026-10-09--legacy-programs-learn-to-download-on-paper-adr-0094-l4)
+<a id="2026-10-09--the-173-mb-vd5-gets-measured-then-let-in-adr-0094-vd5"></a>
+- [2026-10-09 — The 173 MB `.vd5` gets measured, then let in (ADR-0094, VD5)](2026-W41.md#2026-10-09--the-173-mb-vd5-gets-measured-then-let-in-adr-0094-vd5)
+<a id="2026-10-09--docker-hub-gets-its-name-badge"></a>
+- [2026-10-09 — Docker Hub gets its name badge](2026-W41.md#2026-10-09--docker-hub-gets-its-name-badge)
+<a id="2026-10-09--v010-alpha6-first-release-built-by-ci-first-one-on-docker-hub"></a>
+- [2026-10-09 — `v0.1.0-alpha.6`: first release built by CI, first one on Docker Hub](2026-W41.md#2026-10-09--v010-alpha6-first-release-built-by-ci-first-one-on-docker-hub)
+<a id="2026-10-09--typenone-rows-stop-pretending-to-be-input-fields-kl-128"></a>
+- [2026-10-09 — TypeNone rows stop pretending to be input fields (KL §128)](2026-W41.md#2026-10-09--typenone-rows-stop-pretending-to-be-input-fields-kl-128)
+<a id="2026-10-09--pages-catches-the-node-24-bus-offline-demos-get-a-signpost"></a>
+- [2026-10-09 — Pages catches the Node-24 bus; offline demos get a signpost](2026-W41.md#2026-10-09--pages-catches-the-node-24-bus-offline-demos-get-a-signpost)
+<a id="2026-10-09--release-tags-publish-the-server-image-to-docker-hub"></a>
+- [2026-10-09 — Release tags publish the server image to Docker Hub](2026-W41.md#2026-10-09--release-tags-publish-the-server-image-to-docker-hub)
+<a id="2026-10-09--three-local-packages-move-into-main-toast-parity-devices-navigation-community-demos"></a>
+- [2026-10-09 — Three local packages move into main (toast parity, Devices navigation, community demos)](2026-W41.md#2026-10-09--three-local-packages-move-into-main-toast-parity-devices-navigation-community-demos)
+<a id="2026-10-09--toast-parity-published-on-its-own-branch"></a>
+- [2026-10-09 — Toast parity published on its own branch](2026-W41.md#2026-10-09--toast-parity-published-on-its-own-branch)
+<a id="2026-10-08--toasts-now-keep-the-same-nine-second-appointment"></a>
+- [2026-10-08 — Toasts now keep the same nine-second appointment](2026-W41.md#2026-10-08--toasts-now-keep-the-same-nine-second-appointment)
+<a id="2026-10-08--devices-gets-a-seat-in-the-navigation-local-source-package"></a>
+- [2026-10-08 — Devices gets a seat in the navigation (local source package)](2026-W41.md#2026-10-08--devices-gets-a-seat-in-the-navigation-local-source-package)
+<a id="2026-10-08--post-rebase-community-links-verified"></a>
+- [2026-10-08 — Post-rebase community links verified](2026-W41.md#2026-10-08--post-rebase-community-links-verified)
+<a id="2026-10-08--three-english-community-demos-the-buildings-are-fictional-the-checks-are-not"></a>
+- [2026-10-08 — Three English community demos: the buildings are fictional, the checks are not](2026-W41.md#2026-10-08--three-english-community-demos-the-buildings-are-fictional-the-checks-are-not)
+<a id="2026-10-08--known-issues-and-implementation-status-fewer-fossils-wearing-current-badges"></a>
+- [2026-10-08 — Known issues and implementation status: fewer fossils wearing “current” badges](2026-W41.md#2026-10-08--known-issues-and-implementation-status-fewer-fossils-wearing-current-badges)
+<a id="2026-10-08--ideas-and-roadmap-audit-stop-putting-shipped-features-back-in-the-queue"></a>
+- [2026-10-08 — Ideas and roadmap audit: stop putting shipped features back in the queue](2026-W41.md#2026-10-08--ideas-and-roadmap-audit-stop-putting-shipped-features-back-in-the-queue)
+<a id="2026-10-08--website-goes-live-on-github-pages-knxbenchcom"></a>
+- [2026-10-08 — Website goes live on GitHub Pages (knxbench.com)](2026-W41.md#2026-10-08--website-goes-live-on-github-pages-knxbenchcom)
+<a id="2026-10-08--documentation-refresh-clearer-routes-real-visuals-fewer-time-machines"></a>
+- [2026-10-08 — Documentation refresh: clearer routes, real visuals, fewer time machines](2026-W41.md#2026-10-08--documentation-refresh-clearer-routes-real-visuals-fewer-time-machines)
+<a id="2026-10-08--community-evidence-lands-intake-moves-into-the-public-main-repository-adr-0091"></a>
+- [2026-10-08 — Community evidence lands, intake moves into the public main repository (ADR-0091)](2026-W41.md#2026-10-08--community-evidence-lands-intake-moves-into-the-public-main-repository-adr-0091)
+<a id="2026-10-08--marketing-website-lands-in-the-repository-adr-0095"></a>
+- [2026-10-08 — Marketing website lands in the repository (ADR-0095)](2026-W41.md#2026-10-08--marketing-website-lands-in-the-repository-adr-0095)
+<a id="2026-10-08--public-launch-history-purged-of-third-party-files-repository-public"></a>
+- [2026-10-08 — Public launch: history purged of third-party files, repository public](2026-W41.md#2026-10-08--public-launch-history-purged-of-third-party-files-repository-public)
+<a id="2026-10-08--legacy-vd-files-l3-web-upload-password-dialog-one-remembered-password-adr-0094"></a>
+- [2026-10-08 — Legacy VD files L3: web upload, password dialog, one remembered password (ADR-0094)](2026-W41.md#2026-10-08--legacy-vd-files-l3-web-upload-password-dialog-one-remembered-password-adr-0094)
+<a id="2026-10-08--gap-analysis-cloud-tooling-and-the-memory-index-retire"></a>
+- [2026-10-08 — Gap analysis, cloud tooling and the memory index retire](2026-W41.md#2026-10-08--gap-analysis-cloud-tooling-and-the-memory-index-retire)
+<a id="2026-10-08--archive-design-studies-and-superpowers-leave-the-tree"></a>
+- [2026-10-08 — Archive, design studies and superpowers leave the tree](2026-W41.md#2026-10-08--archive-design-studies-and-superpowers-leave-the-tree)
+<a id="2026-10-08--goal-audit-and-docsroot-cleanup"></a>
+- [2026-10-08 — Goal audit and docs/root cleanup](2026-W41.md#2026-10-08--goal-audit-and-docsroot-cleanup)
+<a id="2026-10-08--clean-parameter-editor-and-dedicated-inspection-tabs"></a>
+- [2026-10-08 — Clean parameter editor and dedicated inspection tabs](2026-W41.md#2026-10-08--clean-parameter-editor-and-dedicated-inspection-tabs)
+<a id="2026-10-08--legacy-vd-files-secret-class-values-withheld-from-the-stored-payload-adr-0094"></a>
+- [2026-10-08 — Legacy VD files: secret-class values withheld from the stored payload (ADR-0094)](2026-W41.md#2026-10-08--legacy-vd-files-secret-class-values-withheld-from-the-stored-payload-adr-0094)
+<a id="2026-10-08--legacy-vd-files-programs-imported-for-offline-use-l2-adr-0094"></a>
+- [2026-10-08 — Legacy VD files: programs imported for offline use (L2, ADR-0094)](2026-W41.md#2026-10-08--legacy-vd-files-programs-imported-for-offline-use-l2-adr-0094)
+<a id="2026-10-08--calm-lcars-ambient-source-published-and-activated"></a>
+- [2026-10-08 — Calm LCARS ambient source published and activated](2026-W41.md#2026-10-08--calm-lcars-ambient-source-published-and-activated)
+<a id="2026-10-08--calm-lcars-ambient-animation-follow-up-integrated-publication-accepted"></a>
+- [2026-10-08 — Calm LCARS ambient animation follow-up (integrated publication accepted)](2026-W41.md#2026-10-08--calm-lcars-ambient-animation-follow-up-integrated-publication-accepted)
+<a id="2026-10-08--legacy-vd-files-read-only-inspection-l1-adr-0094"></a>
+- [2026-10-08 — Legacy VD files: read-only inspection (L1, ADR-0094)](2026-W41.md#2026-10-08--legacy-vd-files-read-only-inspection-l1-adr-0094)
+<a id="2026-10-08--german-ui-uses-the-informal-du-form-throughout"></a>
+- [2026-10-08 — German UI uses the informal du-form throughout](2026-W41.md#2026-10-08--german-ui-uses-the-informal-du-form-throughout)
+<a id="2026-10-08--add-device-wizard-with-server-preview-and-placement-adr-0093"></a>
+- [2026-10-08 — Add-device wizard with server preview and placement (ADR-0093)](2026-W41.md#2026-10-08--add-device-wizard-with-server-preview-and-placement-adr-0093)
+<a id="2026-10-08--achievement-popups-linger-longer-and-leave-animated-adr-0089"></a>
+- [2026-10-08 — Achievement popups linger longer and leave animated (ADR-0089)](2026-W41.md#2026-10-08--achievement-popups-linger-longer-and-leave-animated-adr-0089)
+<a id="2026-10-08--new-project-wizard-with-an-atomic-starting-structure-adr-0093"></a>
+- [2026-10-08 — New-project wizard with an atomic starting structure (ADR-0093)](2026-W41.md#2026-10-08--new-project-wizard-with-an-atomic-starting-structure-adr-0093)
+<a id="2026-10-08--lcars-published-and-server-deployed"></a>
+- [2026-10-08 — LCARS published and server deployed](2026-W41.md#2026-10-08--lcars-published-and-server-deployed)
+<a id="2026-10-08--approved-lcars-theme-integrated-locally"></a>
+- [2026-10-08 — Approved LCARS theme integrated locally](2026-W41.md#2026-10-08--approved-lcars-theme-integrated-locally)
+<a id="2026-10-07--lcars-interactive-offline-study-visual-approval-pending"></a>
+- [2026-10-07 — LCARS interactive offline study; visual approval pending](2026-W41.md#2026-10-07--lcars-interactive-offline-study-visual-approval-pending)
+<a id="2026-10-08--mcp-parameter-visibility-paging-and-two-real-clients-adr-0090-amendment"></a>
+- [2026-10-08 — MCP: parameter visibility, paging and two real clients (ADR-0090 amendment)](2026-W41.md#2026-10-08--mcp-parameter-visibility-paging-and-two-real-clients-adr-0090-amendment)
+<a id="2026-10-07--read-only-mcp-server-and-agent-skill-adr-0090"></a>
+- [2026-10-07 — Read-only MCP server and agent skill (ADR-0090)](2026-W41.md#2026-10-07--read-only-mcp-server-and-agent-skill-adr-0090)
+<a id="2026-10-07--achievements-package-2-the-other-27-adr-0089"></a>
+- [2026-10-07 — Achievements, package 2: the other 27 (ADR-0089)](2026-W41.md#2026-10-07--achievements-package-2-the-other-27-adr-0089)
+<a id="2026-10-07--boarisch-and-klingonischklingon-join-the-language-picker"></a>
+- [2026-10-07 — Boarisch and Klingonisch/Klingon join the language picker](2026-W41.md#2026-10-07--boarisch-and-klingonischklingon-join-the-language-picker)
+<a id="2026-10-07--achievements-package-1-mechanism-and-11-achievements-adr-0089"></a>
+- [2026-10-07 — Achievements, package 1: mechanism and 11 achievements (ADR-0089)](2026-W41.md#2026-10-07--achievements-package-1-mechanism-and-11-achievements-adr-0089)
+<a id="2026-10-07--knx-server-leaves-on-sigterm-instead-of-being-killed"></a>
+- [2026-10-07 — `knx-server` leaves on SIGTERM instead of being killed](2026-W41.md#2026-10-07--knx-server-leaves-on-sigterm-instead-of-being-killed)
+<a id="2026-10-07--knx-server-speaks-https-by-itself-adr-0088"></a>
+- [2026-10-07 — `knx-server` speaks HTTPS by itself (ADR-0088)](2026-W41.md#2026-10-07--knx-server-speaks-https-by-itself-adr-0088)
+<a id="2026-10-07--one-name-everywhere-history-rewritten-app-identifier-changed-alpha5"></a>
+- [2026-10-07 — One name everywhere: history rewritten, app identifier changed, alpha.5](2026-W41.md#2026-10-07--one-name-everywhere-history-rewritten-app-identifier-changed-alpha5)
+<a id="2026-10-07--branch-consolidation-integrates-the-post-alpha-appimage-launcher"></a>
+- [2026-10-07 — Branch consolidation integrates the post-alpha AppImage launcher](2026-W41.md#2026-10-07--branch-consolidation-integrates-the-post-alpha-appimage-launcher)
+<a id="2026-10-07--dpt-inventory-honest-boundaries-and-rounding-that-stays-in-bounds"></a>
+- [2026-10-07 — DPT inventory, honest boundaries and rounding that stays in bounds](2026-W41.md#2026-10-07--dpt-inventory-honest-boundaries-and-rounding-that-stays-in-bounds)
+<a id="2026-10-07--evidence-of-record-and-the-house-downloads-32-of-35-devices"></a>
+- [2026-10-07 — Evidence of record, and the house downloads 32 of 35 devices](2026-W41.md#2026-10-07--evidence-of-record-and-the-house-downloads-32-of-35-devices)
+<a id="2026-10-07--flow-gets-room-to-breathe-a-window-and-actual-project-links"></a>
+- [2026-10-07 — Flow gets room to breathe, a window and actual project links](2026-W41.md#2026-10-07--flow-gets-room-to-breathe-a-window-and-actual-project-links)
+<a id="2026-10-07--the-readme-hero-does-something-and-docker-updates-in-one-go"></a>
+- [2026-10-07 — The README hero does something, and Docker updates in one go](2026-W41.md#2026-10-07--the-readme-hero-does-something-and-docker-updates-in-one-go)
+<a id="2026-10-07--kl-158-the-appimage-can-choose-wayland-without-unpacking-its-suitcase"></a>
+- [2026-10-07 — KL-158: the AppImage can choose Wayland without unpacking its suitcase](2026-W41.md#2026-10-07--kl-158-the-appimage-can-choose-wayland-without-unpacking-its-suitcase)
+<a id="2026-10-07--a-first-run-guide-says-what-this-build-is-before-it-says-what-to-click"></a>
+- [2026-10-07 — A first-run guide says what this build is before it says what to click](2026-W41.md#2026-10-07--a-first-run-guide-says-what-this-build-is-before-it-says-what-to-click)
+<a id="2026-10-07--v010-alpha4-the-first-alpha-is-tagged-and-pre-released"></a>
+- [2026-10-07 — `v0.1.0-alpha.4`: the first alpha is tagged and pre-released](2026-W41.md#2026-10-07--v010-alpha4-the-first-alpha-is-tagged-and-pre-released)
+<a id="2026-10-07--ar18-recorded-ready-the-alpha-candidate-is-release-ready-pending-the-users-decision"></a>
+- [2026-10-07 — AR18 recorded `READY`: the alpha candidate is release-ready, pending the user's decision](2026-W41.md#2026-10-07--ar18-recorded-ready-the-alpha-candidate-is-release-ready-pending-the-users-decision)
+<a id="2026-10-06--round-3s-condition-every-part-of-a-record-must-agree"></a>
+- [2026-10-06 — Round 3's condition: every part of a record must agree](2026-W41.md#2026-10-06--round-3s-condition-every-part-of-a-record-must-agree)
+<a id="2026-10-06--a-readme-that-leads-with-the-alpha-and-shows-the-bus-thinking"></a>
+- [2026-10-06 — A README that leads with the alpha and shows the bus thinking](2026-W41.md#2026-10-06--a-readme-that-leads-with-the-alpha-and-shows-the-bus-thinking)
+<a id="2026-10-06--agent-internals-back-on-stage"></a>
+- [2026-10-06 — Agent internals back on stage](2026-W41.md#2026-10-06--agent-internals-back-on-stage)
+<a id="2026-10-06--round-2s-condition-a-records-parts-must-agree"></a>
+- [2026-10-06 — Round 2's condition: a record's parts must agree](2026-W41.md#2026-10-06--round-2s-condition-a-records-parts-must-agree)
+<a id="2026-10-06--the-re-checks-conditions-the-readers-names-and-the-payloads-budget"></a>
+- [2026-10-06 — The re-check's conditions: the reader's names and the payload's budget](2026-W41.md#2026-10-06--the-re-checks-conditions-the-readers-names-and-the-payloads-budget)
+<a id="2026-10-06--the-minor-findings-m1m9-fixed-as-well"></a>
+- [2026-10-06 — The minor findings M1–M9 fixed as well](2026-W41.md#2026-10-06--the-minor-findings-m1m9-fixed-as-well)
+<a id="2026-10-06--ui-follow-ups-from-ar16-and-kl-61-honest-style-hint-styled-type-outcome"></a>
+- [2026-10-06 — UI follow-ups from AR16 and KL-61: honest style hint, styled type outcome](2026-W41.md#2026-10-06--ui-follow-ups-from-ar16-and-kl-61-honest-style-hint-styled-type-outcome)
+<a id="2026-10-06--the-reviewers-four-conditions-met-in-code-rather-than-waived"></a>
+- [2026-10-06 — The reviewer's four conditions, met in code rather than waived](2026-W41.md#2026-10-06--the-reviewers-four-conditions-met-in-code-rather-than-waived)
+<a id="2026-10-06--the-last-red-corpus-pair-turns-green-and-ui-04-gets-its-signature"></a>
+- [2026-10-06 — The last red corpus pair turns green, and UI-04 gets its signature](2026-W41.md#2026-10-06--the-last-red-corpus-pair-turns-green-and-ui-04-gets-its-signature)
+<a id="2026-10-06--ar18-gates-the-whole-candidate-goes-through-the-scanner"></a>
+- [2026-10-06 — AR18 gates: the whole candidate goes through the scanner](2026-W41.md#2026-10-06--ar18-gates-the-whole-candidate-goes-through-the-scanner)
+<a id="2026-10-06--kl-61-a-group-address-finally-says-what-it-declares-not-just-what-it-ends-up-with"></a>
+- [2026-10-06 — KL-61: a group address finally says what it declares, not just what it ends up with](2026-W41.md#2026-10-06--kl-61-a-group-address-finally-says-what-it-declares-not-just-what-it-ends-up-with)
+<a id="2026-10-06--the-user-signs-the-boundary-list-ar18-gets-a-reviewer"></a>
+- [2026-10-06 — The user signs the boundary list; AR18 gets a reviewer](2026-W41.md#2026-10-06--the-user-signs-the-boundary-list-ar18-gets-a-reviewer)
+<a id="2026-10-06--ar16-done-the-manual-meets-the-app-it-describes-sentence-by-sentence"></a>
+- [2026-10-06 — AR16 done: the manual meets the app it describes, sentence by sentence](2026-W41.md#2026-10-06--ar16-done-the-manual-meets-the-app-it-describes-sentence-by-sentence)
+<a id="2026-10-06--ui-04-web-half-live-bus-activity-kl-61-binding-wording"></a>
+- [2026-10-06 — UI-04 Web half: live bus activity; KL-61 binding wording](2026-W41.md#2026-10-06--ui-04-web-half-live-bus-activity-kl-61-binding-wording)
+<a id="2026-10-06--ar16-slice-1-the-manual-gets-new-photos-of-a-house-that-does-not-exist"></a>
+- [2026-10-06 — AR16 slice 1: the manual gets new photos of a house that does not exist](2026-W41.md#2026-10-06--ar16-slice-1-the-manual-gets-new-photos-of-a-house-that-does-not-exist)
+<a id="2026-10-06--ar17-a-real-appimage-weighed-and-sniffed-offline"></a>
+- [2026-10-06 — AR17: a real AppImage, weighed and sniffed (offline)](2026-W41.md#2026-10-06--ar17-a-real-appimage-weighed-and-sniffed-offline)
+<a id="2026-10-06--ar15-done-one-page-that-says-what-the-alpha-is-and-what-it-is-not-yet"></a>
+- [2026-10-06 — AR15 done: one page that says what the Alpha is, and what it is not yet](2026-W41.md#2026-10-06--ar15-done-one-page-that-says-what-the-alpha-is-and-what-it-is-not-yet)
+<a id="2026-10-06--ar15-slice-2-counting-what-is-left-and-saying-10-out-loud"></a>
+- [2026-10-06 — AR15 slice 2: counting what is left, and saying "10" out loud](2026-W41.md#2026-10-06--ar15-slice-2-counting-what-is-left-and-saying-10-out-loud)
+<a id="2026-10-06--ar15-slice-1-the-manual-stops-saying-never-about-downloads"></a>
+- [2026-10-06 — AR15 slice 1: the manual stops saying "never" about downloads](2026-W41.md#2026-10-06--ar15-slice-1-the-manual-stops-saying-never-about-downloads)
+<a id="2026-10-06--kl-157-a-project-upgrade-is-now-all-or-nothing"></a>
+- [2026-10-06 — KL-157: a project upgrade is now all or nothing](2026-W41.md#2026-10-06--kl-157-a-project-upgrade-is-now-all-or-nothing)
+<a id="2026-10-05--kl-153-abbs-ets4-shelf-gets-its-library-card-scheme-10-adr-0083"></a>
+- [2026-10-05 — KL-153: ABB's ETS4 shelf gets its library card (scheme 10, ADR-0083)](2026-W41.md#2026-10-05--kl-153-abbs-ets4-shelf-gets-its-library-card-scheme-10-adr-0083)
+<a id="2026-10-05--ar21-the-nervous-system-passes-its-physical-with-a-doctors-note-for-big-maps"></a>
+- [2026-10-05 — AR21: the nervous system passes its physical (with a doctor's note for big maps)](2026-W41.md#2026-10-05--ar21-the-nervous-system-passes-its-physical-with-a-doctors-note-for-big-maps)
+<a id="2026-10-05--kl-151-siemens-fits-through-the-door-if-you-hold-it-open-adr-0082"></a>
+- [2026-10-05 — KL-151: Siemens fits through the door, if you hold it open (ADR-0082)](2026-W41.md#2026-10-05--kl-151-siemens-fits-through-the-door-if-you-hold-it-open-adr-0082)
+<a id="2026-10-05--kl-37-catalogue-product-block-and-dpt-text-say-when-they-fell-back"></a>
+- [2026-10-05 — KL-37: catalogue, product block and DPT text say when they fell back](2026-W41.md#2026-10-05--kl-37-catalogue-product-block-and-dpt-text-say-when-they-fell-back)
+<a id="2026-10-05--telegram-flow-note-counts-refused-and-ring-dropped-telegrams-ar21-findings-6-7"></a>
+- [2026-10-05 — Telegram-flow note counts refused and ring-dropped telegrams (AR21 findings 6, 7)](2026-W41.md#2026-10-05--telegram-flow-note-counts-refused-and-ring-dropped-telegrams-ar21-findings-6-7)
+<a id="2026-10-05--ar10-slice-3-the-german-report-finally-says-schalten"></a>
+- [2026-10-05 — AR10 slice 3: the German report finally says "Schalten"](2026-W41.md#2026-10-05--ar10-slice-3-the-german-report-finally-says-schalten)
+<a id="2026-10-05--ar10-slice-2b-catalogue-product-block-and-master-data-stop-pretending-to-be-bilingual"></a>
+- [2026-10-05 — AR10 slice 2b: catalogue, product block and master data stop pretending to be bilingual](2026-W41.md#2026-10-05--ar10-slice-2b-catalogue-product-block-and-master-data-stop-pretending-to-be-bilingual)
+<a id="2026-10-05--parameter-panel-marks-labels-that-fell-back-to-the-programs-own-text"></a>
+- [2026-10-05 — Parameter panel marks labels that fell back to the program's own text](2026-W41.md#2026-10-05--parameter-panel-marks-labels-that-fell-back-to-the-programs-own-text)
+<a id="2026-10-05--ar10-slice-2a-the-parameter-panel-admits-when-it-is-speaking-the-packages-language"></a>
+- [2026-10-05 — AR10 slice 2a: the parameter panel admits when it is speaking the package's language](2026-W41.md#2026-10-05--ar10-slice-2a-the-parameter-panel-admits-when-it-is-speaking-the-packages-language)
+<a id="2026-10-05--ar10-slice-1-where-every-language-comes-from-and-where-none-does"></a>
+- [2026-10-05 — AR10 slice 1: where every language comes from (and where none does)](2026-W41.md#2026-10-05--ar10-slice-1-where-every-language-comes-from-and-where-none-does)
+<a id="2026-10-05--kl-156-the-install-report-finally-admits-what-it-skipped-adr-0081"></a>
+- [2026-10-05 — KL-156: the install report finally admits what it skipped (ADR-0081)](2026-W41.md#2026-10-05--kl-156-the-install-report-finally-admits-what-it-skipped-adr-0081)
+<a id="2026-10-05--parameter-panel-adopts-adr-0080s-write-authority-reasons"></a>
+- [2026-10-05 — Parameter panel adopts ADR-0080's write-authority reasons](2026-W41.md#2026-10-05--parameter-panel-adopts-adr-0080s-write-authority-reasons)
+<a id="2026-10-05--kl-142-the-download-tab-asks-what-to-write"></a>
+- [2026-10-05 — KL-142: the download tab asks what to write](2026-W41.md#2026-10-05--kl-142-the-download-tab-asks-what-to-write)
+<a id="2026-10-05--ar07-the-manufacturers-hands-off-now-means-hands-off-adr-0080"></a>
+- [2026-10-05 — AR07: the manufacturer's "hands off" now means hands off (ADR-0080)](2026-W41.md#2026-10-05--ar07-the-manufacturers-hands-off-now-means-hands-off-adr-0080)
+<a id="2026-10-05--telegram-flow-ar21-finding-5-corrected"></a>
+- [2026-10-05 — Telegram flow: AR21 finding 5 corrected](2026-W41.md#2026-10-05--telegram-flow-ar21-finding-5-corrected)
+<a id="2026-10-05--tunnelling-through-dockers-bridge-network-ar14b-1fd1664a"></a>
+- [2026-10-05 — Tunnelling through Docker's bridge network (AR14B, `1fd1664a`)](2026-W41.md#2026-10-05--tunnelling-through-dockers-bridge-network-ar14b-1fd1664a)
+<a id="2026-10-05--themes-one-dropdown-crt-shipped-storage-location-shown-adr-0079"></a>
+- [2026-10-05 — Themes: one dropdown, CRT shipped, storage location shown (ADR-0079)](2026-W41.md#2026-10-05--themes-one-dropdown-crt-shipped-storage-location-shown-adr-0079)
+<a id="2026-10-05--left-column-splitters-work-again-with-a-project-loaded"></a>
+- [2026-10-05 — Left-column splitters work again with a project loaded](2026-W41.md#2026-10-05--left-column-splitters-work-again-with-a-project-loaded)
+<a id="2026-10-05--ar06-rows-reconciled-seven-todos-find-their-place"></a>
+- [2026-10-05 — AR06 rows reconciled: seven TODOs find their place](2026-W41.md#2026-10-05--ar06-rows-reconciled-seven-todos-find-their-place)
+<a id="2026-10-05--ar21-finding-4-the-flow-note-stops-counting-heads-twice"></a>
+- [2026-10-05 — AR21 finding 4: the flow note stops counting heads twice](2026-W41.md#2026-10-05--ar21-finding-4-the-flow-note-stops-counting-heads-twice)
+<a id="2026-10-05--ar09-a-group-address-finally-says-what-it-carries-adr-0078"></a>
+- [2026-10-05 — AR09: a group address finally says what it carries (ADR 0078)](2026-W41.md#2026-10-05--ar09-a-group-address-finally-says-what-it-carries-adr-0078)
+<a id="2026-10-05--ar21-corrections-the-flow-map-learns-to-sit-still"></a>
+- [2026-10-05 — AR21 corrections: the flow map learns to sit still](2026-W41.md#2026-10-05--ar21-corrections-the-flow-map-learns-to-sit-still)
+<a id="2026-10-05--ar09-parameter-only-time-periods-say-so-before-a-write"></a>
+- [2026-10-05 — AR09: parameter-only time periods say so before a write](2026-W41.md#2026-10-05--ar09-parameter-only-time-periods-say-so-before-a-write)
+<a id="2026-10-05--ar09-17001-scene-numbers-travel-in-their-own-octet"></a>
+- [2026-10-05 — AR09: 17.001 scene numbers travel in their own octet](2026-W41.md#2026-10-05--ar09-17001-scene-numbers-travel-in-their-own-octet)
+<a id="2026-10-05--ar06y-cli-refuses-oversized-product-packages-before-reading-them"></a>
+- [2026-10-05 — AR06Y: CLI refuses oversized product packages before reading them](2026-W41.md#2026-10-05--ar06y-cli-refuses-oversized-product-packages-before-reading-them)
+<a id="2026-10-05--ar06x-actual-raw-input-guard-contracts-local-native-evidence"></a>
+- [2026-10-05 — AR06X: actual raw-input guard contracts (local native evidence)](2026-W41.md#2026-10-05--ar06x-actual-raw-input-guard-contracts-local-native-evidence)
+<a id="2026-10-05--commissioning-callers-published-web-halves-handed-over"></a>
+- [2026-10-05 — Commissioning callers published; Web halves handed over](2026-W41.md#2026-10-05--commissioning-callers-published-web-halves-handed-over)
+<a id="2026-10-05--cli-serial-lookup-read-lifecycle-local-candidate-not-integratedpublished"></a>
+- [2026-10-05 — CLI serial-lookup read lifecycle (local candidate, not integrated/published)](2026-W41.md#2026-10-05--cli-serial-lookup-read-lifecycle-local-candidate-not-integratedpublished)
+<a id="2026-10-05--service-control-recovery-record-admission-local-candidate"></a>
+- [2026-10-05 — Service-control recovery-record admission (local candidate)](2026-W41.md#2026-10-05--service-control-recovery-record-admission-local-candidate)
+<a id="2026-10-05--ar21-review-the-flow-view-goes-back-for-one-more-lap"></a>
+- [2026-10-05 — AR21 review: the flow view goes back for one more lap](2026-W41.md#2026-10-05--ar21-review-the-flow-view-goes-back-for-one-more-lap)
+### 2026-W40
+
+<a id="2026-10-04--shared-commissioning-caller-candidate-integration-pending"></a>
+- [2026-10-04 — Shared commissioning Caller candidate (integration pending)](2026-W40.md#2026-10-04--shared-commissioning-caller-candidate-integration-pending)
+<a id="2026-10-04--ar06w-bounded-declared-byte-admission-contracts"></a>
+- [2026-10-04 — AR06W: bounded declared-byte admission contracts](2026-W40.md#2026-10-04--ar06w-bounded-declared-byte-admission-contracts)
+<a id="2026-10-04--u21-part-c-measured-then-made-lighter"></a>
+- [2026-10-04 — U21 part C: measured, then made lighter](2026-W40.md#2026-10-04--u21-part-c-measured-then-made-lighter)
+<a id="2026-10-04--u21-parts-a-and-b-the-flow-view-moves-and-stops-when-asked"></a>
+- [2026-10-04 — U21 parts A and B: the flow view moves, and stops when asked](2026-W40.md#2026-10-04--u21-parts-a-and-b-the-flow-view-moves-and-stops-when-asked)
+<a id="2026-10-04--u20-part-2-the-bus-monitor-gets-a-flow-view"></a>
+- [2026-10-04 — U20 part 2: the bus monitor gets a Flow view](2026-W40.md#2026-10-04--u20-part-2-the-bus-monitor-gets-a-flow-view)
+<a id="2026-10-04--u20-part-1-the-telegram-flow-reducer-and-wire-validation"></a>
+- [2026-10-04 — U20 part 1: the telegram-flow reducer and wire validation](2026-W40.md#2026-10-04--u20-part-1-the-telegram-flow-reducer-and-wire-validation)
+<a id="2026-10-04--kl-60-the-diff-views-long-tables-filter-and-scroll-instead-of-paging"></a>
+- [2026-10-04 — KL-60: the diff view's long tables filter and scroll instead of paging](2026-W40.md#2026-10-04--kl-60-the-diff-views-long-tables-filter-and-scroll-instead-of-paging)
+<a id="2026-10-04--ar08-web-half-the-project-password-dialog"></a>
+- [2026-10-04 — AR08 Web half: the project-password dialog](2026-W40.md#2026-10-04--ar08-web-half-the-project-password-dialog)
+<a id="2026-10-04--ar20-the-telegram-flow-backend-contract"></a>
+- [2026-10-04 — AR20: the telegram-flow backend contract](2026-W40.md#2026-10-04--ar20-the-telegram-flow-backend-contract)
+<a id="2026-10-04--u19-telegram-flow-study-measured-ar20-handoff-written"></a>
+- [2026-10-04 — U19: telegram-flow study measured, AR20 handoff written](2026-W40.md#2026-10-04--u19-telegram-flow-study-measured-ar20-handoff-written)
+<a id="2026-10-04--ar08-password-protected-projects-reach-the-importer"></a>
+- [2026-10-04 — AR08: password-protected projects reach the importer](2026-W40.md#2026-10-04--ar08-password-protected-projects-reach-the-importer)
+<a id="2026-10-04--ar06v-existing-product-zip-count-contracts-verified"></a>
+- [2026-10-04 — AR06V: existing product-ZIP count contracts verified](2026-W40.md#2026-10-04--ar06v-existing-product-zip-count-contracts-verified)
+<a id="2026-10-04--telegram-flow-nervous-system-alpha-scope-approved-planning-only"></a>
+- [2026-10-04 — Telegram-flow nervous-system Alpha scope approved (planning only)](2026-W40.md#2026-10-04--telegram-flow-nervous-system-alpha-scope-approved-planning-only)
+<a id="2026-10-04--ar13-hand-over-the-debug-report-dialog-names-every-kept-telegram-field"></a>
+- [2026-10-04 — AR13 hand-over: the debug-report dialog names every kept telegram field](2026-W40.md#2026-10-04--ar13-hand-over-the-debug-report-dialog-names-every-kept-telegram-field)
+<a id="2026-10-04--ux-01-drag-a-group-address-onto-a-communication-object"></a>
+- [2026-10-04 — UX-01: drag a group address onto a communication object](2026-W40.md#2026-10-04--ux-01-drag-a-group-address-onto-a-communication-object)
+<a id="2026-10-04--model-02-web-half-ambiguous-placements-are-repaired-by-an-explicit-choice"></a>
+- [2026-10-04 — MODEL-02 web half: ambiguous placements are repaired by an explicit choice](2026-W40.md#2026-10-04--model-02-web-half-ambiguous-placements-are-repaired-by-an-explicit-choice)
+<a id="2026-10-04--model-01-web-half-part-2-every-installation-is-edited-in-place"></a>
+- [2026-10-04 — MODEL-01 web half, part 2: every installation is edited in place](2026-W40.md#2026-10-04--model-01-web-half-part-2-every-installation-is-edited-in-place)
+<a id="2026-10-04--model-01-web-half-part-1-every-installation-can-be-built-and-named"></a>
+- [2026-10-04 — MODEL-01 web half, part 1: every installation can be built and named](2026-W40.md#2026-10-04--model-01-web-half-part-1-every-installation-can-be-built-and-named)
+<a id="2026-10-04--ar14d-d5-resolved-limitation-bodies-to-history-goal-ui-status-to-its-dossier"></a>
+- [2026-10-04 — AR14D D5: resolved limitation bodies to history, goal-ui status to its dossier](2026-W40.md#2026-10-04--ar14d-d5-resolved-limitation-bodies-to-history-goal-ui-status-to-its-dossier)
+<a id="2026-10-04--ar14d-d4-research-split-by-topic"></a>
+- [2026-10-04 — AR14D D4: RESEARCH split by topic](2026-W40.md#2026-10-04--ar14d-d4-research-split-by-topic)
+<a id="2026-10-04--ar14d-d3-xtask-check-ledger-guards-the-single-status-record"></a>
+- [2026-10-04 — AR14D D3: `xtask check-ledger` guards the single status record](2026-W40.md#2026-10-04--ar14d-d3-xtask-check-ledger-guards-the-single-status-record)
+<a id="2026-10-04--ar14d-d2-one-source-id-ledger-instead-of-six-status-tables"></a>
+- [2026-10-04 — AR14D D2: one source-ID ledger instead of six status tables](2026-W40.md#2026-10-04--ar14d-d2-one-source-id-ledger-instead-of-six-status-tables)
+<a id="2026-10-04--ar14d-d1-status-documents-slimmed-consolidation-planned-before-ar15"></a>
+- [2026-10-04 — AR14D D1: status documents slimmed, consolidation planned before AR15](2026-W40.md#2026-10-04--ar14d-d1-status-documents-slimmed-consolidation-planned-before-ar15)
+<a id="2026-10-04--model-04-web-half-catalog-address-allocation-and-unique-names"></a>
+- [2026-10-04 — MODEL-04 web half: catalog address allocation and unique names](2026-W40.md#2026-10-04--model-04-web-half-catalog-address-allocation-and-unique-names)
+<a id="2026-10-04--data-03-web-half-a-lost-catalog-batch-can-be-retried-safely"></a>
+- [2026-10-04 — DATA-03 web half: a lost catalog batch can be retried safely](2026-W40.md#2026-10-04--data-03-web-half-a-lost-catalog-batch-can-be-retried-safely)
+<a id="2026-10-04--model-03-web-half-device-number-0-for-evidenced-couplers"></a>
+- [2026-10-04 — MODEL-03 web half: device number 0 for evidenced couplers](2026-W40.md#2026-10-04--model-03-web-half-device-number-0-for-evidenced-couplers)
+<a id="2026-10-04--bounded-history-web-closure"></a>
+- [2026-10-04 — Bounded History Web closure](2026-W40.md#2026-10-04--bounded-history-web-closure)
+<a id="2026-10-04--bounded-history-web-adoption-accepted-offline"></a>
+- [2026-10-04 — Bounded History Web adoption accepted offline](2026-W40.md#2026-10-04--bounded-history-web-adoption-accepted-offline)
+<a id="2026-10-04--commissioning-history-web-candidate-not-whole-track-acceptance"></a>
+- [2026-10-04 — Commissioning History Web candidate, not whole-track acceptance](2026-W40.md#2026-10-04--commissioning-history-web-candidate-not-whole-track-acceptance)
+<a id="2026-10-04--desktop-shell-recovers-a-terminated-web-process-133"></a>
+- [2026-10-04 — Desktop shell recovers a terminated web process (§133)](2026-W40.md#2026-10-04--desktop-shell-recovers-a-terminated-web-process-133)
+<a id="2026-10-04--ar13-privacy-authentication-and-provenance-claude-session"></a>
+- [2026-10-04 — AR13: privacy, authentication and provenance (Claude session)](2026-W40.md#2026-10-04--ar13-privacy-authentication-and-provenance-claude-session)
+<a id="2026-10-04--ar14-offline-buscli-contracts-claude-session"></a>
+- [2026-10-04 — AR14: offline bus/CLI contracts (Claude session)](2026-W40.md#2026-10-04--ar14-offline-buscli-contracts-claude-session)
+<a id="2026-10-04--ua10-csv-group-address-exchange-per-installation-model-01"></a>
+- [2026-10-04 — UA10: CSV group-address exchange per installation (MODEL-01)](2026-W40.md#2026-10-04--ua10-csv-group-address-exchange-per-installation-model-01)
+<a id="2026-10-04--ua7ua8-no-silent-loss-between-import-memory-and-knxdb"></a> <a id="ar06t-exact23-bounded-import--delivered-2026-10-04-aadd8820"></a>
+- [2026-10-04 — UA7/UA8: no silent loss between import, memory and `.knxdb`](2026-W40.md#2026-10-04--ua7ua8-no-silent-loss-between-import-memory-and-knxdb)
+<a id="2026-10-04--ua5-explicit-topology-repair-model-02-corestoreserver-half"></a>
+- [2026-10-04 — UA5: explicit topology repair (MODEL-02, core/store/server half)](2026-W40.md#2026-10-04--ua5-explicit-topology-repair-model-02-corestoreserver-half)
+<a id="2026-10-04--ua4-every-installation-editable-in-the-core-model-01-coreserver-half"></a>
+- [2026-10-04 — UA4: every installation editable in the core (MODEL-01, core/server half)](2026-W40.md#2026-10-04--ua4-every-installation-editable-in-the-core-model-01-coreserver-half)
+<a id="2026-10-04--ua3-opt-in-address-allocation-and-unique-names-model-04-server-half"></a>
+- [2026-10-04 — UA3: opt-in address allocation and unique names (MODEL-04, server half)](2026-W40.md#2026-10-04--ua3-opt-in-address-allocation-and-unique-names-model-04-server-half)
+<a id="2026-10-04--ua2-catalog-batch-replay-token-data-03-server-half"></a>
+- [2026-10-04 — UA2: catalog batch replay token (DATA-03, server half)](2026-W40.md#2026-10-04--ua2-catalog-batch-replay-token-data-03-server-half)
+<a id="2026-10-04--ua1-coupler-0-with-manufacturer-evidence-kl-127-closed-as-known-gap"></a>
+- [2026-10-04 — UA1: coupler `.0` with manufacturer evidence; KL-127 closed as known gap](2026-W40.md#2026-10-04--ua1-coupler-0-with-manufacturer-evidence-kl-127-closed-as-known-gap)
+<a id="2026-10-04--commissioning-validation-scope-and-requested-continuation"></a>
+- [2026-10-04 — Commissioning validation scope and requested continuation](2026-W40.md#2026-10-04--commissioning-validation-scope-and-requested-continuation)
+<a id="2026-10-04--project-evolution-story-first-private-version-companion-not-product"></a> <a id="ar06s-kl153-scheme23-bounded-research--2026-10-04"></a> <a id="ar06r-kl-152-coupled-budget-delivery--2026-10-04"></a> <a id="commissioning-lifecycle-integrated-offline-implementation-accepted--2026-10-04"></a> <a id="commissioning-lifecycle-candidate-offline-closure--2026-10-04"></a> <a id="commissioning-lifecycle-storage-candidate--2026-10-03-0814-cest"></a> <a id="crt-authorized-integrationpublication-follow-up"></a>
+- [2026-10-04 — Project-evolution story, first private version (companion, not product)](2026-W40.md#2026-10-04--project-evolution-story-first-private-version-companion-not-product)
+<a id="2026-10-03--productive-crt-interactions-local-feature-worktree"></a>
+- [2026-10-03 — Productive CRT interactions (local feature worktree)](2026-W40.md#2026-10-03--productive-crt-interactions-local-feature-worktree)
+<a id="2026-10-03--crt-11-branch-publication"></a>
+- [2026-10-03 — CRT 1.1 branch publication](2026-W40.md#2026-10-03--crt-11-branch-publication)
+<a id="2026-10-03--crt-11-reference-image-development-local"></a>
+- [2026-10-03 — CRT 1.1 reference-image development (local)](2026-W40.md#2026-10-03--crt-11-reference-image-development-local)
+<a id="2026-10-03--modern-retro-green-crt-design-artifacts-local"></a> <a id="ar06q-kl-151-resource-research-accepted--2026-10-03-2202-utc"></a> <a id="ar06p-kl-150-scoped-code-delivered--2026-10-03-2305-cest"></a> <a id="ar06p-kl-150-full-candidate-verification--2026-10-03-2235-cest"></a> <a id="ar06p-kl-150-lexical-storage-candidate--2026-10-03-2056-cest"></a> <a id="ar06p-kl-149-scoped-delivery-checked--2026-10-03-1845-cest"></a> <a id="ar07-checked-outside-walk-scoped-delivery--2026-10-03-1354-cest"></a> <a id="ar07-checked-text-overlay-actual-acceptance--2026-10-03-1332-cest"></a> <a id="ar07-outside-walk-candidate-broad-accepted--2026-10-03-1245-cest"></a> <a id="ar07-remaining-public-audit-inventory-correction--2026-10-03-1227-cest"></a> <a id="ar07-public-broad-runner-rejection--2026-10-03-1214-cest"></a> <a id="ar07-outside-walk-current-public-acceptance--2026-10-03-1147-cest"></a> <a id="ar07-outside-walk-text-refusal--candidate-only-2026-10-03-1123-cest"></a>
+- [2026-10-03 — Modern Retro Green CRT design artifacts (local)](2026-W40.md#2026-10-03--modern-retro-green-crt-design-artifacts-local)
+<a id="2026-10-03--product-install-tested-against-853-public-manufacturer-downloads-test-only"></a>
+- [2026-10-03 — Product install tested against 853 public manufacturer downloads (test only)](2026-W40.md#2026-10-03--product-install-tested-against-853-public-manufacturer-downloads-test-only)
+<a id="2026-10-03--u17-appearance-manager-deliveredread-back-as-4d9073ca"></a> <a id="ar07-bounded-scalar-copy-policy-delivered--2026-10-03-0959-cest"></a> <a id="ar07-scalar-copy-actual-integration-accepted--2026-10-03-0952-cest"></a> <a id="ar07-scalar-copy-audit--three-valid-public-reds-2026-10-03"></a> <a id="commissioning-bounded-history-source-delivered--2026-10-03-0710-cest"></a> <a id="commissioning-actual-integrated-backend-accepted--2026-10-03-0659-cest"></a> <a id="commissioning-durable-metadata--admission-candidate--2026-10-03"></a> <a id="ar07-module-scope-backend-leaf-delivered--2026-10-03-0548-cest"></a> <a id="ar07-module-scope-provenance--actual-integration-accepted-2026-10-03-0538-cest"></a> <a id="ar07-module-scope-provenance--public-green-not-delivered-2026-10-03"></a> <a id="ar07-bounded-work-admission-delivered--2026-10-03-0410-cest"></a> <a id="ar07-work-admission--actual-merge-accepted-delivery-pending-2026-10-03"></a> <a id="ar07-work-admission-candidate--public-green-not-delivered-2026-10-03"></a>
+- [2026-10-03 — U17 Appearance manager (delivered/read back as 4d9073ca)](2026-W40.md#2026-10-03--u17-appearance-manager-deliveredread-back-as-4d9073ca)
+<a id="2026-10-03--u16-acknowledged-theme-persistence-foundation-delivered-as-1f94808d"></a> <a id="ar07-scoped-float-delivery--2026-10-03-0004-cest"></a> <a id="ar07-float-actual-merged-checkpoint-accepted--2026-10-02-2355-cest"></a> <a id="ar07-float-owned-final-checkpoint-accepted--2026-10-02-2309-cest"></a> <a id="ar07-float-public-baseline--guard-mutation-checkpoint--2026-10-02-2234-cest"></a> <a id="ar07-remaining-audit--synthetic-validation-red-dispatched--2026-10-02-2132-cest"></a> <a id="commissioning-recovery-backup-before-verify-mode--2026-10-02"></a> <a id="ar07-bounded-controller-integrated-checkpoint--2026-10-02-2056-cest"></a> <a id="ar07-controller-broad-candidate-verified--2026-10-02-2014-cest"></a> <a id="ar07-bounded-controller-candidate--2026-10-02-1843-cest"></a>
+- [2026-10-03 — U16 acknowledged theme persistence (foundation delivered as 1f94808d)](2026-W40.md#2026-10-03--u16-acknowledged-theme-persistence-foundation-delivered-as-1f94808d)
+<a id="2026-10-02-1714-cest--ar07-offline-source-discovery-baseline-pending"></a>
+- [2026-10-02 17:14 CEST — AR07 offline source discovery; baseline pending](2026-W40.md#2026-10-02-1714-cest--ar07-offline-source-discovery-baseline-pending)
+<a id="2026-10-02--u15-theme-runtime-foundation-delivered-extension-still-open"></a>
+- [2026-10-02 — U15 theme runtime foundation (delivered, extension still open)](2026-W40.md#2026-10-02--u15-theme-runtime-foundation-delivered-extension-still-open)
+<a id="2026-10-02-1659-cest--ar06-scoped-delivery-verified"></a>
+- [2026-10-02 16:59 CEST — AR06 scoped delivery verified](2026-W40.md#2026-10-02-1659-cest--ar06-scoped-delivery-verified)
+<a id="2026-10-02-1656-cest--ar06-integrated-receipt-publication-pending"></a>
+- [2026-10-02 16:56 CEST — AR06 integrated receipt (publication pending)](2026-W40.md#2026-10-02-1656-cest--ar06-integrated-receipt-publication-pending)
+<a id="2026-10-02--ar06-whole-diff-review-checkpoint-offline-1552-cest"></a>
+- [2026-10-02 — AR06 whole-diff review checkpoint (offline; 15:52 CEST)](2026-W40.md#2026-10-02--ar06-whole-diff-review-checkpoint-offline-1552-cest)
+<a id="2026-10-02--ar06-mappingnative-and-raw-field-checkpoint-offline-1434-cest"></a>
+- [2026-10-02 — AR06 mapping/native and raw-field checkpoint (offline; 14:34 CEST)](2026-W40.md#2026-10-02--ar06-mappingnative-and-raw-field-checkpoint-offline-1434-cest)
+<a id="2026-10-02--ar06-changed-legacy-candidate-wider-receipt-offline-1316-cest"></a>
+- [2026-10-02 — AR06 changed legacy candidate wider receipt (offline; 13:16 CEST)](2026-W40.md#2026-10-02--ar06-changed-legacy-candidate-wider-receipt-offline-1316-cest)
+<a id="2026-10-02--ar06-legacy-and-cli-master-checkpoint-offline-1302-cest"></a>
+- [2026-10-02 — AR06 legacy and CLI master checkpoint (offline; 13:02 CEST)](2026-W40.md#2026-10-02--ar06-legacy-and-cli-master-checkpoint-offline-1302-cest)
+<a id="2026-10-02--ar06-changed-master-candidate-wider-receipt-offline-1054-cest"></a>
+- [2026-10-02 — AR06 changed master candidate wider receipt (offline; 10:54 CEST)](2026-W40.md#2026-10-02--ar06-changed-master-candidate-wider-receipt-offline-1054-cest)
+<a id="2026-10-02--ar06-master-metadataadmissionnative-checkpoint-offline-1042-cest"></a>
+- [2026-10-02 — AR06 master metadata/admission/native checkpoint (offline; 10:42 CEST)](2026-W40.md#2026-10-02--ar06-master-metadataadmissionnative-checkpoint-offline-1042-cest)
+<a id="2026-10-02--ar06-root-candidate-wider-gate-receipt-offline-1004-cest"></a>
+- [2026-10-02 — AR06 root candidate wider-gate receipt (offline; 10:04 CEST)](2026-W40.md#2026-10-02--ar06-root-candidate-wider-gate-receipt-offline-1004-cest)
+<a id="2026-10-02--ar06-root-import-boundary-checkpoint-offline-0851-cest"></a>
+- [2026-10-02 — AR06 root import-boundary checkpoint (offline; 08:51 CEST)](2026-W40.md#2026-10-02--ar06-root-import-boundary-checkpoint-offline-0851-cest)
+<a id="2026-10-02--u14-theme-pack-contract-implementation-pending"></a>
+- [2026-10-02 — U14 theme-pack contract (implementation pending)](2026-W40.md#2026-10-02--u14-theme-pack-contract-implementation-pending)
+<a id="2026-10-02--keyboardmodalhelp-tip-alpha-follow-up-offline-candidate"></a>
+- [2026-10-02 — Keyboard/modal/help-tip alpha follow-up (offline candidate)](2026-W40.md#2026-10-02--keyboardmodalhelp-tip-alpha-follow-up-offline-candidate)
+<a id="2026-10-02--kl-82-authoritative-monitor-context-candidate-offline"></a>
+- [2026-10-02 — KL-82 authoritative monitor context candidate (offline)](2026-W40.md#2026-10-02--kl-82-authoritative-monitor-context-candidate-offline)
+<a id="2026-10-02--ui-owned-alpha-readiness-follow-ups-offline"></a>
+- [2026-10-02 — UI-owned alpha-readiness follow-ups (offline)](2026-W40.md#2026-10-02--ui-owned-alpha-readiness-follow-ups-offline)
+<a id="2026-10-02--ar05-corrected-candidate-acceptance-offline-0643-cest"></a>
+- [2026-10-02 — AR05 corrected-candidate acceptance (offline; 06:43 CEST)](2026-W40.md#2026-10-02--ar05-corrected-candidate-acceptance-offline-0643-cest)
+<a id="2026-10-02--ar05-master-evidence-and-report-boundary-checkpoint-offline"></a>
+- [2026-10-02 — AR05 master evidence and report-boundary checkpoint (offline)](2026-W40.md#2026-10-02--ar05-master-evidence-and-report-boundary-checkpoint-offline)
+<a id="2026-10-02--ar04-storage-fallback-publication-offline-utc"></a>
+- [2026-10-02 — AR04 storage fallback publication (offline; UTC)](2026-W40.md#2026-10-02--ar04-storage-fallback-publication-offline-utc)
+<a id="2026-10-01--ar03-enforcement-audit-ar02-publication-receipt-utc"></a>
+- [2026-10-01 — AR03 enforcement audit; AR02 publication receipt (UTC)](2026-W40.md#2026-10-01--ar03-enforcement-audit-ar02-publication-receipt-utc)
+<a id="2026-10-01--ar02-general-id-exhaustion-offline-utc-receipt"></a>
+- [2026-10-01 — AR02 general ID exhaustion (offline; UTC receipt)](2026-W40.md#2026-10-01--ar02-general-id-exhaustion-offline-utc-receipt)
+<a id="2026-10-01--ar01-runtime-gate-target-and-coverage-offline"></a>
+- [2026-10-01 — AR01 runtime gate target and coverage (offline)](2026-W40.md#2026-10-01--ar01-runtime-gate-target-and-coverage-offline)
+<a id="2026-10-01--ar00-alpha-queue-and-decision-provenance-offline"></a>
+- [2026-10-01 — AR00 alpha queue and decision provenance (offline)](2026-W40.md#2026-10-01--ar00-alpha-queue-and-decision-provenance-offline)
+<a id="2026-10-01--pre-write-backup-directory-chains-offline"></a>
+- [2026-10-01 — Pre-write backup directory chains (offline)](2026-W40.md#2026-10-01--pre-write-backup-directory-chains-offline)
+<a id="2026-10-01--u13-closed-independent-review-fixes-offline"></a>
+- [2026-10-01 — U13 closed: independent-review fixes (offline)](2026-W40.md#2026-10-01--u13-closed-independent-review-fixes-offline)
+<a id="2026-10-01--download-worker-outcome-and-tunnel-reservation-offline"></a>
+- [2026-10-01 — Download worker outcome and tunnel reservation (offline)](2026-W40.md#2026-10-01--download-worker-outcome-and-tunnel-reservation-offline)
+<a id="2026-10-01--failed-memory-download-closes-its-management-connection"></a>
+- [2026-10-01 — Failed memory download closes its management connection](2026-W40.md#2026-10-01--failed-memory-download-closes-its-management-connection)
+<a id="2026-10-01--restore-refuses-incomplete-load-state-coverage-offline"></a>
+- [2026-10-01 — Restore refuses incomplete load-state coverage (offline)](2026-W40.md#2026-10-01--restore-refuses-incomplete-load-state-coverage-offline)
+<a id="2026-10-01--active-limitations-and-task-backlog-reconciled-docs-only"></a>
+- [2026-10-01 — Active limitations and task backlog reconciled (docs only)](2026-W40.md#2026-10-01--active-limitations-and-task-backlog-reconciled-docs-only)
+<a id="2026-10-01--k6-alternate-candidate-bounded-read-only-presence"></a>
+- [2026-10-01 — K6 alternate candidate: bounded read-only presence](2026-W40.md#2026-10-01--k6-alternate-candidate-bounded-read-only-presence)
+<a id="2026-10-01--u13-independent-review-chosen-issue-12-evidence-reconciled-for-review"></a>
+- [2026-10-01 — U13 independent review chosen, ISSUE-12 evidence reconciled for review](2026-W40.md#2026-10-01--u13-independent-review-chosen-issue-12-evidence-reconciled-for-review)
+<a id="2026-10-01--experimental-k6-decision-k7-offline-interruption-regression"></a>
+- [2026-10-01 — Experimental K6 decision; K7 offline interruption regression](2026-W40.md#2026-10-01--experimental-k6-decision-k7-offline-interruption-regression)
+<a id="2026-10-01--k6-recovery-gate-availability-in-the-web-tab-published"></a>
+- [2026-10-01 — K6 recovery-gate availability in the Web tab (published)](2026-W40.md#2026-10-01--k6-recovery-gate-availability-in-the-web-tab-published)
+<a id="2026-10-01--issue-04-completion-evidence-and-last-save-locale-correction-published"></a>
+- [2026-10-01 — ISSUE-04 completion evidence and last-save locale correction (published)](2026-W40.md#2026-10-01--issue-04-completion-evidence-and-last-save-locale-correction-published)
+<a id="2026-09-30--serial-address-writes-fail-closed-pending-durable-recovery-adr-0057"></a>
+- [2026-09-30 — Serial-address writes fail closed pending durable recovery (ADR-0057)](2026-W40.md#2026-09-30--serial-address-writes-fail-closed-pending-durable-recovery-adr-0057)
+<a id="2026-09-30--phase-aware-service-control-write-activity-adr-0056"></a>
+- [2026-09-30 — Phase-aware service-control write activity (ADR-0056)](2026-W40.md#2026-09-30--phase-aware-service-control-write-activity-adr-0056)
+<a id="2026-10-01--issue-06-ground-root-site-affordance-published"></a>
+- [2026-10-01 — ISSUE-06 Ground-root site affordance (published)](2026-W40.md#2026-10-01--issue-06-ground-root-site-affordance-published)
+<a id="2026-09-30--write-activity-evidence-contract-adr-0056"></a>
+- [2026-09-30 — Write activity evidence contract (ADR-0056)](2026-W40.md#2026-09-30--write-activity-evidence-contract-adr-0056)
+<a id="2026-09-30--opt-in-service-control-read-activity-only"></a>
+- [2026-09-30 — Opt-in service-control read activity only](2026-W40.md#2026-09-30--opt-in-service-control-read-activity-only)
+<a id="2026-09-30--serial-lookup-joins-the-observed-one-shot-actions"></a>
+- [2026-09-30 — Serial lookup joins the observed one-shot actions](2026-W40.md#2026-09-30--serial-lookup-joins-the-observed-one-shot-actions)
+<a id="2026-09-30--first-observed-one-shot-action-read-only-device-compare"></a>
+- [2026-09-30 — First observed one-shot action: read-only device compare](2026-W40.md#2026-09-30--first-observed-one-shot-action-read-only-device-compare)
+<a id="2026-09-30--adr-0051-debug-service-control-ui-scoped-property-action"></a>
+- [2026-09-30 — ADR-0051 Debug service-control UI (scoped property action)](2026-W40.md#2026-09-30--adr-0051-debug-service-control-ui-scoped-property-action)
+<a id="2026-09-30--partial-read-only-bus-activity-snapshot-adr-0055"></a>
+- [2026-09-30 — Partial read-only bus-activity snapshot (ADR-0055)](2026-W40.md#2026-09-30--partial-read-only-bus-activity-snapshot-adr-0055)
+<a id="2026-09-30--u12-device-checks-offline-readiness-and-explicit-read-only-comparison"></a>
+- [2026-09-30 — U12 device checks: offline readiness and explicit read-only comparison](2026-W40.md#2026-09-30--u12-device-checks-offline-readiness-and-explicit-read-only-comparison)
+<a id="2026-09-30--k12-property-specific-recovery-gate-before-service-control-writes"></a>
+- [2026-09-30 — K12 property-specific recovery gate before service-control writes](2026-W40.md#2026-09-30--k12-property-specific-recovery-gate-before-service-control-writes)
+<a id="2026-09-30--u12--147-received-control-fields-in-the-web-monitor"></a>
+- [2026-09-30 — U12 / §147 received control fields in the web monitor](2026-W40.md#2026-09-30--u12--147-received-control-fields-in-the-web-monitor)
+<a id="2026-09-30--u12--adr-0051-debug-ui-paused-at-the-safety-boundary"></a>
+- [2026-09-30 — U12 / ADR-0051 Debug UI paused at the safety boundary](2026-W40.md#2026-09-30--u12--adr-0051-debug-ui-paused-at-the-safety-boundary)
+<a id="2026-09-30--commissioning-uistatus-inventory-and-handover-no-feature-shipped"></a>
+- [2026-09-30 — Commissioning UI/status inventory and handover (no feature shipped)](2026-W40.md#2026-09-30--commissioning-uistatus-inventory-and-handover-no-feature-shipped)
+<a id="2026-09-30--u12--146-channel-labels-ui-follow-up"></a>
+- [2026-09-30 — U12 / §146 channel labels (UI follow-up)](2026-W40.md#2026-09-30--u12--146-channel-labels-ui-follow-up)
+<a id="2026-09-30--contributor-license-agreement-removed-again-adr-0054"></a>
+- [2026-09-30 — Contributor License Agreement removed again (ADR-0054)](2026-W40.md#2026-09-30--contributor-license-agreement-removed-again-adr-0054)
+<a id="2026-09-30--contributor-license-agreement-adr-0053"></a>
+- [2026-09-30 — Contributor License Agreement (ADR-0053)](2026-W40.md#2026-09-30--contributor-license-agreement-adr-0053)
+<a id="2026-09-30--partial-download-of-parameters-and-group-addresses-verified-on-1167"></a>
+- [2026-09-30 — Partial download of parameters and group addresses verified on `1.1.67`](2026-W40.md#2026-09-30--partial-download-of-parameters-and-group-addresses-verified-on-1167)
+<a id="2026-10-01--k6-public-button-programming-paths-require-durable-recovery"></a> <a id="older-entries"></a>
+- [2026-10-01 — K6 public button-programming paths require durable recovery](2026-W40.md#2026-10-01--k6-public-button-programming-paths-require-durable-recovery)

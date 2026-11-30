@@ -9,7 +9,7 @@ updates supersede them; they are not new work assignments.
 ## v28 source delivery and remaining report boundary (20 October 2026)
 
 The [promotion repair](../contracts/product-promotion-repair.md) is
-[source-delivered as `8fa0d76b9fd41f81c4e135c29e54f2a98d516b38`](../IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery).
+[source-delivered as `8fa0d76b9fd41f81c4e135c29e54f2a98d516b38`](../history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery).
 The candidate checkpoint below is retained review history; its pending
 acceptance/publication statements are superseded, not a new open repair job.
 

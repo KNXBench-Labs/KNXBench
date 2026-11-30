@@ -311,6 +311,6 @@ are pending. Original reviewer and mutation execution identities remain retained
 The preceding pending/review statements are historical checkpoints. Source
 `2e0302028154` is now published after accepted maintained branch and integrated
 gates and exact live/tracking readback. The
-[definitive delivery record](../IMPLEMENTATION_STATUS.md#wp-043-b1-schema-admission--source-delivered-21-october-2026)
+[definitive delivery record](../history/implementation/JOURNAL_2026-10_to_2026-11.md#wp-043-b1-schema-admission--source-delivered-21-october-2026)
 keeps actual populations separate and preserves original RED/reversion/control
 identities. This is private schema admission only, not full witness or a job.

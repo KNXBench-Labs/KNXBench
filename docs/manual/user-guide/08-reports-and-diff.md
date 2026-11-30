@@ -18,7 +18,7 @@ has one feature for each.
 **File → Import & export → Monitoring export…** prepares a reduced snapshot of
 one installation. It does not contact the KNX bus, require an ETS file or upload
 anything. Available in source builds containing `4eee65d8` or newer;
-[internal acceptance is complete](../../IMPLEMENTATION_STATUS.md#monitoring-snapshot-export--source-delivery).
+[internal acceptance is complete](../../history/implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery).
 This is not a new tagged release or verified receiving-tool integration.
 
 Choose the installation, optionally choose a text language, and request a preview.

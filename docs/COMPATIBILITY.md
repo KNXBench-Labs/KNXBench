@@ -59,7 +59,7 @@ KNX/ETS format or device-support claim. Source reconstruction is conditional on
 authentic retained data; missing/corrupt or resource-refused reconstruction must
 retain original affected values/evidence and explicitly downgrade affected
 measured reports rather than invent history. Native/model16 and master
-provenance semantics are unchanged. [Accepted source delivery](IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery)
+provenance semantics are unchanged. [Accepted source delivery](history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery)
 is published as `8fa0d76b9fd41f81c4e135c29e54f2a98d516b38`; this is not an Alpha 15 artifact
 upgrade or new release. Alpha 16 and Alpha 17 use product28/native-model16.
 Alpha 18 keeps native-model16 and moves to product30 through data-only migrations

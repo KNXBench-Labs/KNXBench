@@ -24,7 +24,7 @@ same mapping/validation service; Core does not learn JSON fields or depend on UI
 A deterministic ZIP binds plain JSON and the omission report. Sparse unknown
 booleans, current-state selection and reviewed digest binding are explicit
 [contract boundaries](contracts/monitor-project-export.md). Source delivery and
-internal runtime acceptance are recorded [here](IMPLEMENTATION_STATUS.md#monitoring-snapshot-export--source-delivery);
+internal runtime acceptance are recorded [here](history/implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery);
 receiving-application acceptance remains unverified. Native/product schemas and
 protocol admission are unchanged.
 
@@ -69,7 +69,7 @@ reconciliation reuses existing validated facts/persistence and preserves
 non-unknown historical outcomes. Core, native storage, UI and KNXnet/IP gain no
 new edge or mutation route. The v28 source repair is delivered on `main` as `8fa0d76b9fd41f81c4e135c29e54f2a98d516b38`
 after accepted final integration and verified publication readback;
-[the delivery record](IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery)
+[the delivery record](history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery)
 separates retained migration acceptance from the final delta. This is not a
 new release artifact. [ADR-0148](adr/0148-repair-product-column-promotions.md),
 [contract](contracts/product-promotion-repair.md).

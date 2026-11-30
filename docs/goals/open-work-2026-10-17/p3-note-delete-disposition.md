@@ -3,7 +3,7 @@
 Part of the [17 October package set](README.md). Follow its shared rules.
 
 **Delivered 17 October 2026** ([ADR-0138](../../adr/0138-notes-get-an-explicit-decision-before-a-delete.md),
-[status](../../IMPLEMENTATION_STATUS.md#notes-when-deleting-and-in-selective-imports-17-october-2026)).
+[status](../../history/implementation/JOURNAL_2026-10_to_2026-11.md#notes-when-deleting-and-in-selective-imports-17-october-2026)).
 `FUTURE-03` is `DONE`. Not built, by decision: a dialog for CLI, CSV-import and
 scan deletes (they refuse naming the notes) and a web/CLI control for unselected
 source notes (no shipped reader produces source notes).

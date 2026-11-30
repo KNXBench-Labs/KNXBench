@@ -6,7 +6,7 @@ of the queued instruction-reader checks in the editing worktree.
 
 Own exactly this file, `docs/contracts/powerline-readiness.md`,
 `docs/contracts/incremental-download-readiness.md`, the new dated entry in
-`docs/IMPLEMENTATION_STATUS.md`, and this tree's `.ai/CURRENT_STATE.md` / own log.
+the delivery log (now `docs/history/implementation/JOURNAL_2026-10_to_2026-11.md`), and this tree's `.ai/CURRENT_STATE.md` / own log.
 No source, protocol model, hardware probe, live connection, download, secret
 read, release/deployment or shared ledger reclassification. KL-110 and GAP-T30-04
 retain LATER / RECORDED_SCOPE. Completing these preparation documents does not

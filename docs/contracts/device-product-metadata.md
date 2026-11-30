@@ -91,5 +91,5 @@ against a private user database or real hardware. Independent backend, UI and MC
 reviews approved the feature. Main `5494e3d6818040dc6ac5ac8b3003047c423529cb`
 composes a complete 17-stage acceptance with a fresh frontend/static delta;
 unchanged Rust/Cargo/runner/binding inputs carry their original native evidence.
-See [the delivery record](../IMPLEMENTATION_STATUS.md) for the measured scope.
+See [the delivery record](../history/implementation/JOURNAL_2026-10_to_2026-11.md) for the measured scope.
 This publication is not a release or an update of a running installation.

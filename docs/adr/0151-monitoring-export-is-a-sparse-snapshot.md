@@ -6,7 +6,7 @@ required corrections recorded in the contract, runtime acceptance pending
 
 Status update (2026-10-21): source delivered on `main` as `4eee65d8`, after
 independent correction review, full branch/integrated gates and an input-bound
-upstream delta gate. [Delivery record](../IMPLEMENTATION_STATUS.md#monitoring-snapshot-export--source-delivery).
+upstream delta gate. [Delivery record](../history/implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery).
 Receiver interoperability and released artifacts remain separate.
 
 ## Context

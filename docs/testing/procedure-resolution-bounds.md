@@ -70,7 +70,7 @@ layers as one policy case; its first failure does not separately exercise the
 master-source row. The order variant proves reversal sensitivity only. All 6919
 private artifact identities and 16 retained compiled binary hashes are verified.
 This is characterization of unchanged production, not a new bugfix or speedup.
-The [delivery record](../IMPLEMENTATION_STATUS.md#wp-042-resolver-bounds--unchanged-parser-candidate-20-october-2026)
+The [delivery record](../history/implementation/JOURNAL_2026-10_to_2026-11.md#wp-042-resolver-bounds--unchanged-parser-candidate-20-october-2026)
 records separately passed branch/integrated gates and verified source publication.
 This does not relabel the original measurements or mutation runs.
 

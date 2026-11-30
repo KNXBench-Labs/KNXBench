@@ -1061,8 +1061,8 @@ Porcelain and CRT, including keyboard selection. The change is presentation
 only; download planning and safety confirmations are unchanged. The source
 repair is now published on `main` as merge `0dae7c93`, but is not included
 in the existing Alpha.8 release or running containers.
-[Source publication](../IMPLEMENTATION_STATUS.md#2026-10-11--device-download-layout-published-on-main);
-[initial local acceptance](../IMPLEMENTATION_STATUS.md#2026-10-11--local-device-download-configuration-layout-repair).
+[Source publication](../history/implementation/JOURNAL_2026-10_to_2026-11.md#2026-10-11--device-download-layout-published-on-main);
+[initial local acceptance](../history/implementation/JOURNAL_2026-10_to_2026-11.md#2026-10-11--local-device-download-configuration-layout-repair).
 
 ## Installation-node navigation (11 October 2026, local source)
 
@@ -1112,7 +1112,7 @@ compressed file size. Unknown technical messages still pass through unchanged.
 The verified source change is published on `main`, separately from any new
 release/deployment; Alpha.7 artifacts retain their existing limits. Alpha.8
 packages the new budget.
-[Verification](../IMPLEMENTATION_STATUS.md#2026-10-10--archive-budgetreadable-refusals-main-integration-accepted)
+[Verification](../history/implementation/JOURNAL_2026-10_to_2026-11.md#2026-10-10--archive-budgetreadable-refusals-main-integration-accepted)
 · [Import limits](../IMPORT_EXPORT.md).
 
 ## Local login, notification details and larger inputs (2026-10-11)
@@ -1501,10 +1501,11 @@ cannot be shared between two people. The last two are absences, the first is
 a beginning, and the next chapter is careful about what it does and does not
 promise regarding them.
 
-The engineering record behind every row is
-[`docs/IMPLEMENTATION_STATUS.md`](../IMPLEMENTATION_STATUS.md), which is a
+The engineering record behind every row is the archived
+[delivery log](../history/implementation/JOURNAL_2026-10_to_2026-11.md), which is a
 running log rather than a summary — long, chronological, and written for
-maintainers.
+maintainers. What is still open is listed in
+[`docs/IMPLEMENTATION_STATUS.md`](../IMPLEMENTATION_STATUS.md).
 
 The [known-issues/status audit](../status/2026-10-08-known-issues-status-audit.md)
 maps these areas to source consumers and evidence. It does not rewrite dated

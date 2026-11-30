@@ -168,5 +168,5 @@ revision refresh, only on another device or product language, so an open editor
 survives Save/Apply/Undo. Evidence: unit tests with named mutants, 11 intercepted
 production-build Chromium cases and a loopback-only real-server smoke importing a
 synthetic product with retained source; see
-[IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md). Self-review only. Module
+[the delivery log](../history/implementation/JOURNAL_2026-10_to_2026-11.md). Self-review only. Module
 mapping, verified Color/Picture codecs and PDB-04 remain open.

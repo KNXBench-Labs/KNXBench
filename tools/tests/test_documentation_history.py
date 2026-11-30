@@ -132,7 +132,7 @@ class DocumentationHistoryTests(unittest.TestCase):
         self.assertIn('python3 -m unittest discover -s tools/tests -p test_documentation_history.py', workflow)
 
     def test_empty_original_guide_does_not_create_a_dead_index_section(self):
-        index = (Path(__file__).resolve().parents[2] / 'docs/IMPLEMENTATION_STATUS.md').read_text()
+        index = (Path(__file__).resolve().parents[2] / 'docs/history/implementation/README.md').read_text()
         self.assertNotIn('## Original reading guide\n\n##', index)
 
     def test_original_aliases_point_to_their_actual_dossier(self):
@@ -141,7 +141,8 @@ class DocumentationHistoryTests(unittest.TestCase):
         for source in receipt['sources']:
             if source['source'] == '.ai/CURRENT_STATE.md':
                 continue
-            index = (root / source['source']).read_text()
+            index_file = self.module().ALIAS_INDEXES.get(source['source'], source['source'])
+            index = (root / index_file).read_text()
             from urllib.parse import urlsplit
             import posixpath
             for record in source['records']:
@@ -150,7 +151,49 @@ class DocumentationHistoryTests(unittest.TestCase):
                     line = next(line for line in remaining.splitlines() if '](' in line)
                     target = line.split('](', 1)[1].split(')', 1)[0]
                     self.assertEqual(posixpath.normpath(posixpath.join(
-                        posixpath.dirname(source['source']), urlsplit(target).path)), record['file'])
+                        posixpath.dirname(index_file), urlsplit(target).path)), record['file'])
+
+    def test_whole_file_relocation_restores_original_bytes_and_keeps_anchors(self):
+        module = self.module()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'docs/evidence').mkdir(parents=True)
+            original = ('# Log\n<a id="old"></a>\n## Entry\n[same](#entry) '
+                        '[model](DATA_MODEL.md#x) [far](../README.md)\n')
+            moved, edits = module.relocate(original, 'docs/LOG.md', 'docs/history/log/ARCHIVE.md',
+                                           keep_fragments=True)
+            self.assertIn('(#entry)', moved)
+            self.assertIn('(../../DATA_MODEL.md#x)', moved)
+            self.assertIn('(../../../README.md)', moved)
+            sha = lambda text: hashlib.sha256(text.encode()).hexdigest()
+            archive = root / 'docs/history/log/ARCHIVE.md'
+            archive.parent.mkdir(parents=True)
+            archive.write_text(moved)
+            receipt = {'version': 1, 'source': 'docs/LOG.md', 'source_length': len(original),
+                       'source_sha256': sha(original), 'archive': 'docs/history/log/ARCHIVE.md',
+                       'archive_sha256': sha(moved), 'link_edits': edits}
+            receipt_path = root / 'docs/evidence/documentation-relocation-2026-11-30.json'
+            receipt_path.write_text(json.dumps(receipt))
+            (root / 'docs/evidence/documentation-reorganization-2026-10-13.json').write_text(
+                json.dumps({'version': 1, 'sources': []}))
+            self.assertEqual(module.check(root), [])
+            # An edited archive no longer matches its pinned bytes.
+            archive.write_text(moved.replace('## Entry', '## Entrz'))
+            self.assertTrue(any('archived history changed' in e for e in module.check(root)))
+            # Pinning a same-length edit is not enough: the original bytes must come back.
+            receipt['archive_sha256'] = sha(archive.read_text())
+            receipt_path.write_text(json.dumps(receipt))
+            self.assertTrue(any('reconstruction failed' in e for e in module.check(root)))
+            # The untouched archive passes again.
+            archive.write_text(moved)
+            receipt['archive_sha256'] = sha(moved)
+            receipt_path.write_text(json.dumps(receipt))
+            self.assertEqual(module.check(root), [])
+            # A shifted link edit is caught before any digest comparison.
+            archive.write_text(moved.replace('## Entry', '## Entry!'))
+            receipt['archive_sha256'] = sha(archive.read_text())
+            receipt_path.write_text(json.dumps(receipt))
+            self.assertTrue(any('no longer matches' in e for e in module.check(root)))
 
 
 if __name__ == '__main__':

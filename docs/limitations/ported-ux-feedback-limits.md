@@ -10,7 +10,7 @@ updates supersede them; they are not new work assignments.
 
 ## Ported UX feedback (2026-10-13)
 
-What the [ux-feedback port](../IMPLEMENTATION_STATUS.md#2026-10-13--parked-ux-feedback-ported-steady-toasts-flow-images-motion-per-category)
+What the [ux-feedback port](../history/implementation/JOURNAL_2026-10_to_2026-11.md#2026-10-13--parked-ux-feedback-ported-steady-toasts-flow-images-motion-per-category)
 deliberately does not do:
 
 - **Toast queue.** Three cards on screen, 100 waiting. Beyond that the oldest

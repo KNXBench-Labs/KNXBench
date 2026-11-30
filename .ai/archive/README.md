@@ -25,6 +25,9 @@ re-acquire them automatically.
   their observed month, each batch marked with an `archived` comment. Append-only.
   Without `--publish` the script writes to the ignored `local/` directory, which is
   the right target for root-local snapshots with private content.
+- A manual cleanup that leaves an open track in place but shortens it appends that
+  track's full former text byte-exact, after the finished batch, under its own
+  `archived` comment, so the short snapshot drops only journal detail.
 
 `tools/check_documentation.py` enforces the snapshot shape: at most 50 lines and every
 track a `## <title> (<STATUS>; …; observed YYYY-MM-DD HH:MM)` section. Open statuses:

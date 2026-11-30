@@ -7,7 +7,7 @@ Core fields, allocator, native migration or product schema. Unknown object flags
 remain unknown and group-level security is not inferred from retained sources.
 The reduced wire profile omits those fields with explicit diagnostics; stable
 project-local IDs serve relationships, not universal identities. It is not a
-roundtrip model or a backup. [Source export acceptance](IMPLEMENTATION_STATUS.md#monitoring-snapshot-export--source-delivery)
+roundtrip model or a backup. [Source export acceptance](history/implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery)
 is complete; receiver interoperability is not established.
 
 <a id="corrective-product-migration-v28-candidate-after-alpha-15"></a>
@@ -20,7 +20,7 @@ value or restoring NULL when the winning declaration omitted it. Targeted
 unsupported evidence is restored separately from historical install outcomes;
 master provenance and unrelated values remain outside the correction scope.
 The v28 source correction is delivered as `8fa0d76b9fd41f81c4e135c29e54f2a98d516b38`;
-[acceptance scope](IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery)
+[acceptance scope](history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery)
 is not a blanket historical-database equality guarantee. Current source uses
 product **28** and unchanged native/model **16**. Writable catalogue open
 applies pending migrations; read-only catalogue readers migrate only an

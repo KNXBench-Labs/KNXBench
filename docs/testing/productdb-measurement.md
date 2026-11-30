@@ -3,7 +3,7 @@
 Status: the source-bound synthetic release study is independently accepted;
 [results and limits](productdb-baseline-2026-10-20.md) record its install, resolver
 and target-memory baseline. Source delivery and maintained integrated acceptance
-are [recorded separately](../IMPLEMENTATION_STATUS.md#wp-041-synthetic-measurement-baseline-20-october-2026).
+are [recorded separately](../history/implementation/JOURNAL_2026-10_to_2026-11.md#wp-041-synthetic-measurement-baseline-20-october-2026).
 This contract is not a new product format, installer or production memory guarantee.
 [Ordered work](../goals/alpha16-successor-sequence-2026-10-19.md) ·
 [WP-04](../history/OPEN_WORK_2026-10-25.md#wp-04--large-catalogues-measure-then-stream).

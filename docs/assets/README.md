@@ -151,7 +151,7 @@ README recordings remain historical media; replacing stills does not date them a
 [media-manifest.json](media-manifest.json) records exact dimensions, durations,
 byte sizes and SHA-256 hashes for the refreshed screenshots and workflow GIFs.
 The source snapshot and exercised checks are recorded in the documentation
-validation evidence linked from [the implementation log](../IMPLEMENTATION_STATUS.md).
+validation evidence linked from [the implementation log](../history/implementation/JOURNAL_2026-10_to_2026-11.md).
 The Alpha 20 refresh covers **59 screenshots** (46 from the main capture, four
 group-address presentations, four diagnostic-export and five Report problem
 stills) and **three workflow GIFs**. Workspace PNGs are full captures at 1× scale:

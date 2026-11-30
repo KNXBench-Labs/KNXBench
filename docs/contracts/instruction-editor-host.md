@@ -113,4 +113,4 @@ notes draft in App's guard before Open/Import, New project, Quit and window clos
 Evidence: unit tests, 11 intercepted production-build Chromium cases (EN/DE,
 Porcelain/Graphite, 1440/400, stale and persistence refusals, read-only) and a
 loopback-only real-server smoke with a synthetic RTF project; see
-[IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md). Self-review only.
+[the delivery log](../history/implementation/JOURNAL_2026-10_to_2026-11.md). Self-review only.

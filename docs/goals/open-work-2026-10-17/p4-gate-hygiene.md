@@ -3,7 +3,7 @@
 Planning only; part of the [17 October package set](README.md). Follow its
 shared rules.
 
-**Delivered 17 October 2026** ([status](../../IMPLEMENTATION_STATUS.md#test-gate-hygiene-17-october-2026),
+**Delivered 17 October 2026** ([status](../../history/implementation/JOURNAL_2026-10_to_2026-11.md#test-gate-hygiene-17-october-2026),
 [lane review](../../evidence/browser-lane-review-2026-10-17.md)). The parallel
 browser lane is re-admitted (same 45 files), the corpus-output guard compares
 resolved paths, the ZIP linear-time test counts instead of timing, and the

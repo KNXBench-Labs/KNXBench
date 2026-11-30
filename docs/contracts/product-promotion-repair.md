@@ -2,7 +2,7 @@
 
 Status: implemented and source-delivered as `8fa0d76b9fd41f81c4e135c29e54f2a98d516b38` on
 20 October 2026 after accepted final integration and publication readback.
-[Acceptance record](../IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery).
+[Acceptance record](../history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery).
 Owner-authorised sequence: [Alpha 16 successor
 work](../goals/alpha16-successor-sequence-2026-10-19.md).
 

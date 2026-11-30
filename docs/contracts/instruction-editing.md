@@ -196,7 +196,7 @@ This tranche owns lifecycle tests in
 `apps/knx-web/src/features/rtf/InstructionEditor.test.tsx`, any proven fix only
 within that isolated feature, new `docs/contracts/instruction-editor-host.md`,
 additive instruction sections of `docs/ARCHITECTURE.md`,
-`IMPLEMENTATION_STATUS.md`, `KNOWN_LIMITATIONS.md`, and its own handover/logs
+`IMPLEMENTATION_STATUS.md` (delivery log, now archived), `KNOWN_LIMITATIONS.md`, and its own handover/logs
 and scoped evidence. No shell/navigation/global CSS/catalogue/manifest changes.
 Combined workspace/server/web tests/builds and explicit-root repository gates
 run on frozen inputs. Browser and process-restart/native-history checks use only

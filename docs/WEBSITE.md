@@ -381,7 +381,7 @@ receipt files (`verification.json`, `contact-`, `imprint-`, `headline-`,
 earlier local candidates and the docs policy keeps no study receipts in the
 tree. The landing pages' launch note now says that repository and downloads
 are public and that this site is still a preview. Acceptance on delivery is in
-[IMPLEMENTATION_STATUS](IMPLEMENTATION_STATUS.md).
+[the delivery log](history/implementation/JOURNAL_2026-10_to_2026-11.md).
 
 The legal notice's provider name and postal address are committed on purpose
 (owner decision 2026-10-08): the deployed site must show them anyway. An

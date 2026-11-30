@@ -31,7 +31,7 @@ below are the engineering record behind it, not extra reading before your first 
 - [Research index](RESEARCH.md): evidence and explicitly unresolved questions.
 - [Architecture decisions](adr/README.md): why the code is shaped this way.
 - [Status ledger](status/LEDGER.md): the status of record for tracked work.
-- [Implementation log](IMPLEMENTATION_STATUS.md): dated changes and actual gate results.
+- [Implementation status](IMPLEMENTATION_STATUS.md): open and partial work per area; the dated delivery log and gate results are archived in [history/implementation](history/implementation/README.md).
 - [Known limitations](KNOWN_LIMITATIONS.md): detailed behaviour boundaries, including history.
 - [Developer pitfalls](DEVELOPER_PITFALLS.md): repository traps around gates, handover, corpus and schema work.
 

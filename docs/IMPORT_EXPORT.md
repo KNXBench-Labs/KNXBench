@@ -8,7 +8,7 @@ loss report in one deterministic ZIP. `monitoring-sparse-v1` omits and reports
 unknown security/flag fields rather than inventing false values. It is not a
 complete external schema, native backup or ETS writer. File adapters select the
 recoverable working snapshot; HTTP adapters use the open snapshot. No native or
-product schema change is introduced. [Source delivery and internal runtime checks](IMPLEMENTATION_STATUS.md#monitoring-snapshot-export--source-delivery)
+product schema change is introduced. [Source delivery and internal runtime checks](history/implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery)
 are complete; receiving-application integration remains separately unverified.
 
 <a id="earlier-promotion-repair-v28-candidate-after-alpha-15"></a>
@@ -21,7 +21,7 @@ references, parameter placements and enumeration presentation fields; unsupporte
 constructs outside promoted parser contexts remain reported. Targeted measured
 report evidence may be reconciled, but non-unknown historical outcomes and
 master-provenance snapshots must not be re-invented. Missing or unavailable
-reports remain so. [Source acceptance and publication](IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery)
+reports remain so. [Source acceptance and publication](history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery)
 are recorded for `8fa0d76b9fd41f81c4e135c29e54f2a98d516b38`; failed source reconstruction
 requires preservation and explicit diagnostics, not a guessed partial result.
 No ETS export, native format, device programming or compatibility expansion.

@@ -1,7 +1,7 @@
 # Offline monitoring project export
 
 Status: source delivered on `main` as `4eee65d8` (21 October 2026), with
-[internal acceptance recorded](../IMPLEMENTATION_STATUS.md#monitoring-snapshot-export--source-delivery).
+[internal acceptance recorded](../history/implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery).
 Receiving-application interoperability remains unverified; this is not a new release.
 
 ## Purpose and boundaries

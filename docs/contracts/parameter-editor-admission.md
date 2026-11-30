@@ -179,7 +179,8 @@ API acceptance; HTTP tests separately exercise real handlers/native save/reopen.
 No API/bus/network resources may escape the loopback request allowlist.
 
 Owned documentation closure additionally includes `docs/contracts/parameter-editor-host.md`,
-`docs/KNOWN_LIMITATIONS.md`, `docs/IMPLEMENTATION_STATUS.md`, and
+`docs/KNOWN_LIMITATIONS.md`, the delivery log (now
+`docs/history/implementation/JOURNAL_2026-10_to_2026-11.md`), and
 `docs/evidence/parameter-editors-2026-10-11.json`. These record the bounded
 controls and independent evidence scopes; PDB-04 is not closed by this subset.
 

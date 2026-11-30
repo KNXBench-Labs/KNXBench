@@ -8,7 +8,7 @@ and [staged readiness](design-readiness.md#implementation-order-after-independen
 The private helper is delivered, still unwired. Corrected-source independent
 rereview closes B1-I1 with no remaining findings; exact source identities,
 maintained branch/integrated gates and live publication readback are accepted.
-See the [definitive delivery record](../../IMPLEMENTATION_STATUS.md#wp-043-b1-schema-admission--source-delivered-21-october-2026)
+See the [definitive delivery record](../../history/implementation/JOURNAL_2026-10_to_2026-11.md#wp-043-b1-schema-admission--source-delivered-21-october-2026)
 for actual counts, separate overlapping scopes and retained original evidence.
 This is not a usable job, full witness or managed binding. Only independently
 observed fresh-chain variants are initially supported; historical layouts are

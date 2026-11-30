@@ -478,7 +478,7 @@ not entered. This spike answers how following it — slice 2, which did not
 exist yet at spike time — would actually have to work, before any design
 is written. Read-only research; no production code changed. **Slice 2
 shipped later the same day** ([design](https://github.com/KNXBench-Labs/KNXBench/blob/6222e17754f3/docs/superpowers/specs/2026-09-11-module-expansion-design.md)
-D12-D19, [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md)'s T18 slice
+D12-D19, [the September delivery log](../history/IMPLEMENTATION_STATUS_2026-09.md)'s T18 slice
 2 entry): `Diagnostic::ModuleNotExpanded` no longer exists in the crate,
 replaced by `ModuleDefNotFound`/`NestedModuleNotExpanded`. This section
 is left exactly as the spike produced it — a record of what was known

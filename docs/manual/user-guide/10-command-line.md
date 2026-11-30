@@ -91,7 +91,7 @@ No bus, network, manufacturer reinstall or receiver service is involved. Treat
 names, room labels and addresses as private. See the
 [monitoring workflow and exclusions](08-reports-and-diff.md#monitoring-export).
 Available in source builds containing `4eee65d8` or newer, with
-[internal acceptance complete](../../IMPLEMENTATION_STATUS.md#monitoring-snapshot-export--source-delivery).
+[internal acceptance complete](../../history/implementation/JOURNAL_2026-10_to_2026-11.md#monitoring-snapshot-export--source-delivery).
 A new tagged release and receiving-tool compatibility are not implied.
 
 ### `knx import` — read an ETS project

@@ -79,7 +79,7 @@ why the retained Alpha 15 attempt lacked the binding.
 ### Source delivery and current package (20 October 2026)
 
 The first package is source-delivered as `8fa0d76b9fd41f81c4e135c29e54f2a98d516b38` with
-[accepted final integration and verified publication](../IMPLEMENTATION_STATUS.md#product-column-promotion-repair--source-delivery).
+[accepted final integration and verified publication](../history/implementation/JOURNAL_2026-10_to_2026-11.md#product-column-promotion-repair--source-delivery).
 It advances the dedicated product database to 28, not native/model16 or an
 Alpha15 release artifact. Authentic-source reconstruction, missing/unavailable
 history, ambiguous member-counter attribution and conservative resource
@@ -89,14 +89,14 @@ refusals remain boundaries under the existing repair contract.
 [source-bound baseline](../testing/productdb-baseline-2026-10-20.md) records
 54 operations, complete database/source/evidence growth and native target peaks.
 It is not a storage/parser change, production-scale guarantee or compatibility
-claim. [Source delivery and integrated acceptance](../IMPLEMENTATION_STATUS.md#wp-041-synthetic-measurement-baseline-20-october-2026)
+claim. [Source delivery and integrated acceptance](../history/implementation/JOURNAL_2026-10_to_2026-11.md#wp-041-synthetic-measurement-baseline-20-october-2026)
 are separately verified on `0f44135b`; WP-04.1 is delivered.
 WP-04.2 is delivered: its [bounds inventory and parser disposition](../testing/procedure-resolution-bounds.md)
 retains the existing parser/limits on the resolver-specific evidence and adds
 focused boundary/parity tests. The 53-test selection and complete ProductDB run
 (1226 passes, 31 ignored) pass on unchanged production; selections overlap.
 Independent review and twelve compiled isolated discrimination cases are accepted;
-[integrated acceptance and source publication](../IMPLEMENTATION_STATUS.md#wp-042-resolver-bounds--unchanged-parser-candidate-20-october-2026)
+[integrated acceptance and source publication](../history/implementation/JOURNAL_2026-10_to_2026-11.md#wp-042-resolver-bounds--unchanged-parser-candidate-20-october-2026)
 are verified on `6f68bcdd`. WP-04.3 is next, followed by WP-19; WP-04 is open.
 No later package is claimed or
 completed by the measurement result.

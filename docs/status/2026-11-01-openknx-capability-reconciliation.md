@@ -167,7 +167,7 @@ tooling.
   record instead. Its public English edition is now the
   [analysis note](../research/2026-10-30-openknx-distribution-analysis.md);
   the private German original and its evidence stay untracked.
-- [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md#read-only-manufacturer-distribution-inspection-31-october-2026-source)
+- [IMPLEMENTATION_STATUS](../history/implementation/JOURNAL_2026-10_to_2026-11.md#read-only-manufacturer-distribution-inspection-31-october-2026-source)
   gives the delivery-time test counts "Distribution 50 … CLI 6". That history
   is not rewritten; for current figures, main now has 67 `#[test]` functions
   in `pdb/distribution_*.rs` (17 of them in `distribution_candidates.rs`) and

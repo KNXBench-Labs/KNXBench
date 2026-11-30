@@ -81,7 +81,7 @@ for (const [language, width, theme] of [
   ["de", 2560, "porcelain"], ["de", 700, "graphite"], ["de", 480, "porcelain"],
 ] as const) {
   test(`${language} ${theme} topology metrics are labelled and bounded at ${width}px`, async ({ page }, testInfo) => {
-    const { m, unexpected, errors } = await openTopology(page, language, width, theme);
+    const { unexpected, errors } = await openTopology(page, language, width, theme);
     const rows = page.locator(".topology-line .diagram-device");
     await expect(rows).toHaveCount(5); // four on lines, one unassigned
     await expect(page.locator(".topology-area")).toHaveCount(1);

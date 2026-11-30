@@ -47,7 +47,7 @@ it("tells a TCP endpoint from a serial target and a UDP string by real guards", 
 });
 it("persists the tunnel transport safely: default udp, exact tcp, invalid values fall back and drafts stay independent", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  let current: string = "", choose = (_: "udp" | "tcp") => {};
+  let current: string = "", choose: (transport: "udp" | "tcp") => void = () => {};
   function Probe() { const [value, select] = useIpTunnelTransport(); current = value; choose = select; return null; }
   const host = document.createElement("div"); const root = createRoot(host);
   await act(async () => root.render(createElement(Probe)));

@@ -15,7 +15,8 @@
     "test:gate": "python3 ../../tools/run_web_gate.py --profile web",
     "test:benchmark": "python3 ../../tools/run_web_gate.py --profile benchmark",
     "check:theme-fixtures": "tsc -p tsconfig.theme-fixtures.json",
-    "check:flow-study": "tsc -p tsconfig.flow-study.json"
+    "check:flow-study": "tsc -p tsconfig.flow-study.json",
+    "lint": "oxlint ."
   },
   "dependencies": {
     "@fontsource/geist": "^5.3.0",
@@ -34,6 +35,7 @@
     "@types/react-dom": "19.2.7",
     "@vitejs/plugin-react": "6.1.1",
     "happy-dom": "^21.0.4",
+    "oxlint": "^1.96.0",
     "typescript": "7.0.2",
     "vite": "8.3.5",
     "vitest": "^5.0.5"

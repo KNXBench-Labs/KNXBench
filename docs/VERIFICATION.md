@@ -46,7 +46,7 @@ The routine run always does the cheap static checks (format, documentation,
 browser lane guard, the five xtask checks, Python tool tests, diff check) and
 then only what the changed paths can affect: the Rust members that changed and,
 for library changes, their reverse dependents; crates whose sources name a
-changed, deleted or renamed file; web build, typechecks and Vitest for web
+changed, deleted or renamed file; web build, lint, typechecks and Vitest for web
 changes and for repository files the web unit tests read; browser specs whose
 import/navigation closure reaches a changed web file; production suites for
 production-bundle and runner inputs and for changes to their own specs;

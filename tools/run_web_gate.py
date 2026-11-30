@@ -91,6 +91,7 @@ def stage_plan(profile: str, configs: list[str], production: tuple[str, ...] = P
     if profile != 'benchmark':
         plan.append('build')
     if profile in ('web', 'targeted'):
+        plan.append('lint')
         plan.extend(config.removesuffix('.json') for config in configs)
         plan.append('vitest')
     if browser:
@@ -384,6 +385,8 @@ def main(argv: list[str] | None = None) -> int:
                     run.receipt['buildStart'] = build_fingerprint(app)
                     run.save()
                 if args.profile in ('web', 'targeted'):
+                    checked_step(run, 'lint', ['node', 'node_modules/oxlint/bin/oxlint',
+                                               '.'], app, env)
                     for config in typecheck_configs(app):
                         checked_step(run, config.removesuffix('.json'),
                                      ['node', 'node_modules/typescript/bin/tsc', '--noEmit', '-p', config], app, env)

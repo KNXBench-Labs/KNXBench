@@ -1,5 +1,5 @@
 /** Browser checks for last-download link marks in the group-address views (WP-37). */
-import { openExplorerBranches, openNavigationSections } from "./disclosure-fixture";
+import { openNavigationSections } from "./disclosure-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import type { ProjectTree } from "../src/bindings/ProjectTree";
 import type { GroupAddressNode } from "../src/bindings/GroupAddressNode";

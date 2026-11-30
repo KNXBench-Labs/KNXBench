@@ -416,7 +416,7 @@ class GatePlan(unittest.TestCase):
     def test_targeted_plan_keeps_build_typechecks_and_vitest_but_only_selected_suites(self) -> None:
         from tools import run_web_gate as runner
         plan = runner.stage_plan('targeted', ['tsconfig.extra.json'], ('devices',), True)
-        for stage in ('browser-lanes', 'build', 'tsconfig.extra', 'vitest', 'browser-inventory',
+        for stage in ('browser-lanes', 'build', 'lint', 'tsconfig.extra', 'vitest', 'browser-inventory',
                       'browser-functional', 'browser-exclusive', 'production-devices-inventory',
                       'production-devices-functional', 'production-devices-exclusive'):
             self.assertIn(stage, plan)
@@ -424,7 +424,7 @@ class GatePlan(unittest.TestCase):
         for stage in ('documentation', 'tool-tests', 'check-layering', 'diff-check'):
             self.assertNotIn(stage, plan)
         quiet = runner.stage_plan('targeted', [], (), False)
-        self.assertEqual(quiet, ['browser-lanes', 'build', 'vitest'])
+        self.assertEqual(quiet, ['browser-lanes', 'build', 'lint', 'vitest'])
 
     def test_production_suites_split_by_tag_like_the_default_lane(self) -> None:
         from unittest import mock

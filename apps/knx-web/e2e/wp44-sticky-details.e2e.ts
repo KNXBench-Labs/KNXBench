@@ -39,7 +39,6 @@ for (const language of ["en", "de"] as const) for (const width of [1440, 400]) {
     await page.keyboard.press("Control+Shift+P");
     await page.getByRole("combobox").fill(m["toolbar.busMonitor"]);
     await page.getByRole("combobox").press("Enter");
-    const data = page.locator(".monitor-data");
     const scroll = page.locator(".monitor-table-scroll");
     const details = page.locator(".telegram-details");
     await expect(page.locator(".bus-monitor-table tbody tr")).toHaveCount(120);

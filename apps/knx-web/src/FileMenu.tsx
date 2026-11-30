@@ -645,7 +645,7 @@ export function FileSubmenu({ id, label, children }: FileSubmenuProps) {
 
   // Opening by keyboard moves focus into the panel; opening by pointer leaves it where it is.
   useEffect(() => {
-    if (isOpen && source === "key") panel.current && itemsOf(panel.current)[0]?.focus();
+    if (isOpen && source === "key") if (panel.current) itemsOf(panel.current)[0]?.focus();
   }, [isOpen, source]);
 
   function handleClick(e: MouseEvent<HTMLButtonElement>) {

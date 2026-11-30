@@ -533,8 +533,7 @@ server API and native write-before-publish apply) are published. 51.3a (web
 dialog and manual entry) and 51.3b (automatic opening, Later) are published and
 51.3c (Q17 read-only rule) is published; 51.3d (Q2 device-name display) is
 published on `main`. Work-branch slices 51.3e–51.3g and 51.4b–51.4q tick all 13
-acceptance-matrix rows with recorded evidence. Still open: no ESLint is set up in `apps/knx-web` (not a dependency, no config; nothing to migrate), so the web files are only
-typechecked with `tsc`. 51.4q adds a browser test against the real isolated
+acceptance-matrix rows with recorded evidence. Linting: `apps/knx-web` has no ESLint because `typescript-eslint` 8.74 requires TypeScript below 6.1 and the app uses TypeScript 7 (native); forcing it would be an incorrect resolution. Slice 51.5a instead adds Oxlint (`npm run lint`, `.oxlintrc.json`, gate stage `lint`; MIT, no TypeScript API needed): correctness rules, 0 findings on 1101 files. React-compiler rules (`set-state-in-effect`, `refs`, `globals`, `immutability`, `purity`, `use-memo`), `exhaustive-deps` (about 310 findings in deliberate patterns) and `no-control-regex` (intentional control-character validators) are off; nine real findings (unused variables/imports, one bare expression) were fixed without behaviour change. Type-aware lint rules stay unavailable until `typescript-eslint` supports TypeScript 7. 51.4q adds a browser test against the real isolated
 server (`missing-names.native.ts`): every proposal of the fictional Q9 project
 is overwritten with a typed name, applied, undone, redone, saved and reopened;
 the 5 native tests pass. 51.4p added the user guide section

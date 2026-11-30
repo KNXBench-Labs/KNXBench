@@ -146,7 +146,7 @@ for (const target of ["toast", "log-row"] as const) {
     const action = target === "toast" ? toastAction : page.locator('.log-entry[data-log-key^="server:0:"] .log-entry-open');
     await action.hover();
     expect(await action.evaluate(async node => {
-      getComputedStyle(node).transform; // Flush styles before waiting for finite transitions.
+      void getComputedStyle(node).transform; // Flush styles before waiting for finite transitions.
       await Promise.all(node.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished));
       const style = getComputedStyle(node);
       return { transform: style.transform, shadow: style.boxShadow };

@@ -404,6 +404,31 @@ describe("Overlay", () => {
     outside.remove();
   });
 
+  // WP-51.6: an automatic open (the missing-name wizard) has only the body as its opener.
+  it("leaves focus on the body when the opener was the body and no restoreFocusRef is given", async () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    const root = await mount(<Overlay label="Automatic dialog" onClose={vi.fn()}><button type="button">inside</button></Overlay>);
+    expect(document.activeElement).toBe(host!.querySelector("button"));
+    await act(async () => { root.unmount(); });
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("restores focus to restoreFocusRef, not the body, when the opener was the body", async () => {
+    const fallback = document.createElement("button");
+    fallback.textContent = "Commands";
+    document.body.appendChild(fallback);
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    const root = await mount(<Overlay label="Automatic dialog" restoreFocusRef={{ current: fallback }} onClose={vi.fn()}>
+      <button type="button">inside</button>
+    </Overlay>);
+    expect(document.activeElement).toBe(host!.querySelector("button"));
+    await act(async () => { root.unmount(); });
+    expect(document.activeElement).toBe(fallback);
+    fallback.remove();
+  });
+
   it("lets an opted-in dialog resize from the keyboard without losing focus containment or Escape", async () => {
     const outside = document.createElement("button");
     document.body.appendChild(outside);

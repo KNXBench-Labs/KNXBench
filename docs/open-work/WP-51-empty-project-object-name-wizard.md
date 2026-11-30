@@ -566,4 +566,19 @@ fresh scan (Escape shares the close path but has no dedicated test). Evidence:
 fresh scan; typed drafts do not survive a close". Vitest only. Still open: the native-chooser
 fallback in a real browser and the Tauri webview; project and installation names stay manual
 until a researched source exists.
+Slice 51.6 (native chooser gate in a real browser): `e2e/missing-names-chooser.e2e.ts` runs the
+real app in headless Chromium (Playwright, mocked API). It opens a project through the command
+palette so the real load path posts the scan, holds the scan answer behind a deferred route until a
+native chooser is open (`filechooser` event), then answers it. The clicked input is a bare
+`<input type="file">` appended to the body, not an app control: every app file input sits inside an
+`aria-modal` dialog, which blocks the gate without the tracker. Proven in headless Chromium: while
+the chooser is open the answered scan opens no wizard; the wizard opens after `setFiles([])`, after
+choosing a file, and after a key press; a scan answered after the chooser closed opens it at once.
+Events Chromium delivered after the chooser click: `input` and `change` for both an empty and a
+one-file selection (no `cancel` event), `keydown` for the key press; no window `focus` was observed.
+Negative control: with `installNativeChooserTracking` disabled the three held cases fail (the wizard
+opens while the chooser is open). `Overlay.test.tsx` adds body-opener cases (focus stays on the
+body without `restoreFocusRef`; with it, focus goes there). Not verified: a real desktop chooser
+(window-focus fallback, a dismissed dialog that emits no event) and the Tauri webview. No defect
+was found.
 Report a genuine scope blocker rather than inventing source evidence or silently narrowing the entity set.

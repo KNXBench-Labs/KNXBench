@@ -2641,7 +2641,7 @@
       "heading": "## Ported UX feedback (2026-10-13)",
       "source_lines": 22,
       "source_sha256": "9c218d64c92a1b1b8f96d4011e7e397f53e2124e833c82c0d10ad0d7f32618bb",
-      "retained_sha256": "95c44d317fd10ff685af1fc987feeb3db03b0c458ba2b5fa0b489c6a2088d672",
+      "retained_sha256": "df84afe1b8e7219c6d250f294402a140279d94c4c69eca374b8ddb2affcd5a87",
       "detail_file": "docs/limitations/ported-ux-feedback-limits.md",
       "rewritten_link_targets": 1,
       "anchors": [

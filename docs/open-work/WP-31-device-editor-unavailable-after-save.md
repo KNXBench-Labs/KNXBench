@@ -624,8 +624,8 @@ ride the synchronous journal transaction, and a failed write applies nothing.
   state), `a_path_unwritable_after_the_save_applies_nothing`
   (`PersistenceFailed`, memory, revision and file unchanged) and
   `another_project_opened_during_the_save_is_not_settled` (`OtherProject`,
-  nothing changed). With the old `settle_programming` restored, all three fail
-  at the five-second probe.
+  nothing changed). Reasoned, not measured: the old `settle_programming` held the
+  project lock while it waited, so the five-second probe would fail all three.
 - **Residuals.** A settlement that keeps losing the race to back-to-back Saves
   waits for each in turn; it is not bounded by a timer. Only the System-2 entry
   point is tested during a hold; the download and address-programming callers

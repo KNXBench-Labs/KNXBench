@@ -3690,7 +3690,7 @@ pub(crate) fn settle_programming(
             return SettleOutcome::OtherProject;
         }
         let mut stack = state.command_stack.lock().expect("state mutex poisoned");
-        // Busy only while a Save writes (`StorePath::lock_unless_saving`). Wait
+        // Busy only while a Save writes (the probe `lock_unless_saving` uses). Wait
         // for it with nothing held: taking the project under the path would
         // reverse the Save's lock order. The settlement is computed afresh after.
         let Some(path) = state.store_path.lock_if_free() else {

@@ -6,7 +6,7 @@
 .report-problem-type { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; font-size: 13px; }
 .report-problem-type > span { display: grid; gap: 2px; min-width: 0; }
 .report-problem-contents { display: grid; gap: 10px; }
-.report-problem-contents .settings-field select { width: 100%; }
+.report-problem-contents .settings-field select { width: 100%; max-width: var(--workspace-text-width, 24rem); }
 .report-problem-offers, .report-problem-sections, .report-problem-earlier ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .report-problem-offers > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; font-size: 13px; }
 .report-problem-offers > li > label, .report-problem-earlier label, .report-problem-consent { display: flex; align-items: flex-start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }

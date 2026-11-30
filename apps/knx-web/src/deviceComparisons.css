@@ -1,6 +1,6 @@
 /* P4 uses the existing engineering palette: quiet table, earned status, no new theme. */
 .comparison-transport { display: grid; gap: .35rem; max-width: 24rem; }
-.comparison-transport select { width: 100%; padding: .5rem; }
+.comparison-transport select { width: 100%; max-width: var(--workspace-text-width, 24rem); padding: .5rem; }
 .comparison-connection { overflow-wrap: anywhere; padding: .6rem; border: 1px solid var(--knx-border); border-radius: .35rem; }
 .search-panel.device-comparison-dialog {
   width: min(1100px, calc(100vw - 32px));
@@ -17,7 +17,7 @@
 .device-comparison-dialog progress { display: block; width: 100%; accent-color: var(--knx-accent); }
 .comparison-targets { max-height: 12rem; overflow-y: auto; padding-left: 1.5rem; }
 .comparison-gateway-label { display: grid; gap: 6px; max-width: 28rem; margin-block: 16px; }
-.comparison-gateway { min-width: 0; width: 100%; box-sizing: border-box; }
+.comparison-gateway { min-width: 0; width: 100%; max-width: var(--workspace-text-width, 24rem); box-sizing: border-box; }
 .comparison-results { list-style: none; padding: 0; max-height: 12rem; overflow-y: auto; }
 .comparison-results li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 6px; }
 .comparison-results li > button:first-child { text-align: left; overflow-wrap: anywhere; background: var(--knx-bg); color: var(--knx-foreground); border: 1px solid var(--knx-border); box-shadow: none; }

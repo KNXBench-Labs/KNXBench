@@ -806,7 +806,7 @@ main {
    in the flow (no overlay), so a scrolling table cannot clip it. */
 .tree-new-row:has(> .ga-picker) { flex-wrap: wrap; align-items: flex-start; }
 .ga-picker { display: grid; gap: 4px; flex: 1 1 16rem; min-width: 0; max-width: 100%; }
-.ga-picker > input { width: 100%; box-sizing: border-box; }
+.ga-picker > input { width: 100%; max-width: 32rem; box-sizing: border-box; }
 .ga-picker-list { list-style: none; margin: 0; padding: 4px; max-height: 16rem; overflow-y: auto;
   border: 1px solid var(--knx-border); border-radius: var(--knx-radius-input); background: var(--knx-surface); }
 .ga-picker-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; padding: 6px 8px;
@@ -995,7 +995,8 @@ main {
    move select would widen the whole card past the Properties pane. */
 .functions-list > li, .functions-members > li, .functions-details > label { min-width: 0; }
 .functions-panel select, .functions-panel input, .functions-panel textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
-.functions-move select, .functions-details input, .functions-details select, .functions-details textarea { width: 100%; }
+.functions-move select, .functions-details input, .functions-details select { width: 100%; max-width: var(--workspace-text-width, 24rem); }
+.functions-details textarea { width: 100%; }
 .parameter-conflict > button, .functions-notice > button { max-width: 100%; }
 /* Layout only: the role (secondary by default, danger for the conflict and
    draft-losing answers) comes from the shared "Controls" block. Only the width
@@ -2395,7 +2396,7 @@ main {
 .service-control-review label { display: grid; gap: 6px; min-width: 0; }
 .service-control-fields input,
 .service-control-fields select,
-.service-control-review input { width: 100%; min-width: 0; box-sizing: border-box; }
+.service-control-review input { width: 100%; max-width: var(--workspace-text-width, 24rem); min-width: 0; box-sizing: border-box; }
 .service-control-transport-hint,
 .service-control-connection { margin: 0; overflow-wrap: anywhere; }
 .service-control-panel > button { justify-self: start; }
@@ -2559,7 +2560,7 @@ main {
 .device-download-gateway legend { padding-inline: 4px; color: var(--knx-muted); font-size: 12px; }
 .device-download-gateway label { min-width: 0; }
 .device-download-gateway input,
-.device-download-gateway select { box-sizing: border-box; width: 100%; min-width: 0; }
+.device-download-gateway select { box-sizing: border-box; width: 100%; max-width: var(--workspace-text-width, 24rem); min-width: 0; }
 .device-download-gateway-status,
 .device-download-gateway-note,
 .device-download-gateway .bus-discovery-detail { grid-column: 1 / -1; margin: 0; font-size: 12px; overflow-wrap: anywhere; }
@@ -3458,7 +3459,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 .com-object-type-fields { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .com-object-functions { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .com-object-functions .inspector-description { margin: 0; }
-.com-object-functions select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.com-object-functions select { width: 100%; max-width: var(--workspace-text-width, 24rem); min-width: 0; box-sizing: border-box; }
 .navigation-section { flex: 0 1 auto; min-height: var(--knx-control-height); display: flex; flex-direction: column; }
 .navigation-section--grow:not([data-collapsed="true"]) { flex: 1 1 0; min-height: calc(72px + var(--knx-control-height)); }
 .navigation-section-content { min-height: 0; overflow: auto; }
@@ -3842,7 +3843,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 .ga-member-add { margin-top: 10px; min-width: 0; }
 .ga-member-form { display: grid; gap: 8px; max-width: 42rem; padding: 10px 12px; border: 1px solid var(--knx-border); border-radius: var(--knx-radius-card); }
 .ga-member-form label { display: grid; gap: 4px; min-width: 0; color: var(--knx-muted); font-size: 12px; }
-.ga-member-form select { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+.ga-member-form select { box-sizing: border-box; width: 100%; min-width: 0; max-width: var(--workspace-text-width, 24rem); }
 .ga-member-form p { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .ga-member-rule, .ga-member-dpt { color: var(--knx-muted); }
 .ga-member-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -3965,7 +3966,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 /* Communication table: view changes never reparent object editor state. */
 .com-table-panel { min-width: 0; }
 .com-table-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-.com-table-toolbar > input { flex: 1 1 220px; min-width: 0; max-width: 100%; }
+.com-table-toolbar > input { flex: 1 1 220px; min-width: 0; max-width: min(100%, 28rem); }
 .com-table-toolbar label { display: grid; gap: 4px; max-width: 100%; min-width: 0; color: var(--knx-muted); font-size: 0.82rem; }
 .com-table-toolbar select { min-width: 0; max-width: 230px; }
 .com-table-toolbar button { max-width: 100%; white-space: normal; }
@@ -4216,7 +4217,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
    listbox can overlay the fields below instead of stretching the flex row. */
 /* The label is a column flex box: the inherited .ga-picker flex-basis (16rem) would become the height. */
 .bus-compose-destination-picker { flex: 0 0 auto; display: grid; gap: 4px; position: relative; width: min(100%, var(--workspace-scalar-width)); min-width: 0; }
-.bus-compose-destination-picker > input { width: 100%; box-sizing: border-box; }
+.bus-compose-destination-picker > input { width: 100%; max-width: 32rem; box-sizing: border-box; }
 /* WP-47.1: the list overlays below and scrolls on its own — never the field. */
 .bus-compose-destination-picker .ga-picker-list { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; }
 .ga-send-action { margin: 12px 0 0; }
@@ -4311,7 +4312,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 /* ADR-0093 §5: the add-device wizard reuses the project wizard's shell. */
 .device-wizard-step { display: grid; gap: 10px; }
 /* Checkboxes keep their size: a nested dialog (legacy password) has a "Remember" row. */
-.device-wizard-step .settings-field select, .device-wizard-step .settings-field input:not([type="checkbox"]) { width: 100%; }
+.device-wizard-step .settings-field select, .device-wizard-step .settings-field input:not([type="checkbox"]) { width: 100%; max-width: var(--workspace-text-width, 24rem); }
 .device-wizard-product { margin: 0 0 10px; color: var(--knx-muted); font-size: 12px; overflow-wrap: anywhere; }
 .device-wizard-results { display: grid; gap: 4px; max-height: 18rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .device-wizard .device-wizard-result { display: grid; width: 100%; gap: 2px; padding: 6px 10px; border: 1px solid var(--knx-border); border-radius: 8px; background: transparent; box-shadow: none; color: var(--knx-foreground); text-align: left; }
@@ -4320,7 +4321,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 .device-wizard .device-wizard-result:hover:not(:disabled) { transform: none; box-shadow: none; border-color: var(--knx-accent); }
 .rename-workbench { display: contents; }
 .rename-name-field { min-width: 0; max-width: 100%; margin: 8px 0; }
-.rename-name-field input { min-width: 0; width: 100%; box-sizing: border-box; }
+.rename-name-field input { min-width: 0; width: 100%; max-width: var(--workspace-text-width, 24rem); box-sizing: border-box; }
 .rename-name-field .field-error { overflow-wrap: anywhere; }
 .rename-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .rename-dialog { align-self: flex-start; width: min(480px, calc(100vw - 32px)); }
@@ -4638,7 +4639,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 /* Monospace, like every other field in this application that holds a value
    rather than a sentence — and it makes a mistyped character in a password
    manager's paste visible as a wrong dot count rather than invisible. */
-.login-field input { width: 100%; font-family: var(--knx-font-mono); letter-spacing: 0.08em; }
+.login-field input { width: 100%; max-width: 24rem; font-family: var(--knx-font-mono); letter-spacing: 0.08em; }
 .login-error { margin: 0; }
 .login-submit { width: 100%; justify-content: center; }
 /* The app-wide `button:disabled` paints a disabled button in the surface
@@ -5527,7 +5528,7 @@ kbd { font: 11px var(--knx-font-body); color: var(--knx-muted); }
 .flow-export-dialog h2 { margin: 0 0 .8rem; font-size: 1.15rem; }
 .flow-export-dialog p { line-height: 1.45; overflow-wrap: anywhere; }
 .flow-export-dialog label { display: grid; gap: .4rem; margin-block: .8rem; }
-.flow-export-dialog select, .flow-export-dialog input[type="number"] { box-sizing: border-box; width: 100%; padding: .5rem; border: 1px solid var(--knx-border); border-radius: var(--knx-radius-input); color: var(--knx-foreground); background: var(--knx-surface); }
+.flow-export-dialog select, .flow-export-dialog input[type="number"] { box-sizing: border-box; width: 100%; max-width: var(--workspace-text-width, 24rem); padding: .5rem; border: 1px solid var(--knx-border); border-radius: var(--knx-radius-input); color: var(--knx-foreground); background: var(--knx-surface); }
 .flow-export-dialog .flow-export-consent { display: flex; align-items: flex-start; gap: .6rem; }
 .flow-export-dialog .flow-export-consent input { flex: 0 0 auto; width: 1rem; margin: .2rem 0 0; }
 .flow-export-preview { margin: .8rem 0; }

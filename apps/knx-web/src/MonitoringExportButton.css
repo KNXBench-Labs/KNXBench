@@ -12,7 +12,7 @@
 .monitoring-export-dialog .monitoring-export-privacy { font-weight: 600; }
 .monitoring-export-dialog .monitoring-export-options { display: flex; flex-wrap: wrap; gap: 1rem; }
 .monitoring-export-dialog .monitoring-export-options label { display: grid; gap: .4rem; flex: 1 1 12rem; min-width: 0; }
-.monitoring-export-dialog select { width: 100%; max-width: 100%; }
+.monitoring-export-dialog select { width: 100%; max-width: var(--workspace-text-width, 24rem); }
 .monitoring-export-dialog .monitoring-export-counts { overflow-x: auto; max-width: 100%; }
 .monitoring-export-dialog table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .monitoring-export-dialog th, .monitoring-export-dialog td { padding: .4rem; text-align: end; white-space: nowrap; border-bottom: 1px solid var(--knx-border); }

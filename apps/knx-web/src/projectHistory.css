@@ -24,7 +24,7 @@
 .project-history-stats dd { margin: 8px 0 0; font-family: var(--knx-font-mono); font-size: 1.3rem; overflow-wrap: anywhere; }
 .project-history-create { display: grid; gap: 7px; }
 .project-history-create > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.project-history-panel input { min-width: 0; width: 100%; box-sizing: border-box; }
+.project-history-panel input { min-width: 0; width: 100%; max-width: 32rem; box-sizing: border-box; }
 .project-history-create small { color: var(--knx-muted); line-height: 1.4; }
 .project-history-search { display: grid; gap: 7px; margin: 18px 0 10px; }
 .project-history-alternate { margin: 10px 0; min-width: 0; }

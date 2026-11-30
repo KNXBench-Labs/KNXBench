@@ -68,6 +68,6 @@
 .ga-new-in-range-address label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
 /* A radio, not a text field: the global input rules would make it a wide, padded box. */
 .ga-new-in-range-address input[type="radio"] { flex: 0 0 1rem; width: 1rem; height: 1rem; min-height: 1rem; margin: 0; padding: 0; }
-.ga-new-in-range-manual, .ga-new-in-range-name input { width: 100%; box-sizing: border-box; }
+.ga-new-in-range-manual, .ga-new-in-range-name input { width: 100%; max-width: 24rem; box-sizing: border-box; }
 .ga-new-in-range-name { display: grid; gap: 4px; margin: 0 0 12px; }
 .ga-new-in-range-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }

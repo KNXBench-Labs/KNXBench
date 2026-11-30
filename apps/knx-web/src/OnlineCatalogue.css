@@ -7,7 +7,7 @@
 .online-catalogue-search { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
 .online-catalogue-search label, .online-catalogue-account label { display: grid; gap: .35rem; min-width: 0; }
 .online-catalogue-search label:first-child { flex: 1 1 16rem; }
-.online-catalogue input, .online-catalogue select, .online-catalogue-account input, .online-catalogue-account select { box-sizing: border-box; min-width: 0; width: 100%; }
+.online-catalogue input, .online-catalogue select, .online-catalogue-account input, .online-catalogue-account select { box-sizing: border-box; min-width: 0; width: 100%; max-width: 32rem; }
 .online-catalogue-results { list-style: none; margin: 0; padding: 0; max-height: 24rem; overflow-y: auto; display: grid; gap: .35rem; }
 .online-catalogue-results li { min-width: 0; }
 .online-catalogue-results button { width: 100%; display: grid; gap: .2rem; text-align: start; }

@@ -113,11 +113,13 @@ async function tabTo(page: Page, dialog: Locator, target: Locator, options: { ba
 }
 
 /**
- * The palette that opened the wizard is gone, so no trigger survives: focus rests on the body, and one Tab
- * must reach a real page control (the page is no longer inert and nothing stays trapped).
+ * The palette that opened the wizard is gone, so focus returns to the surviving Commands button (not the
+ * body, where Chromium's next Tab would leave the page), and one Tab must reach a real page control (the
+ * page is no longer inert and nothing stays trapped).
  */
 async function expectKeyboardUsableAfterClose(page: Page) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".command-entry")).toBeFocused();
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.activeElement !== document.body && document.activeElement?.closest("[inert]") === null)).toBe(true);
 }

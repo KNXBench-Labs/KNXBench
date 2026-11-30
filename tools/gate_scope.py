@@ -29,7 +29,7 @@ WEB = 'apps/knx-web/'
 # Web inputs that every browser case consumes (server, build, runner or launch).
 WEB_GLOBAL = re.compile(
     r'apps/knx-web/(package\.json|package-lock\.json|vite[\w.-]*\.ts|vitest[\w.-]*\.ts'
-    r'|playwright\.config\.ts|browserTmp\.ts|tsconfig[\w.-]*\.json|index\.html|public/.*)$'
+    r'|playwright\.config\.ts|browserTmp\.ts|tsconfig[\w.-]*\.json|\.oxlintrc\.json|index\.html|public/.*)$'
     r'|tools/(browser_tmp\.(py|cjs|d\.cts)|run_web_gate\.py|web_gate_support\.py|browser_lanes\.py)$')
 # Web paths whose effect the static graph follows; any other web path selects
 # the complete gate (a new build config, an env file, a script).

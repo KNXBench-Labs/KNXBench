@@ -394,8 +394,8 @@ overflow or off-screen action button at 390px. New `missingNames.i18n.test.ts` (
 that de has exactly the en keys, none empty, none identical to en (except `stableId`), placeholders
 preserved, bar/tlh only known keys, and every key used in the wizard sources exists. No product bug
 found. Scope: the wizard has one dialog level, so Escape cancels the preview and closes it, and no
-separate confirm level exists. The palette that opened it closes too, so no trigger survives
-and the test checks that focus is not trapped; focus return to File is covered by `missing-names-q2.e2e.ts`
+separate confirm level exists. The palette that opened it closes too; since 51.5a focus returns to the
+Commands button and the test checks that; focus return to File is covered by `missing-names-q2.e2e.ts`
 (mouse entry). Mocked API only; no screen reader, no vertical-clipping check, bar/tlh fall back to English
 for the wizard texts.
 
@@ -533,7 +533,7 @@ server API and native write-before-publish apply) are published. 51.3a (web
 dialog and manual entry) and 51.3b (automatic opening, Later) are published and
 51.3c (Q17 read-only rule) is published; 51.3d (Q2 device-name display) is
 published on `main`. Work-branch slices 51.3e–51.3g and 51.4b–51.4q tick all 13
-acceptance-matrix rows with recorded evidence. Linting: `apps/knx-web` has no ESLint because `typescript-eslint` 8.74 requires TypeScript below 6.1 and the app uses TypeScript 7 (native); forcing it would be an incorrect resolution. Slice 51.5a instead adds Oxlint (`npm run lint`, `.oxlintrc.json`, gate stage `lint`; MIT, no TypeScript API needed): correctness rules, 0 findings on 1101 files. React-compiler rules (`set-state-in-effect`, `refs`, `globals`, `immutability`, `purity`, `use-memo`), `exhaustive-deps` (about 310 findings in deliberate patterns) and `no-control-regex` (intentional control-character validators) are off; nine real findings (unused variables/imports, one bare expression) were fixed without behaviour change. Type-aware lint rules stay unavailable until `typescript-eslint` supports TypeScript 7. 51.4q adds a browser test against the real isolated
+acceptance-matrix rows with recorded evidence. Linting: `apps/knx-web` has no ESLint because `typescript-eslint` 8.74 requires TypeScript below 6.1 and the app uses TypeScript 7 (native); forcing it would be an incorrect resolution. Slice 51.5a instead adds Oxlint (`npm run lint`, `.oxlintrc.json`, gate stage `lint`; MIT, no TypeScript API needed): correctness rules, 0 findings on 1101 files. React-compiler rules (`set-state-in-effect`, `refs`, `globals`, `immutability`, `purity`, `use-memo`), `exhaustive-deps` (about 310 findings in deliberate patterns) and `no-control-regex` (intentional control-character validators) are off; nine real findings (unused variables/imports, one bare expression) were fixed without behaviour change. Type-aware lint rules stay unavailable until `typescript-eslint` supports TypeScript 7. The lint config is a global web gate input (`gate_scope.py`). Slice 51.5a also fixes a product focus gap found by the 51.4l keyboard spec: the wizard is opened from the command palette, which closes with its command, so no trigger survived and focus fell to `body`; the wizard now returns focus to the always-present command entry button (`restoreFocusRef`). The 8 formerly red keyboard cases pass. 51.4q adds a browser test against the real isolated
 server (`missing-names.native.ts`): every proposal of the fictional Q9 project
 is overwritten with a typed name, applied, undone, redone, saved and reopened;
 the 5 native tests pass. 51.4p added the user guide section

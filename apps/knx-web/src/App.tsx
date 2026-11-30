@@ -465,6 +465,7 @@ function AppBody({ manifestVersion = packageVersion, session, editorReturn = fal
   const [navigationOpen, setNavigationOpen] = useState(true);
   const workbenchRef = useRef<HTMLElement>(null);
   const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const commandEntryRef = useRef<HTMLButtonElement>(null);
   useCrtInteractions(workbenchRef);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
@@ -1775,7 +1776,7 @@ function AppBody({ manifestVersion = packageVersion, session, editorReturn = fal
           <button onClick={redo} disabled={!tree?.can_redo} title={t("toolbar.redo")} aria-label={t("toolbar.redo")}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M16 4l5 5-5 5 M21 9h-10a6 6 0 000 12" /></svg><span className="sr-only">{t("toolbar.redo")}</span></button>
         </div>
         <button className="workbench-search" onClick={() => tree && setSearchOpen(true)} disabled={!tree}>{t("toolbar.search")}<kbd>Ctrl K</kbd></button>
-        <button className="command-entry" onClick={() => setPaletteOpen(true)}>{t("toolbar.commands")}</button>
+        <button ref={commandEntryRef} className="command-entry" onClick={() => setPaletteOpen(true)}>{t("toolbar.commands")}</button>
         <button ref={saveButtonRef} data-crt-surface="save" className="primary-action" onClick={saveProject} disabled={!tree}>{t("toolbar.save")}</button>
         <button onClick={() => requestHelpTopic(DEFAULT_HELP_TOPIC_ID)} title={t("toolbar.help")} aria-label={t("toolbar.help")}><QuestionIcon /></button>
       </header>
@@ -1917,7 +1918,7 @@ function AppBody({ manifestVersion = packageVersion, session, editorReturn = fal
       {tree && storedBusAccessOpen && <StoredBusAccessDialog onClose={() => setStoredBusAccessOpen(false)} />}
       {tree && historyOpen && <ProjectHistoryDialog tree={tree} onTreeUpdate={historyChanged} onClose={() => setHistoryOpen(false)} />}
       {tree && missingNamesOpen && <MissingNamesWizard tree={tree} onTreeUpdate={(next) => void handleTreeUpdate(next)}
-        onStale={missingNamesStale} later={missingNamesAutoOpened} onClose={() => setMissingNamesOpen(false)} />}
+        onStale={missingNamesStale} later={missingNamesAutoOpened} restoreFocusRef={commandEntryRef} onClose={() => setMissingNamesOpen(false)} />}
       {tree && pluginDataOpen && <PluginDataDialog tree={tree} deviceId={null} onTreeUpdate={handleTreeUpdate}
         onOpenHistory={openProjectHistory} onClose={() => setPluginDataOpen(false)} />}
       {nativeExportReviewed && <NativeExportDialog reviewed={nativeExportReviewed} current={tree} onClose={() => setNativeExportReviewed(null)} />}

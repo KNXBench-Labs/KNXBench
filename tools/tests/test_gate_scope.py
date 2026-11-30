@@ -211,6 +211,15 @@ class GateScopeTests(unittest.TestCase):
         self.assertIsNone(result.browser_specs)
         self.assertEqual(result.production_configs, list(gate_scope.PRODUCTION_CONFIGS))
 
+    def test_the_lint_config_is_a_known_global_web_input_not_a_complete_gate(self) -> None:
+        path = 'apps/knx-web/.oxlintrc.json'
+        (self.fixture.root / path).write_text('{}\n')
+        result = self.fixture.plan(path)
+        self.assertFalse(result.full)
+        self.assertNotIn('complete gate (no rule for this path)', result.reasons)
+        self.assertIsNone(result.browser_specs)  # global: every browser case
+        self.assertEqual(result.production_configs, [])  # lint never changes the bundle
+
     def test_missing_unknown_web_input_still_requires_the_complete_gate(self) -> None:
         path = 'apps/knx-web/scripts/missing.mjs'
         result = self.fixture.plan(path)

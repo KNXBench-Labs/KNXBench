@@ -11,7 +11,7 @@
  * `readOnly`; the wizard keeps scan and review but disables Preview and
  * Apply, and the server refuses both anyway.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import * as api from "../../api";
 import { useModalForeground } from "../../ModalForeground";
 import type { ProjectTree } from "../../bindings/ProjectTree";
@@ -136,6 +136,8 @@ export default function MissingNamesWizard(props: {
   onClose: () => void;
   /** Auto-opened: offer "Later" beside Close (the same dismissal). */
   later?: boolean;
+  /** Surviving focus target for when the opener vanished (the command palette closes with its command). */
+  restoreFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslate();
   const format = useGroupAddressFormat();
@@ -378,7 +380,7 @@ export default function MissingNamesWizard(props: {
   const groups = groupByKind(scan?.items ?? []);
   const from = discovery ? discovery.offset + 1 : 0;
   const to = discovery ? discovery.offset + (scan?.items.length ?? 0) : 0;
-  return <Overlay className="missing-names-panel" labelledBy="missing-names-title" onClose={busy ? () => {} : props.onClose}>
+  return <Overlay className="missing-names-panel" labelledBy="missing-names-title" restoreFocusRef={props.restoreFocusRef} onClose={busy ? () => {} : props.onClose}>
     <header className="missing-names-heading" ref={headingRef}>
       <h2 id="missing-names-title">{t("missingNames.title")}</h2>
       <p>{t("missingNames.subtitle")}</p>

@@ -195,25 +195,77 @@ async fn device_disconnect_reports_occupied_busy() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn negative_confirm_aborts_scan_and_keeps_completed_results() {
+async fn negative_confirm_mid_scan_is_vacant_and_keeps_the_link() {
     let devices = vec![(10, Device::Answers(0x07b0)), (11, Device::Absent)];
     let (result, closed, wire) = run_scan(&range(10, 12), devices, 1).await;
-    let Err(ScanError::Transport { source, completed }) = result else {
-        panic!("negative L_Data.con must surface as a transport failure: {result:?}");
-    };
-    assert!(source.to_string().contains("negative"), "{source}");
     assert_eq!(
-        completed,
-        [(
-            ia(10),
-            ProbeOutcome::Occupied {
-                mask_version: Some(0x07b0)
-            }
-        )]
+        result.unwrap(),
+        [
+            (
+                ia(10),
+                ProbeOutcome::Occupied {
+                    mask_version: Some(0x07b0)
+                }
+            ),
+            (ia(11), ProbeOutcome::Vacant),
+            (ia(12), ProbeOutcome::OccupiedSilent)
+        ]
     );
-    assert!(closed.is_err(), "the link closed itself before disconnect");
-    // The refused T_Connect is the last frame: nothing reaches 1.1.11 or 1.1.12 afterwards.
-    assert_eq!(destinations(&wire), [0x110a, 0x110a, 0x110a, 0x110b]);
+    closed.expect("the link stayed open until the explicit disconnect");
+    // The vacant address still gets its full probe, and the scan goes on to 1.1.12.
+    assert_eq!(
+        destinations(&wire),
+        [0x110a, 0x110a, 0x110a, 0x110b, 0x110b, 0x110b, 0x110c, 0x110c, 0x110c]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn scan_probe_negative_confirm_without_complete_echo_still_closes() {
+    let (client, mut peer) = setup(TpuartMode::Active).await;
+    let mut events = client.subscribe();
+    let (sent, ()) = tokio::join!(
+        ScanTransport::send_frame(&client, destination(), Tpci::UnnumberedData, service()),
+        async {
+            bytes(&mut peer, WIRE).await;
+            // No echo: the negative con cannot be tied to this request.
+            peer.write_all(&[NEGATIVE]).await.unwrap();
+            bytes(&mut peer, &[1]).await;
+            peer.write_all(&[3]).await.unwrap();
+        }
+    );
+    assert!(sent.unwrap_err().to_string().contains("negative"));
+    assert_eq!(events.recv().await.unwrap(), TunnelEvent::Closed);
+}
+
+#[tokio::test(start_paused = true)]
+async fn scan_probe_negative_confirm_after_echo_is_published_as_error_con() {
+    let (client, mut peer) = setup(TpuartMode::Active).await;
+    let mut events = client.subscribe();
+    let (sent, ()) = tokio::join!(
+        ScanTransport::send_frame(&client, destination(), Tpci::UnnumberedData, service()),
+        async {
+            bytes(&mut peer, WIRE).await;
+            peer.write_all(TP).await.unwrap();
+            peer.write_all(&[NEGATIVE]).await.unwrap();
+        }
+    );
+    sent.expect("a scan probe reports a negative con instead of failing");
+    let TunnelEvent::Telegram(_echo) = events.recv().await.unwrap() else {
+        panic!("echo first");
+    };
+    let TunnelEvent::Telegram(con) = events.recv().await.unwrap() else {
+        panic!("then the republished confirmation");
+    };
+    assert_eq!(con.kind, LDataMessageKind::Confirmation { error: true });
+    // The public write path on the same link still fails closed on a negative con.
+    let (sent, ()) = tokio::join!(client.send(destination(), service()), async {
+        bytes(&mut peer, WIRE).await;
+        peer.write_all(TP).await.unwrap();
+        peer.write_all(&[NEGATIVE]).await.unwrap();
+        bytes(&mut peer, &[1]).await;
+        peer.write_all(&[3]).await.unwrap();
+    });
+    assert!(sent.unwrap_err().to_string().contains("negative"));
 }
 
 #[tokio::test(start_paused = true)]
@@ -325,7 +377,6 @@ async fn whole_scan_transmits_only_connect_disconnect_and_descriptor_read() {
 }
 
 #[tokio::test(start_paused = true)]
-#[ignore = "TPUART closes the link on a negative L_Data.con, so a vacant address aborts the scan"]
 async fn vacant_address_reports_vacant_and_scan_continues() {
     let devices = vec![(11, Device::Absent)];
     let (result, closed, _) = run_scan(&range(10, 12), devices, 2).await;

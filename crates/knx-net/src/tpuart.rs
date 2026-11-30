@@ -65,9 +65,32 @@ impl Default for Timing {
     }
 }
 
+/// What a request's sender does with a negative L_Data.con (0x0b: nobody acknowledged).
+///
+/// A normal write must not pretend success, and the old fail-closed behaviour stays:
+/// the link closes. A scan probe asks the opposite question: "is anybody there?", and
+/// "nobody acknowledged" is the expected answer for every vacant address of a line.
+/// Closing the link there would abort the scan at its first gap. So only requests the
+/// `ScanTransport` path submits report it as an outcome instead of a terminal error.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OnNegative {
+    /// Terminal error that closes the link (the public `send`/`send_frame` path).
+    Close,
+    /// Report [`Confirm::Negative`] and keep the link open (scan probes only).
+    Report,
+}
+
+/// A transmission the transceiver confirmed after its complete matching echo.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Confirm {
+    Positive,
+    Negative,
+}
+
 struct Request {
     wire: Vec<u8>,
-    reply: oneshot::Sender<Result<(), BusError>>,
+    on_negative: OnNegative,
+    reply: oneshot::Sender<Result<Confirm, BusError>>,
 }
 
 struct Events {
@@ -243,6 +266,23 @@ impl TpuartClient {
         transport: Tpci,
         service: ApplicationService,
     ) -> Result<(), BusError> {
+        match self
+            .submit(destination, transport, service, OnNegative::Close)
+            .await?
+        {
+            Confirm::Positive => Ok(()),
+            // Unreachable by construction: `Close` turns a negative con into an error.
+            Confirm::Negative => Err(protocol("negative L_Data.con; not acknowledged")),
+        }
+    }
+
+    async fn submit(
+        &self,
+        destination: Destination,
+        transport: Tpci,
+        service: ApplicationService,
+        on_negative: OnNegative,
+    ) -> Result<Confirm, BusError> {
         if self.mode == TpuartMode::BusMonitor {
             return Err(protocol("passive bus monitor cannot send"));
         }
@@ -268,7 +308,11 @@ impl TpuartClient {
         let (reply, result) = oneshot::channel();
         let wait = async {
             self.requests
-                .send(Request { wire, reply })
+                .send(Request {
+                    wire,
+                    on_negative,
+                    reply,
+                })
                 .await
                 .map_err(|_| self.closed_error())?;
             result.await.map_err(|_| self.closed_error())?
@@ -334,17 +378,23 @@ impl ScanTransport for TpuartClient {
         service: ApplicationService,
     ) -> Result<(), BusError> {
         // NCN5130 folds L_Data.con into the send result instead of an event. Probes read
-        // the connect confirm as an event (a positive one is their OccupiedSilent
-        // evidence), so republish the confirmed request the way a tunnel delivers it.
+        // the connect confirm as an event (positive: OccupiedSilent evidence; negative:
+        // Vacant evidence), so republish the confirmed request the way a tunnel delivers
+        // it. Only this path tolerates a negative con (see `OnNegative`); it still needs
+        // the complete matching echo first, exactly like a positive one.
+        let confirm = self
+            .submit(destination, transport, service.clone(), OnNegative::Report)
+            .await?;
         let confirmed = LDataFrame {
-            kind: LDataMessageKind::Confirmation { error: false },
+            kind: LDataMessageKind::Confirmation {
+                error: confirm == Confirm::Negative,
+            },
             source: self.source,
             destination,
             transport,
-            service: service.clone(),
+            service,
             control: None,
         };
-        self.send_frame(destination, transport, service).await?;
         let _ = self
             .events
             .lock()
@@ -498,7 +548,7 @@ impl<W: AsyncWrite + Unpin> Link<W> {
         }
         Ok(())
     }
-    async fn transmit(&mut self, request: &mut Request) -> Result<(), BusError> {
+    async fn transmit(&mut self, request: &mut Request) -> Result<Confirm, BusError> {
         // Detect queued/unsolicited confirmations before beginning another request.
         while let Ok(service) = self.incoming.try_recv() {
             self.background(service?)?;
@@ -519,8 +569,9 @@ impl<W: AsyncWrite + Unpin> Link<W> {
             tokio::select! {
                 _ = request.reply.closed() => return Err(protocol("send cancelled; delivery is uncertain")),
                 service = self.next() => match service? {
-                    Service::Confirmation(true) if echoed => return Ok(()),
+                    Service::Confirmation(true) if echoed => return Ok(Confirm::Positive),
                     Service::Confirmation(true) => return Err(protocol("positive L_Data.con without complete matching transmission echo; delivery is uncertain")),
+                    Service::Confirmation(false) if echoed && request.on_negative == OnNegative::Report => return Ok(Confirm::Negative),
                     Service::Confirmation(false) => return Err(protocol("negative L_Data.con; not acknowledged")),
                     Service::Telegram(frame, tp) => {
                         echoed |= codec::matches_echo(&expected_echo, &tp);

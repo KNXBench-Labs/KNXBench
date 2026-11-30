@@ -1,4 +1,6 @@
 # Restart snapshot — open tracks (observed 2026-11-30)
+## WP-26b serial read-only bus management (ACTIVE; owner WebUI main session; observed 2026-11-30 23:50)
+Slice 1 on origin/main: `knx bus scan --serial <tty> --source <addr>` over TP-UART, simulator-tested only (read-only, exclusion list enforced). Next: one live read on the ESP32-C6 adapter after preflight (fuser, locks, private target); no hardware evidence yet, no writes.
 ## WP-52 Windows Docker storage guidance (PARKED; owner WebUI main session; observed 2026-11-30 14:40)
 - Stages 52.1/52.2 delivered as docs only (guide storage advice, guarded migration, `docs/research/wp52-docker-storage-sqlite.md`); 52.3 Windows runtime validation NOT run, procedure unverified. Next: owner authorises a Windows/Docker validation environment. No bus/hardware/release/deploy.
 ## WP-05 parameter layout fidelity (PARKED; owner WebUI; observed 2026-11-30 08:41)

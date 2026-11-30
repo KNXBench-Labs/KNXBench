@@ -22,7 +22,7 @@ only attribute presence is reported here):
 
 ## Finding
 
-- No verifiable source exists for installation names. Nothing in the format could seed one.
+- No verifiable source for installation names was found: none in any known schema table (11, 21, 23) and none in the samples. The samples are demo exports and may not be representative, so an empty `Installation@Name` there does not prove it is always empty.
 - `ProjectInformation@Comment` is a free-text note whose meaning as a name or description of
   the project is not documented, and every observed value is empty. Proposing it as a name
   would be a guess, so the importer keeps retaining it unmodelled (no loss: it is exported
@@ -31,5 +31,5 @@ only attribute presence is reported here):
 ## Decision
 
 Project and installation names stay manual in the wizard. No domain field, migration,
-importer change or recipe is added (WP-51 part 2 is dropped). Revisit only if a public
+importer change or recipe is added (the WP-51 domain-field/migration/importer/recipe part is dropped). Revisit only if a public
 source or a non-empty real-world `Comment` sample shows a stable naming convention.

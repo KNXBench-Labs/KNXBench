@@ -585,4 +585,4 @@ Report a genuine scope blocker rather than inventing source evidence or silently
 
 ## Project/installation name source (2026-11-30)
 
-Researched in `docs/research/2026-11-30-project-installation-name-source.md`: no verifiable source (`ProjectInformation@Comment` is empty or absent in all samples, installations have no description attribute). Both names stay manual; no domain field, migration or importer change.
+Researched in `docs/research/2026-11-30-project-installation-name-source.md`: no verifiable source (`ProjectInformation@Comment` is empty or absent in all samples, installations have no description attribute). Both names stay manual; no domain field, migration, importer change or recipe (the optional name-source part is dropped).

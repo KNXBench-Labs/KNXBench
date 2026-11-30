@@ -6,6 +6,17 @@ This dossier preserves the technical detail and dated history. Earlier
 headings, failures and lifting conditions are historical where later
 updates supersede them; they are not new work assignments.
 
+## Serial line scan, simulator slice (30 November 2026)
+
+`knx bus scan --serial <tty> --source <area.line.device>` (WP-26b slice 1) runs
+the unchanged line scan over the TP-UART in Active mode and always disconnects
+afterwards. Only simulator tests back it; there is no hardware evidence yet.
+Unverified on hardware: Active-mode auto-ACK of the device replies during a
+scan. The scan sends no T_ACK after a device descriptor response. A negative
+L_Data.con (nobody acknowledged) is vacant evidence for scan probes only; the
+write/send path still closes the link on it. The superseded sentence below that
+scans are unsupported over serial applies to the 4 November state.
+
 ## USB/serial source update (4 November 2026)
 
 The shared server session and Web UI now implement explicit Linux USB/serial

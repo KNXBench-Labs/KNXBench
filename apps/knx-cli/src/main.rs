@@ -116,7 +116,8 @@ const USAGE: &str = "usage: knx import <file.knxproj> [--store <path.knxdb> [--r
      \x20         (--multicast-group joins that IPv4 multicast address instead of the\n\
      \x20         standard 224.0.23.12, port fixed at 3671 either way — Routing v01.05.02 AS\n\
      \x20         §2.3.1; omitted, both route-monitor and route-send join the standard group)\n\
-     \x20     knx bus scan --gateway <host:port> (--line <area.line> | --device <area.line.device>)\n\
+     \x20     knx bus scan (--gateway <host:port> | --serial <tty> --source <area.line.device>)\n\
+     \x20                  (--line <area.line> | --device <area.line.device>)\n\
      \x20                  [--range <first>-<last>] [--exclude <addr>[,<addr>...]]...\n\
      \x20                  [--tunnel-transport <udp|tcp>]\n\
      \x20                  [--timeout-ms <n>] [--pause-ms <n>] [--project <path.knxdb>] [--dry-run]\n\
@@ -128,7 +129,9 @@ const USAGE: &str = "usage: knx import <file.knxproj> [--store <path.knxdb> [--r
      \x20         sent; --project prints a comparison, never writes it back; --dry-run prints the\n\
      \x20         candidate count, first/last candidate and excluded list, then exits without\n\
      \x20         opening a connection; --tunnel-transport defaults to udp; tcp never falls back\n\
-     \x20         to udp. Scans require device evidence, not just a TCP socket send; no serial)\n\
+     \x20         to udp. Scans require device evidence, not just a TCP socket send; --serial\n\
+     \x20         opens a TP-UART in Active mode as --source, excludes --gateway and\n\
+     \x20         --tunnel-transport, and always closes the port afterwards; simulator-tested only)\n\
      \x20     knx device download <area.line.device> --project <path.knxdb> [--product-db <path>]\n\
      \x20                  [--tunnel-transport <udp|tcp>]\n\
      \x20         (source builds: defaults to udp; tcp never falls back to udp; refused in plan-only mode)\n\
@@ -4900,13 +4903,6 @@ fn run_bus_scan(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let gateway = match bus_transport::parse_gateway(&parsed.gateway) {
-        Ok(g) => g,
-        Err(error) => {
-            eprintln!("{error}");
-            return ExitCode::FAILURE;
-        }
-    };
     // Plan and policy are fully built — including the malformed-`--exclude`
     // and cross-line `--range` checks — before a socket is ever opened.
     // `parse_scan_args` already guaranteed exactly one of `--line` and
@@ -4961,33 +4957,135 @@ fn run_bus_scan(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    runtime.block_on(run_bus_scan_async(
-        gateway,
-        parsed.tunnel_transport,
-        plan,
+    let report = ScanReport {
         policy,
         range,
         excluded,
         excluded_count,
         project_addresses,
-    ))
+    };
+    match parsed.endpoint {
+        bus_transport::BusEndpoint::Gateway { gateway, transport } => {
+            runtime.block_on(run_bus_scan_async(gateway, transport, plan, report))
+        }
+        endpoint @ bus_transport::BusEndpoint::Serial { .. } => {
+            runtime.block_on(run_bus_scan_serial(endpoint, plan, report))
+        }
+    }
 }
 
-/// Opens a tunnel, runs [`knx_net::scan_line`], and prints results as they
-/// arrive, then a summary, then (with `--project`) a comparison. Per-address
-/// round trip is [`scan::round_trip`] applied to the wall-clock gap between
-/// successive `progress` calls — see that function's doc comment for
-/// exactly what it derives and the one precondition it assumes.
-#[allow(clippy::too_many_arguments)]
-async fn run_bus_scan_async(
-    gateway: std::net::SocketAddrV4,
-    transport: knx_net::TunnelTransport,
-    plan: knx_core::scan::ScanPlan,
+/// What `knx bus scan` needs after the probes: policy, plan bounds and the optional project.
+struct ScanReport {
     policy: knx_net::ProbePolicy,
     range: scan::ScannedRange,
     excluded: std::collections::HashSet<knx_core::IndividualAddress>,
     excluded_count: usize,
     project_addresses: Option<Vec<knx_core::IndividualAddress>>,
+}
+
+/// Runs [`knx_net::scan_line`] over any scan transport, printing each outcome as it arrives.
+/// Per-address round trip is [`scan::round_trip`] applied to the wall-clock gap between
+/// successive `progress` calls; see that function for what it derives.
+async fn probe_and_print(
+    link: &impl knx_net::ScanTransport,
+    plan: &knx_core::scan::ScanPlan,
+    policy: &knx_net::ProbePolicy,
+) -> (
+    Result<Vec<(knx_core::IndividualAddress, knx_net::ProbeOutcome)>, knx_net::ScanError>,
+    std::time::Duration,
+) {
+    let start = std::time::Instant::now();
+    let mut last_instant = start;
+    let mut last_outcome: Option<knx_net::ProbeOutcome> = None;
+    let pause = policy.inter_probe_pause();
+    let result = knx_net::scan_line(link, plan, policy, |addr, outcome| {
+        let now = std::time::Instant::now();
+        let elapsed = now.duration_since(last_instant);
+        let round_trip = scan::round_trip(elapsed, pause, last_outcome);
+        println!("{}", scan::format_probe_line(addr, outcome, round_trip));
+        last_instant = now;
+        last_outcome = Some(outcome);
+    })
+    .await;
+    (result, start.elapsed())
+}
+
+/// Prints the summary and optional project comparison; `ok` is false after a transport failure.
+fn finish_bus_scan(
+    results: &[(knx_core::IndividualAddress, knx_net::ProbeOutcome)],
+    ok: bool,
+    elapsed: std::time::Duration,
+    report: &ScanReport,
+) -> ExitCode {
+    let summary = scan::summarize(results, report.excluded_count);
+    println!(
+        "{}",
+        scan::format_summary(&summary, elapsed, &report.policy)
+    );
+    if let Some(project_addresses) = &report.project_addresses {
+        let comparison =
+            scan::compare_with_project(&report.range, results, &report.excluded, project_addresses);
+        println!("{}", scan::format_project_comparison(&comparison));
+    }
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// `knx bus scan --serial`: opens the TP-UART in Active mode (a scan needs the transceiver to
+/// acknowledge the replies addressed to `--source`), runs the same read-only `scan_line` and
+/// always disconnects, on success and on every error, because a serial disconnect also resets
+/// the transceiver's auto-ACK state. Only `ScanTransport` is used; no write path is reachable.
+async fn run_bus_scan_serial(
+    endpoint: bus_transport::BusEndpoint,
+    plan: knx_core::scan::ScanPlan,
+    report: ScanReport,
+) -> ExitCode {
+    let client = match endpoint.connect(knx_net::TpuartMode::Active).await {
+        Ok(bus_transport::BusLink::Serial(client)) => client,
+        Ok(bus_transport::BusLink::Ip(_)) => unreachable!("a serial endpoint opens a TP-UART"),
+        Err(e) => {
+            eprintln!("could not open {endpoint}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    eprintln!(
+        "opened {endpoint} as {}. scanning {} candidate address(es)...",
+        client.assigned_address(),
+        plan.addresses().len()
+    );
+    let (scan_result, elapsed) = probe_and_print(&client, &plan, &report.policy).await;
+    let cleanup = client.disconnect().await;
+    let mut cleanup_ok = true;
+    if let Err(e) = cleanup {
+        eprintln!("disconnect: {e}; auto-ACK state unknown");
+        cleanup_ok = false;
+    }
+    match scan_result {
+        Ok(results) => finish_bus_scan(&results, cleanup_ok, elapsed, &report),
+        Err(knx_net::ScanError::Transport { source, completed }) => {
+            eprintln!(
+                "scan transport failed after {} address(es): {source}",
+                completed.len()
+            );
+            finish_bus_scan(&completed, false, elapsed, &report)
+        }
+        Err(knx_net::ScanError::Plan(e)) => {
+            eprintln!("scan plan is not safe to run: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Opens a tunnel, runs [`probe_and_print`], then prints a summary and (with `--project`)
+/// a comparison.
+async fn run_bus_scan_async(
+    gateway: std::net::SocketAddrV4,
+    transport: knx_net::TunnelTransport,
+    plan: knx_core::scan::ScanPlan,
+    report: ScanReport,
 ) -> ExitCode {
     use knx_net::BusConnection;
     let client = crate::diagnostic_bundle_cli::tapped(
@@ -5009,20 +5107,7 @@ async fn run_bus_scan_async(
         plan.addresses().len()
     );
 
-    let start = std::time::Instant::now();
-    let mut last_instant = start;
-    let mut last_outcome: Option<knx_net::ProbeOutcome> = None;
-    let pause = policy.inter_probe_pause();
-    let scan_result = knx_net::scan_line(&tunnel, &plan, &policy, |addr, outcome| {
-        let now = std::time::Instant::now();
-        let elapsed = now.duration_since(last_instant);
-        let round_trip = scan::round_trip(elapsed, pause, last_outcome);
-        println!("{}", scan::format_probe_line(addr, outcome, round_trip));
-        last_instant = now;
-        last_outcome = Some(outcome);
-    })
-    .await;
-    let elapsed_total = start.elapsed();
+    let (scan_result, elapsed_total) = probe_and_print(&tunnel, &plan, &report.policy).await;
 
     // Sample before consuming the tunnel; skips during disconnect are not included.
     let skipped =
@@ -5051,20 +5136,7 @@ async fn run_bus_scan_async(
         eprintln!("disconnect: {e}");
     }
 
-    let summary = scan::summarize(&results, excluded_count);
-    println!("{}", scan::format_summary(&summary, elapsed_total, &policy));
-
-    if let Some(project_addresses) = project_addresses {
-        let comparison =
-            scan::compare_with_project(&range, &results, &excluded, &project_addresses);
-        println!("{}", scan::format_project_comparison(&comparison));
-    }
-
-    if scan_ok {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    }
+    finish_bus_scan(&results, scan_ok, elapsed_total, &report)
 }
 
 /// Loads every device's individual address from a stored project, for

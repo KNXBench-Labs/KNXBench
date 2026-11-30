@@ -412,7 +412,11 @@ fn scan_invalid_transport_targets_and_dry_runs_open_neither_transport() {
         ),
         (
             vec!["--tunnel-transport", "tcp", "--serial", "absent-serial"],
-            "unrecognized argument: --serial",
+            "--tunnel-transport is only valid with --gateway",
+        ),
+        (
+            vec!["--serial", "absent-serial", "--source", "1.1.250"],
+            "--gateway and --serial are mutually exclusive",
         ),
         (
             vec!["--tunnel-transport", "tcp", "--exclude", "broken"],

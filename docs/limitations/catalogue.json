@@ -1684,7 +1684,7 @@
       "number": 62,
       "title": "Group Monitor evidence",
       "topic": "Bus diagnostics and DPT",
-      "summary": "The single-session, client-filtered GUI adds explicit Linux TP-UART since Alpha 20. One C6 USB-Serial 1.0.8 has bounded normal receive and one-bit group-transmit witnesses; actuator state, bridge error/parity forwarding and broader payload/device/routing/history scenarios remain unverified. The explicit bounded by-id candidate list ships in Alpha 20; metadata is not a complete USB census or KNX compatibility, availability or permission evidence.",
+      "summary": "The single-session, client-filtered GUI adds explicit Linux TP-UART since Alpha 20. One C6 USB-Serial 1.0.8 has bounded normal receive and one-bit group-transmit witnesses; actuator state, bridge error/parity forwarding and broader payload/device/routing/history scenarios remain unverified. The explicit bounded by-id candidate list ships in Alpha 20; metadata is not a complete USB census or KNX compatibility, availability or permission evidence. Serial line scan (`knx bus scan --serial`, [WP-26b](open-work/WP-26b-serial-bus-management-readonly.md)) is simulator-tested only: no hardware evidence yet. Active-mode auto-ACK of the device replies during a scan is unverified on hardware, and the scan sends no T_ACK after a device descriptor response. A negative L_Data.con counts as vacant evidence only for scan probes; writes still fail closed on it.",
       "file": "KL-062-group-monitor-evidence.md",
       "ledger_ids": [
         "KL-62"

@@ -9,7 +9,7 @@ including the delivered WP-37 and WP-49, are in the
 
 | ID | Task | Status | Details |
 | --- | --- | --- | --- |
-| WP-26b | Serial (TP-UART) read-only bus management: scan and identity reads | Open, not started: simulator tests first, then exactly one live read after owner naming of role and operation. Every write is forbidden without an owner naming device and operation. | [WP-26b](open-work/WP-26b-serial-bus-management-readonly.md) |
+| WP-26b | Serial (TP-UART) read-only bus management: scan and identity reads | Slice 1 (simulator) delivered: `knx bus scan --serial`; live read pending: exactly one live read after owner naming of role and operation. Every write is forbidden without an owner naming device and operation. | [WP-26b](open-work/WP-26b-serial-bus-management-readonly.md) |
 | WP-53 | KNX USB HID transport (research only) | Open, evidence-gated: primary-source research only; no code and no support claim. No HID adapter is available. | [WP-53](open-work/WP-53-knx-usb-hid-transport.md) |
 | WP-54 | FT1.2 serial transport (research only) | Open, evidence-gated: primary-source research only; no code and no support claim. | [WP-54](open-work/WP-54-ft12-serial-transport.md) |
 | WP-52 | Windows Docker storage guidance and safe migration | Partial: stages 52.1 and 52.2 delivered (storage advice and migration procedure in the Windows guide, official-source note). Open: 52.3 runtime validation on Windows is not run, so the procedure is unverified. | [WP-52](open-work/WP-52-windows-docker-storage-guidance.md) |

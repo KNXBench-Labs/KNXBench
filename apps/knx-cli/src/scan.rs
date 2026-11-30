@@ -14,7 +14,9 @@ use std::time::Duration;
 use knx_core::scan::{ScanPlan, ScanPlanBuilder};
 use knx_core::IndividualAddress;
 pub use knx_net::{compare_with_project, ProjectComparison, ScannedRange};
-use knx_net::{ProbeOutcome, ProbePolicy, TunnelTransport};
+use knx_net::{ProbeOutcome, ProbePolicy};
+
+use crate::bus_transport::{BusEndpoint, EndpointArgs};
 
 /// Raw `knx bus scan` arguments, one field per flag, unvalidated. Kept
 /// separate from the validated forms below (`ScannedRange`, `ScanPlan`,
@@ -22,8 +24,9 @@ use knx_net::{ProbeOutcome, ProbePolicy, TunnelTransport};
 /// "what the user typed" from "what it means".
 #[derive(Debug)]
 pub struct ScanArgs {
-    pub gateway: String,
-    pub tunnel_transport: TunnelTransport,
+    /// `--gateway` (with optional `--tunnel-transport`) or `--serial` with `--source`:
+    /// exactly one, validated before `--dry-run` so a typo never reaches a port.
+    pub endpoint: BusEndpoint,
     /// `--line <area.line>`: which line to scan. Exactly one of `line` and
     /// `device` is set — `parse_scan_args` enforces it, so a later
     /// consumer can match on them without a third "neither" case.
@@ -43,13 +46,12 @@ pub struct ScanArgs {
     pub dry_run: bool,
 }
 
-/// Parses `knx bus scan`'s flags. Unknown flags, a missing `--gateway`,
+/// Parses `knx bus scan`'s flags. Unknown flags, neither or both of `--gateway`/`--serial`,
 /// and giving neither or both of `--line`/`--device` are errors; everything
 /// else is deferred to [`build_scan_plan`]/[`build_single_device_plan`]/
 /// [`build_probe_policy`], which do the actual validation.
 pub fn parse_scan_args(args: &[String]) -> Result<ScanArgs, String> {
-    let mut gateway = None;
-    let mut tunnel_transport = None;
+    let mut endpoint = EndpointArgs::default();
     let mut line = None;
     let mut device = None;
     let mut range = None;
@@ -61,12 +63,8 @@ pub fn parse_scan_args(args: &[String]) -> Result<ScanArgs, String> {
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--gateway" => {
-                gateway = Some(crate::take_value(args, i + 1, "--gateway")?);
-                i += 2;
-            }
-            "--tunnel-transport" => {
-                crate::bus_transport::take_tunnel_transport(&mut tunnel_transport, args, i)?;
+            "--gateway" | "--tunnel-transport" | "--serial" | "--source" => {
+                endpoint.take(args, i)?;
                 i += 2;
             }
             "--line" => {
@@ -131,8 +129,7 @@ pub fn parse_scan_args(args: &[String]) -> Result<ScanArgs, String> {
         );
     }
     Ok(ScanArgs {
-        gateway: gateway.ok_or_else(|| "--gateway is required".to_string())?,
-        tunnel_transport: tunnel_transport.unwrap_or(TunnelTransport::Udp),
+        endpoint: endpoint.finish()?,
         line,
         device,
         range,
@@ -537,6 +534,7 @@ pub fn format_project_comparison(cmp: &ProjectComparison) -> String {
 mod tests {
     use super::*;
     use knx_core::EXCLUDED_INDIVIDUAL_ADDRESSES;
+    use knx_net::TunnelTransport;
 
     fn addr(area: u8, line: u8, device: u8) -> IndividualAddress {
         IndividualAddress::new(area, line, device).unwrap()
@@ -568,7 +566,11 @@ mod tests {
             "--dry-run",
         ]))
         .unwrap();
-        assert_eq!(parsed.gateway, "192.0.2.1:3671");
+        assert!(matches!(
+            parsed.endpoint,
+            BusEndpoint::Gateway { gateway, transport: TunnelTransport::Udp }
+                if gateway.to_string() == "192.0.2.1:3671"
+        ));
         assert_eq!(parsed.line.as_deref(), Some("1.1"));
         assert_eq!(parsed.device, None);
         assert_eq!(parsed.range.as_deref(), Some("1.1.2-1.1.9"));
@@ -593,10 +595,12 @@ mod tests {
                 let mut input = vec!["--gateway", "192.0.2.1:3671"];
                 input.extend(target);
                 input.extend(flags.iter().copied());
-                assert_eq!(
-                    parse_scan_args(&args(&input)).unwrap().tunnel_transport,
-                    expected
-                );
+                let BusEndpoint::Gateway { transport, .. } =
+                    parse_scan_args(&args(&input)).unwrap().endpoint
+                else {
+                    panic!("--gateway selects the IP endpoint");
+                };
+                assert_eq!(transport, expected);
             }
         }
     }
@@ -654,6 +658,71 @@ mod tests {
     fn missing_gateway_is_an_error() {
         let err = parse_scan_args(&args(&["--line", "1.1"])).unwrap_err();
         assert!(err.contains("--gateway"));
+    }
+
+    #[test]
+    fn serial_with_source_selects_the_serial_endpoint() {
+        let parsed = parse_scan_args(&args(&[
+            "--serial",
+            "/dev/ttyTEST0",
+            "--source",
+            "1.1.250",
+            "--line",
+            "1.1",
+            "--dry-run",
+        ]))
+        .unwrap();
+        assert!(parsed.dry_run);
+        let BusEndpoint::Serial { path, source } = parsed.endpoint else {
+            panic!("--serial selects the TP-UART endpoint");
+        };
+        assert_eq!(path, "/dev/ttyTEST0");
+        assert_eq!(source, addr(1, 1, 250));
+    }
+
+    #[test]
+    fn serial_endpoint_rules_are_enforced_before_any_io() {
+        let target = ["--line", "1.1"];
+        for (flags, needle) in [
+            (
+                vec![
+                    "--serial",
+                    "/dev/ttyTEST0",
+                    "--source",
+                    "1.1.250",
+                    "--gateway",
+                    "192.0.2.1:3671",
+                ],
+                "mutually exclusive",
+            ),
+            (
+                vec![
+                    "--serial",
+                    "/dev/ttyTEST0",
+                    "--source",
+                    "1.1.250",
+                    "--tunnel-transport",
+                    "udp",
+                ],
+                "--tunnel-transport",
+            ),
+            (vec!["--serial", "/dev/ttyTEST0"], "--source"),
+            (
+                vec!["--gateway", "192.0.2.1:3671", "--source", "1.1.250"],
+                "--source",
+            ),
+            (
+                vec!["--serial", "/dev/ttyTEST0", "--source", "1.1"],
+                "--source",
+            ),
+            (vec!["--serial", "--source", "1.1.250"], "--serial"),
+            (vec![], "--serial"),
+        ] {
+            let mut input = flags.clone();
+            input.extend(target);
+            let err = parse_scan_args(&args(&input)).unwrap_err();
+            assert!(err.contains(needle), "{flags:?}: {err}");
+        }
     }
 
     #[test]

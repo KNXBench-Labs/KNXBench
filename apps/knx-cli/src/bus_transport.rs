@@ -146,6 +146,7 @@ impl EndpointArgs {
     }
 }
 
+#[derive(Debug)]
 pub(crate) enum BusEndpoint {
     Gateway {
         gateway: SocketAddrV4,
@@ -527,9 +528,7 @@ mod tests {
         for transport in ["udp", "tcp"] {
             let mut all = serial.to_vec();
             all.extend(["--tunnel-transport", transport]);
-            let error = parse(&all)
-                .err()
-                .expect("serial must refuse a tunnel transport");
+            let error = parse(&all).expect_err("serial must refuse a tunnel transport");
             assert!(
                 error.contains("only valid with --gateway"),
                 "{transport}: {error}"

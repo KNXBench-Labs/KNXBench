@@ -102,6 +102,17 @@ describe("MissingNamesWizard", () => {
     outside.remove();
   });
 
+  it("starts every mount from the fresh scan; typed drafts do not survive a close (51.5c)", async () => {
+    await render();
+    await type(nameInput("device"), "Hall sensor");
+    expect(nameInput("device").value).toBe("Hall sensor");
+    await act(async () => root.render(<></>));
+    expect(document.querySelector(".missing-names-panel")).toBeNull();
+    await render();
+    expect(nameInput("device").value).toBe("");
+    expect(client.scanMissingNames).toHaveBeenCalledTimes(2);
+  });
+
   it("is a named dialog that groups entries with context, ID and provenance", async () => {
     await render();
     const dialog = panel().closest("[role=dialog]") ?? panel();

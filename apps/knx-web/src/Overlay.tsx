@@ -122,7 +122,8 @@ export default function Overlay(props: OverlayName & {
     return () => {
       leaseRef.current = null;
       if (!lease?.release()) return;
-      const target = previous?.isConnected ? previous : props.restoreFocusRef?.current;
+      // The body is no focus owner: an opener that was only the body (an automatic open) falls back too.
+      const target = previous?.isConnected && previous !== previous.ownerDocument.body ? previous : props.restoreFocusRef?.current;
       if (canRestoreModalFocus(target)) target.focus();
     };
   }, []);

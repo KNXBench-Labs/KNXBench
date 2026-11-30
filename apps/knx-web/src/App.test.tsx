@@ -5078,6 +5078,36 @@ describe("App — automatic missing-name wizard (WP-51.3b)", () => {
     } finally { await act(async () => root.unmount()); }
   });
 
+  it("returns focus to the command entry when Later closes the automatic wizard (51.5c)", async () => {
+    const root = await openProject(async () => candidates);
+    try {
+      expect(panel()).not.toBeNull();
+      await act(async () => later()!.click());
+      expect(panel()).toBeNull();
+      expect(document.activeElement).toBe(host!.querySelector(".command-entry"));
+    } finally { await act(async () => root.unmount()); }
+  });
+
+  it("returns focus to the command entry when Close ends the automatic wizard (51.5c)", async () => {
+    const root = await openProject(async () => candidates);
+    try {
+      await act(async () => findButton(enMessages["missingNames.close"]).click());
+      expect(panel()).toBeNull();
+      expect(document.activeElement).toBe(host!.querySelector(".command-entry"));
+    } finally { await act(async () => root.unmount()); }
+  });
+
+  it("scans afresh on a manual reopen, so closed drafts are not carried over (51.5c)", async () => {
+    const root = await openProject(async () => candidates);
+    try {
+      await act(async () => later()!.click());
+      missingNamesScanMock.mockClear();
+      await act(async () => findButton(enMessages["missingNames.palette"]).click());
+      expect(panel()).not.toBeNull();
+      expect(missingNamesScanMock).toHaveBeenCalledTimes(1);
+    } finally { await act(async () => root.unmount()); }
+  });
+
   it("stays closed when the project has no candidate", async () => {
     const root = await openProject(async () => none);
     try {

@@ -554,6 +554,16 @@ menu openers (`missing-names-keyboard.e2e.ts`). Decision for project and install
 `ProjectInformation@Comment`, so no clearly associated text exists in the model. They are always
 manual input, which Q15 allows; the recipe evidence variants are exercised by synthetic tests only.
 Adding a source would need a domain field, import, migration and a `docs/research` note first.
-Still unevidenced: focus after an automatically opened wizard is closed or deferred, and whether
-drafts survive closing and manually reopening the wizard (not specified by the approved rules).
+Slice 51.5c (focus after an automatic open; draft rule): an automatically opened wizard has only the
+page body as opener, and `Overlay` treated that connected body as a valid return target, so Later
+and Close left focus on `body` and the `restoreFocusRef` fallback never ran (a real defect, found by
+the new tests). `Overlay` now treats an opener that is only the body as no opener and falls back to
+`restoreFocusRef` (the command entry). Rule for drafts, now tested: typed or edited names live only
+in the open wizard; closing (Later, Close, Escape) discards them, and a manual reopen starts from a
+fresh scan, so a draft can never be applied against a project that changed in between. Evidence:
+`App.test.tsx` "returns focus to the command entry when Later / Close ends the automatic wizard",
+"scans afresh on a manual reopen…"; `MissingNamesWizard.test.tsx` "starts every mount from the
+fresh scan; typed drafts do not survive a close". Vitest only. Still open: the native-chooser
+fallback in a real browser and the Tauri webview; project and installation names stay manual
+until a researched source exists.
 Report a genuine scope blocker rather than inventing source evidence or silently narrowing the entity set.

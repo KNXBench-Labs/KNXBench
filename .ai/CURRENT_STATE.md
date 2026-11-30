@@ -1,7 +1,7 @@
 # Restart snapshot — open tracks (observed 2026-11-30)
 ## WP-51 empty-name wizard (PARKED; owner WebUI main session; observed 2026-11-30 08:41)
 - Slices 51.1a–51.4q are on `origin/main`: all 13 acceptance-matrix rows ticked, user guide published. The wizard is not declared complete.
-- Slice 51.5a: Oxlint lint stage added (`npm run lint`, gate stage `lint`); ESLint impossible with TypeScript 7. Wizard focus returns to the command entry after close (51.4l keyboard spec green). Open: native `<input type=file>` choosers not counted by auto-open, remaining source-derived details in `docs/open-work/WP-51-empty-project-object-name-wizard.md`. Next: owner names the next slice or the completion declaration. No bus/hardware/release/deploy.
+- Slice 51.5a: Oxlint lint stage added (`npm run lint`, gate stage `lint`); ESLint impossible with TypeScript 7. Wizard focus returns to the command entry after close (51.4l keyboard spec green). Slice 51.5b: native `<input type=file>` choosers now counted by auto-open (vitest only). Open: remaining source-derived details in `docs/open-work/WP-51-empty-project-object-name-wizard.md`. Next: owner names the next slice or the completion declaration. No bus/hardware/release/deploy.
 ## WP-52 Windows Docker storage guidance (PARKED; owner WebUI main session; observed 2026-11-30 14:40)
 - Stages 52.1/52.2 delivered as docs only (guide storage advice, guarded migration, `docs/research/wp52-docker-storage-sqlite.md`); 52.3 Windows runtime validation NOT run, procedure unverified. Next: owner authorises a Windows/Docker validation environment. No bus/hardware/release/deploy.
 ## WP-05 parameter layout fidelity (PARKED; owner WebUI; observed 2026-11-30 08:41)

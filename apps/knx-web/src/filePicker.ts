@@ -10,7 +10,8 @@
 //! reports none or the query fails, the dialog keeps the toolkit default.
 //!
 //! Every dialog opened here is counted (`openFileDialogCount`) so the missing-name
-//! auto-open gate (WP-51.3g) can wait for it; native `<input type="file">` choosers are not.
+//! auto-open gate (WP-51.3g) can wait for it; native `<input type="file">` choosers are counted by
+//! `nativeChooserTracker.ts` (WP-51.5b) through `trackExternalDialog`.
 import { invoke } from "@tauri-apps/api/core";
 import { join } from "@tauri-apps/api/path";
 import { open as tauriOpen, save as tauriSave } from "@tauri-apps/plugin-dialog";
@@ -50,6 +51,19 @@ async function counted<T>(pick: () => Promise<T>): Promise<T> {
     openDialogs = Math.max(0, openDialogs - 1);
     notifyDialogListeners();
   }
+}
+
+/** Counts a dialog opened elsewhere until the returned function runs; ending twice is harmless. */
+export function trackExternalDialog(): () => void {
+  openDialogs += 1;
+  notifyDialogListeners();
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    openDialogs = Math.max(0, openDialogs - 1);
+    notifyDialogListeners();
+  };
 }
 
 export function isTauri(): boolean {

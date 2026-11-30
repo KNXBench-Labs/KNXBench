@@ -7,6 +7,7 @@ import DiagnosticsCompanion from "./DiagnosticsCompanion";
 import FlowWindow from "./FlowWindow";
 import { isFlowWindow } from "./flowWindow";
 import { isCompanionView, isEditorReturn } from "./diagnosticsWindow";
+import { installNativeChooserTracking } from "./nativeChooserTracker";
 import { startSettingsRefresh } from "./settingsStore";
 import "@fontsource/space-grotesk/400.css";
 import "@fontsource/space-grotesk/500.css";
@@ -56,7 +57,9 @@ if (editorReturn) {
  */
 function SettingsBootstrap({ children }: { children: ReactNode }) {
   useEffect(() => {
-    return startSettingsRefresh();
+    const stopTracking = installNativeChooserTracking();
+    const stopRefresh = startSettingsRefresh();
+    return () => { stopRefresh(); stopTracking(); };
   }, []);
   return <>{children}</>;
 }

@@ -5097,7 +5097,7 @@ describe("App — automatic missing-name wizard (WP-51.3b)", () => {
     } finally { await act(async () => root.unmount()); }
   });
 
-  it("scans afresh on a manual reopen, so closed drafts are not carried over (51.5c)", async () => {
+  it("scans afresh on a manual reopen after Later (51.5c)", async () => {
     const root = await openProject(async () => candidates);
     try {
       await act(async () => later()!.click());

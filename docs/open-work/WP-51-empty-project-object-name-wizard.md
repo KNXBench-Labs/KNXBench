@@ -559,10 +559,10 @@ page body as opener, and `Overlay` treated that connected body as a valid return
 and Close left focus on `body` and the `restoreFocusRef` fallback never ran (a real defect, found by
 the new tests). `Overlay` now treats an opener that is only the body as no opener and falls back to
 `restoreFocusRef` (the command entry). Rule for drafts, now tested: typed or edited names live only
-in the open wizard; closing (Later, Close, Escape) discards them, and a manual reopen starts from a
-fresh scan, so a draft can never be applied against a project that changed in between. Evidence:
+in the open wizard; closing (Later, Close) discards them, and a manual reopen starts from a
+fresh scan (Escape shares the close path but has no dedicated test). Evidence:
 `App.test.tsx` "returns focus to the command entry when Later / Close ends the automatic wizard",
-"scans afresh on a manual reopen…"; `MissingNamesWizard.test.tsx` "starts every mount from the
+"scans afresh on a manual reopen after Later"; `MissingNamesWizard.test.tsx` "starts every mount from the
 fresh scan; typed drafts do not survive a close". Vitest only. Still open: the native-chooser
 fallback in a real browser and the Tauri webview; project and installation names stay manual
 until a researched source exists.

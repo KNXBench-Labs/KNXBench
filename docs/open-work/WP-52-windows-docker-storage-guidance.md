@@ -2,8 +2,8 @@
 
 Owner request: 24 November 2026, approved naming-feedback interview decisions
 Q3 and Q18.
-Status: Planned: awaiting implementation Go
-Recorded only, not claimed, no implementation Go.
+Status: Partial: 52.1 and 52.2 delivered 30 November 2026 (owner Go); 52.3 not run.
+Evidence note: [docs/research/wp52-docker-storage-sqlite.md](../research/wp52-docker-storage-sqlite.md).
 Blocked by: None (WP-51 and WP-52 are independent).
 
 ## Source report and evidence limits
@@ -73,9 +73,9 @@ README, installation manual or operational command recipe.
 
 | Stage | Planned work | Actual status |
 | --- | --- | --- |
-| 52.1 | Recheck the guide and supported consistent-backup methods; gather official Docker and SQLite evidence for public technical facts at execution time, recording versions, source dates and actual URLs then | Planned: awaiting implementation Go |
-| 52.2 | Extend the existing Windows guide with bounded storage advice, attributed measurement limits, prerequisites, paired backup/copy, explicit source/destination guards, validation and rollback; keep generic installation linking this guide | Planned: awaiting implementation Go |
-| 52.3 | Review and, only with appropriate execution authorisation, validate the documented procedure using disposable fictional projects/product data/config/auth; record what was actually checked and all runtime limits | Planned: awaiting implementation Go |
+| 52.1 | Recheck the guide and supported consistent-backup methods; gather official Docker and SQLite evidence for public technical facts at execution time, recording versions, source dates and actual URLs then | Delivered 30 November 2026 (documentation only) |
+| 52.2 | Extend the existing Windows guide with bounded storage advice, attributed measurement limits, prerequisites, paired backup/copy, explicit source/destination guards, validation and rollback; keep generic installation linking this guide | Delivered 30 November 2026 (documentation only) |
+| 52.3 | Review and, only with appropriate execution authorisation, validate the documented procedure using disposable fictional projects/product data/config/auth; record what was actually checked and all runtime limits | Not run: no execution authorisation; procedure unverified on Windows |
 
 ### Required migration procedure design
 

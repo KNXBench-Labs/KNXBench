@@ -271,6 +271,30 @@ you sign in** preference. Wait for the engine; a deliberately stopped container
 still needs `docker start knxbench`. This is not an unattended Windows service
 or a promise of startup before login.
 
+### Named volumes or a Windows folder
+
+This guide stores KNXBench in named volumes on purpose. Some existing
+installations instead bind-mount a Windows folder (a drive-letter path) at
+`/data` and sometimes `/config`. Docker documents named volumes as the preferred
+way to persist container data. For Docker Desktop with WSL 2, Docker and
+Microsoft both recommend keeping files that Linux containers work on in the Linux
+filesystem rather than on the Windows filesystem, which they describe as slower
+to access from Linux. Sources and retrieval dates are in the
+[storage research note](../../research/wp52-docker-storage-sqlite.md).
+
+One reporter observed about **3 minutes** with a Windows bind mount versus about
+**7 seconds** with a named volume for a 240 MB database, and roughly 28 MB/s
+versus 2.7 GB/s. That is a single attributed observation on one machine. The
+KNXBench project has not reproduced or measured it, its cause is not established,
+and it is no promise of any speed on your PC. It does not show that Docker,
+SQLite or KNXBench is slow in general.
+
+What you give up with named volumes: their files are not a normal Windows folder.
+Do not edit them through Docker's virtual disk; make copies with step 8 instead.
+To move an existing Windows-folder installation, follow
+[Move an existing Windows-folder installation to named volumes](#move-an-existing-windows-folder-installation-to-named-volumes).
+A new installation from step 5 already uses named volumes and needs nothing more.
+
 ## 8. Back up and restore both storage locations
 
 Save your projects and stop normally with `docker stop -t 130 knxbench`. Check
@@ -374,6 +398,226 @@ reinstalling an older image cannot undo file migrations. Keep the backup pair.
 This retains both named volumes. Do not use `docker rm -v`, `docker compose down
 -v`, volume deletion or prune as an update/removal shortcut. Delete stored data
 only as a separate deliberate decision after verifying your backups.
+
+### Move an existing Windows-folder installation to named volumes
+
+This is for an **existing** container that bind-mounts Windows folders at both
+`/data` and `/config`. It copies both into new named volumes and recreates the
+container with the **same image and settings**. It is not an update: do not pull
+or change the image during the move. The original folders and container stay
+untouched as your way back. **The KNXBench project has not run this procedure on
+Windows; it is reviewed on paper only and unverified.** Names such as
+`C:\KNXBench\data` and `knxbench-migrated-data` are fictional examples;
+substitute your own consistently. The recipe assumes the container is named
+`knxbench`. [Sources and limits](../../research/wp52-docker-storage-sqlite.md).
+
+Use one normal PowerShell window for all seven steps; later steps reuse its
+variables. `$ErrorActionPreference = 'Stop'` stops on PowerShell errors, but
+Windows PowerShell 5.1 does not stop when `docker` fails, so every `docker`
+line keeps its own `$LASTEXITCODE` check.
+
+**1. Inventory privately.** Do not paste this output into issues or chats.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$Existing = docker inspect knxbench | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect knxbench; stop here.' }
+$OriginalImageId = $Existing[0].Image
+$Existing[0].Config.Image
+$OriginalImageId
+$Existing[0].Config.Hostname
+$Existing[0].HostConfig.PortBindings | ConvertTo-Json -Depth 5
+$Existing[0].HostConfig.RestartPolicy.Name
+$Existing[0].HostConfig.Binds
+$Existing[0].HostConfig.Mounts | Select-Object Type, Source, Target, ReadOnly | Format-Table -AutoSize
+$Existing[0].Mounts | Select-Object Type, Source, Destination, Name, RW | Format-Table -AutoSize
+$Existing[0].Config.Env | ForEach-Object { ($_ -split '=', 2)[0] }
+```
+
+Record privately: image tag and image ID, hostname, port bindings, restart
+policy, environment variable names (the last line prints names only, not
+values), every mount and any other option you set at creation. `$OriginalImageId`
+pins the exact local image even if the tag was `latest`. `/data` and `/config`
+must both be of type `bind` with a Windows folder you can identify with
+certainty; Docker may display it differently from how it was typed. **Stop** if
+either is a named volume, missing or unclear, if there are further mounts you
+cannot reproduce, or if login uses something other than `KNX_AUTH_PASSWORD_HASH`.
+Do not adapt this recipe by guessing.
+
+**2. Stop every writer and keep it stopped.** Save and finish work, then:
+
+```powershell
+docker stop -t 130 knxbench
+if ($LASTEXITCODE -ne 0) { throw 'Stop failed; do not copy anything.' }
+$Running = docker inspect --format '{{.State.Running}}' knxbench
+if ($LASTEXITCODE -ne 0 -or $Running -ne 'false') { throw 'knxbench is still running; stop here.' }
+```
+
+Also close anything else that may write into these folders: another container
+using them (check `docker ps`), database viewers, sync or backup tools. KNXBench
+keeps SQLite databases there; SQLite may keep `-wal`, `-shm` or `-journal` files
+next to a database, and copying while a writer is active can produce an
+inconsistent copy. Copy whole folders including hidden files. Never pick out,
+delete or rename journal/WAL files and do not change database settings.
+
+**3. Back up both originals as a pair.** These are step 8's commands with the
+Windows folders as read-only sources and the original image as helper. Set the
+two folders from your inventory first:
+
+```powershell
+$SourceData = 'C:\KNXBench\data'      # fictional example: your /data folder
+$SourceConfig = 'C:\KNXBench\config'  # fictional example: your /config folder
+foreach ($Folder in @($SourceData, $SourceConfig)) {
+    if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { throw "Missing source folder: $Folder" }
+    if (-not (Get-ChildItem -LiteralPath $Folder -Force | Select-Object -First 1)) { throw "Empty source folder: $Folder" }
+    if ($Folder -match ',') { throw "Folder names with commas are not supported here: $Folder" }
+}
+$SourceData = (Resolve-Path -LiteralPath $SourceData).ProviderPath.TrimEnd('\')
+$SourceConfig = (Resolve-Path -LiteralPath $SourceConfig).ProviderPath.TrimEnd('\')
+if ($SourceData -eq $SourceConfig -or
+    $SourceData.StartsWith($SourceConfig + '\', 'OrdinalIgnoreCase') -or
+    $SourceConfig.StartsWith($SourceData + '\', 'OrdinalIgnoreCase')) {
+    throw 'Data and config sources are the same or nested; stop here.'
+}
+$BackupRoot = Join-Path $env:USERPROFILE ('KNXBench-migration-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+foreach ($Folder in @($SourceData, $SourceConfig)) {
+    if ($BackupRoot.StartsWith($Folder + '\', 'OrdinalIgnoreCase')) { throw 'Backup would land inside a source; stop here.' }
+}
+$BackupData = Join-Path $BackupRoot 'data'
+$BackupConfig = Join-Path $BackupRoot 'config'
+New-Item -ItemType Directory -Path $BackupData, $BackupConfig | Out-Null
+docker run --rm --network none --mount "type=bind,source=$SourceData,target=/source,readonly" --mount "type=bind,source=$BackupData,target=/backup" --entrypoint tar $OriginalImageId -czf /backup/data.tar.gz -C /source .
+if ($LASTEXITCODE -ne 0) { throw 'Data backup failed; keep the server stopped.' }
+docker run --rm --network none --mount "type=bind,source=$SourceConfig,target=/source,readonly" --mount "type=bind,source=$BackupConfig,target=/backup" --entrypoint tar $OriginalImageId -czf /backup/config.tar.gz -C /source .
+if ($LASTEXITCODE -ne 0) { throw 'Config backup failed; keep the server stopped.' }
+docker run --rm --network none --mount "type=bind,source=$BackupData,target=/backup,readonly" --entrypoint tar $OriginalImageId -tzf /backup/data.tar.gz | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Data archive is unreadable; stop here.' }
+docker run --rm --network none --mount "type=bind,source=$BackupConfig,target=/backup,readonly" --entrypoint tar $OriginalImageId -tzf /backup/config.tar.gz | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Config archive is unreadable; stop here.' }
+Write-Host "Backup pair saved under $BackupRoot"
+```
+
+The last two commands only prove the archives are readable; step 8's restore into
+disposable volumes is the full restore test. Protect and store the pair as step 8
+describes. If any check fails, stop: nothing has been changed yet.
+
+**4. Create empty destinations and copy.** Choose two volume names that do not
+exist yet:
+
+```powershell
+$DestData = 'knxbench-migrated-data'
+$DestConfig = 'knxbench-migrated-config'
+if ($DestData -eq $DestConfig) { throw 'Destination names must differ.' }
+$KnownVolumes = @(docker volume ls --quiet)
+if ($LASTEXITCODE -ne 0) { throw 'Cannot list volumes; stop here.' }
+foreach ($Volume in @($DestData, $DestConfig)) {
+    if ($KnownVolumes -contains $Volume) { throw "Volume $Volume already exists; choose an unused name." }
+}
+foreach ($Volume in @($DestData, $DestConfig)) {
+    docker volume create $Volume | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Creating $Volume failed." }
+    docker volume inspect $Volume | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Volume $Volume is not available." }
+    $Content = docker run --rm --network none --mount "type=volume,source=$Volume,target=/dest,readonly" --entrypoint ls $OriginalImageId -A /dest
+    if ($LASTEXITCODE -ne 0 -or $Content) { throw "Volume $Volume is not empty or cannot be checked; stop here." }
+}
+docker run --rm --network none --mount "type=bind,source=$SourceData,target=/source,readonly" --mount "type=volume,source=$DestData,target=/dest" --entrypoint cp $OriginalImageId -a /source/. /dest/
+if ($LASTEXITCODE -ne 0) { throw 'Data copy failed; keep knxbench stopped and the originals untouched.' }
+docker run --rm --network none --mount "type=bind,source=$SourceConfig,target=/source,readonly" --mount "type=volume,source=$DestConfig,target=/dest" --entrypoint cp $OriginalImageId -a /source/. /dest/
+if ($LASTEXITCODE -ne 0) { throw 'Config copy failed; keep knxbench stopped and the originals untouched.' }
+docker run --rm --network none --mount "type=bind,source=$SourceData,target=/source,readonly" --mount "type=volume,source=$DestData,target=/dest,readonly" --entrypoint diff $OriginalImageId -r /source /dest
+if ($LASTEXITCODE -ne 0) { throw 'Data copy differs from its source; stop here.' }
+docker run --rm --network none --mount "type=bind,source=$SourceConfig,target=/source,readonly" --mount "type=volume,source=$DestConfig,target=/dest,readonly" --entrypoint diff $OriginalImageId -r /source /dest
+if ($LASTEXITCODE -ne 0) { throw 'Config copy differs from its source; stop here.' }
+```
+
+**Container side:** in each `docker run` line, everything after
+`$OriginalImageId` runs **inside the Linux helper container**, not in
+PowerShell: `ls -A /dest`, `cp -a /source/. /dest/`, `diff -r /source /dest` and
+the `tar` commands. `/source`, `/dest` and `/backup` exist only inside that
+helper. The helper is the same KNXBench image, pinned by ID, so no extra image is
+downloaded; `--network none` keeps it offline, and every source is mounted
+read-only. `diff -r` compares file contents, not permissions. File permissions of
+a Windows folder are presented by Docker Desktop; KNXBench has not checked which
+modes the copy receives, so watch the startup log in step 6. If a check fails,
+leave the new volumes unused and keep the originals.
+
+**5. Recreate with the same image and settings.** Keep the original container
+as rollback by renaming it:
+
+```powershell
+$HashEntry = @($Existing[0].Config.Env | Where-Object { $_ -like 'KNX_AUTH_PASSWORD_HASH=*' })
+if ($HashEntry.Count -ne 1) { throw 'Expected one configured login hash; stop here.' }
+$PasswordHash = $HashEntry[0].Substring('KNX_AUTH_PASSWORD_HASH='.Length)
+if ([string]::IsNullOrWhiteSpace($PasswordHash)) { throw 'Missing login hash; stop here.' }
+docker rename knxbench knxbench-original
+if ($LASTEXITCODE -ne 0) { throw 'Rename failed; stop here.' }
+```
+
+If the inventory showed restart policy `always`, also run
+`docker update --restart no knxbench-original` so Docker cannot start the
+original alongside the new container; note it for rollback. Then re-enter step
+5's `New-KnxbenchContainer` function with **your recorded** hostname, port
+bindings, `KNX_PORT`, restart policy and every other option, changing **only**
+its two `--mount` lines to:
+
+```powershell
+        '--mount', 'type=volume,source=knxbench-migrated-data,target=/data',
+        '--mount', 'type=volume,source=knxbench-migrated-config,target=/config',
+```
+
+If you cannot reproduce every recorded option in that function, stop and roll
+back (step 7). Otherwise create the container from the exact original image:
+
+```powershell
+New-KnxbenchContainer -SelectedImage $OriginalImageId -LoginHash $PasswordHash
+$PasswordHash = $null
+$Image = $OriginalImageId
+```
+
+`$Image` now points to the same image for later step 8 backups. Upgrading
+remains a separate, later step 9 decision.
+
+**6. Verify before relying on it.** Check the new mounts and logs:
+
+```powershell
+docker inspect --format '{{json .Mounts}}' knxbench
+docker logs knxbench
+```
+
+Both `/data` and `/config` must show type `volume` with your two new names. Then
+check, as in step 6: the HTTPS **fingerprint matches the one you accepted
+before** (a new fingerprint means the copied TLS material was not used:
+investigate, do not just accept it); the correct password signs in and a wrong
+one is refused; your saved projects open; a product you know is in the product
+database; config-dependent state such as Reko credential status is as before.
+Restart once with `docker restart -t 130 knxbench` and reopen a project.
+
+**7. Roll back if anything is wrong.** Do this before doing new work in the
+migrated installation; changes saved there are not in the original folders.
+Check `docker ps -a`. If a new `knxbench` exists (running or not), run all lines;
+if creation failed and none exists, start at the second `docker rename`:
+
+```powershell
+docker stop -t 130 knxbench
+if ($LASTEXITCODE -ne 0) { throw 'Stop failed; resolve this before rollback.' }
+docker rename knxbench knxbench-migrated
+if ($LASTEXITCODE -ne 0) { throw 'Rename failed; stop here.' }
+docker rename knxbench-original knxbench
+if ($LASTEXITCODE -ne 0) { throw 'Rename failed; stop here.' }
+docker start knxbench
+if ($LASTEXITCODE -ne 0) { throw 'Original container did not start; inspect docker logs knxbench.' }
+```
+
+This restarts the untouched original pair with the original image and options.
+Restore `--restart always` with `docker update` if you changed it, then verify
+login and projects. Keep the migrated volumes for inspection; a failed attempt
+never requires deleting or overwriting the original folders or backups.
+
+When the migrated installation has proven itself, you may remove the stopped
+`knxbench-original` container with `docker rm knxbench-original` (never `-v`);
+this does not touch the Windows folders. This guide never deletes the original
+folders or backup archives: retiring them is your separate, deliberate decision.
 
 ## 10. Common Windows problems and the KNX networking boundary
 

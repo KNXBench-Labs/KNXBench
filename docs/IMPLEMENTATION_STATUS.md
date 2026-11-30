@@ -54,7 +54,7 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 | --- | --- | --- |
 | [WP-11](open-work/WP-11-native-linux-acceptance.md) | In progress | Native Linux acceptance has no whole-package closure; Orca, Firefox and the newer-Mesa AppImage stay untested |
 | [WP-50](open-work/WP-50-windows-desktop.md) | Planned, docs-only | ADR-0192 Proposed; porting waits for an owner-provided Windows 11 x64 machine; no Windows support today |
-| [WP-52](open-work/WP-52-windows-docker-storage-guidance.md) | Planned | Awaiting the implementation go-ahead |
+| [WP-52](open-work/WP-52-windows-docker-storage-guidance.md) | Partial | Guide text delivered (52.1, 52.2); Windows runtime validation (52.3) not run, procedure unverified |
 | [WP-12](open-work/WP-12-field-evidence-and-owner-acceptance.md) | Blocked | Field evidence needs owner consent; none given (29 Nov) |
 
 ## Release, gates and decisions

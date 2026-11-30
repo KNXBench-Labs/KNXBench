@@ -131,7 +131,7 @@ const USAGE: &str = "usage: knx import <file.knxproj> [--store <path.knxdb> [--r
      \x20         opening a connection; --tunnel-transport defaults to udp; tcp never falls back\n\
      \x20         to udp. Scans require device evidence, not just a TCP socket send; --serial\n\
      \x20         opens a TP-UART in Active mode as --source, excludes --gateway and\n\
-     \x20         --tunnel-transport, and always closes the port afterwards; simulator-tested only)\n\
+     \x20         --tunnel-transport, and closes the port on every normal and error return (not on SIGKILL); simulator-tested only)\n\
      \x20     knx device download <area.line.device> --project <path.knxdb> [--product-db <path>]\n\
      \x20                  [--tunnel-transport <udp|tcp>]\n\
      \x20         (source builds: defaults to udp; tcp never falls back to udp; refused in plan-only mode)\n\
@@ -5036,13 +5036,24 @@ fn finish_bus_scan(
 
 /// `knx bus scan --serial`: opens the TP-UART in Active mode (a scan needs the transceiver to
 /// acknowledge the replies addressed to `--source`), runs the same read-only `scan_line` and
-/// always disconnects, on success and on every error, because a serial disconnect also resets
-/// the transceiver's auto-ACK state. Only `ScanTransport` is used; no write path is reachable.
+/// disconnects on success, on every error and on Ctrl-C, because a serial disconnect also
+/// resets the transceiver's auto-ACK state (SIGTERM/SIGKILL are not handled). Only `ScanTransport` is used; no write path is reachable.
 async fn run_bus_scan_serial(
     endpoint: bus_transport::BusEndpoint,
     plan: knx_core::scan::ScanPlan,
     report: ScanReport,
 ) -> ExitCode {
+    if let Err(e) = plan.verify() {
+        eprintln!("scan plan is not safe to run: {e}");
+        return ExitCode::FAILURE;
+    }
+    let mut interrupt = match bus_transport::Interrupt::register() {
+        Ok(i) => i,
+        Err(e) => {
+            eprintln!("could not install the Ctrl-C handler: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let client = match endpoint.connect(knx_net::TpuartMode::Active).await {
         Ok(bus_transport::BusLink::Serial(client)) => client,
         Ok(bus_transport::BusLink::Ip(_)) => unreachable!("a serial endpoint opens a TP-UART"),
@@ -5056,15 +5067,30 @@ async fn run_bus_scan_serial(
         client.assigned_address(),
         plan.addresses().len()
     );
-    let (scan_result, elapsed) = probe_and_print(&client, &plan, &report.policy).await;
+    let scanned = tokio::select! {
+        r = probe_and_print(&client, &plan, &report.policy) => Some(r),
+        () = interrupt.recv() => None,
+    };
     let cleanup = client.disconnect().await;
+    let Some((scan_result, elapsed)) = scanned else {
+        eprintln!("interrupted: scan stopped");
+        if let Err(e) = cleanup {
+            eprintln!("disconnect: {e}; auto-ACK state unknown");
+        }
+        return ExitCode::FAILURE;
+    };
     let mut cleanup_ok = true;
     if let Err(e) = cleanup {
         eprintln!("disconnect: {e}; auto-ACK state unknown");
         cleanup_ok = false;
     }
     match scan_result {
-        Ok(results) => finish_bus_scan(&results, cleanup_ok, elapsed, &report),
+        Ok(results) => {
+            if scan::all_vacant(&results) {
+                eprintln!("{}", scan::SERIAL_ALL_VACANT_WARNING);
+            }
+            finish_bus_scan(&results, cleanup_ok, elapsed, &report)
+        }
         Err(knx_net::ScanError::Transport { source, completed }) => {
             eprintln!(
                 "scan transport failed after {} address(es): {source}",

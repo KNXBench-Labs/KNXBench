@@ -2,7 +2,7 @@
 
 Origin: owner decisions of 30 November 2026 (WP-26 remainder). Status: slice 1 (simulator) delivered; live read pending (stage 2 needs the owner naming role and operation).
 
-Slice 1: `knx bus scan --serial <tty> --source <area.line.device>` runs the unchanged `scan_line` over `TpuartClient` in Active mode and always disconnects afterwards; simulator tests cover occupancy, mask-version reads, vacant addresses, timeouts and corrupt or partial frames. A negative L_Data.con (nobody acknowledged) is vacant evidence for a scan probe only; the write/send path still closes the link on it.
+Slice 1: `knx bus scan --serial <tty> --source <area.line.device>` runs the unchanged `scan_line` over `TpuartClient` in Active mode and disconnects on every normal and error return and on Ctrl-C (not on SIGKILL); simulator tests cover occupancy, mask-version reads, vacant addresses, timeouts and corrupt or partial frames. A negative L_Data.con (nobody acknowledged) is vacant evidence for a scan probe only; the write/send path still closes the link on it.
 
 ## Goal
 

@@ -9,10 +9,12 @@ updates supersede them; they are not new work assignments.
 ## Serial line scan, simulator slice (30 November 2026)
 
 `knx bus scan --serial <tty> --source <area.line.device>` (WP-26b slice 1) runs
-the unchanged line scan over the TP-UART in Active mode and always disconnects
-afterwards. Only simulator tests back it; there is no hardware evidence yet.
+the unchanged line scan over the TP-UART in Active mode and disconnects on every
+normal and error return and on Ctrl-C (not on SIGKILL). Only simulator tests back it; there is no hardware evidence yet.
 Unverified on hardware: Active-mode auto-ACK of the device replies during a
-scan. The scan sends no T_ACK after a device descriptor response. A negative
+scan. The scan sends no T_ACK after a device descriptor response. A serial all-Vacant
+result is not proof of an empty line: an unpowered or faulty TP bus also yields
+echo plus a negative con, which reads as Vacant (the CLI warns). A negative
 L_Data.con (nobody acknowledged) is vacant evidence for scan probes only; the
 write/send path still closes the link on it. The superseded sentence below that
 scans are unsupported over serial applies to the 4 November state.

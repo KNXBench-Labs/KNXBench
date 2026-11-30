@@ -461,6 +461,14 @@ impl ScanSummary {
     }
 }
 
+/// Warning printed when a serial scan found every probed address vacant.
+pub const SERIAL_ALL_VACANT_WARNING: &str = "warning: all addresses vacant; on a serial link this cannot distinguish an empty line from an unpowered or faulty bus";
+
+/// True when at least one address was probed and every one was `Vacant`.
+pub fn all_vacant(results: &[(IndividualAddress, ProbeOutcome)]) -> bool {
+    !results.is_empty() && results.iter().all(|(_, o)| *o == ProbeOutcome::Vacant)
+}
+
 /// Tallies a batch of `scan_line` results into a [`ScanSummary`].
 /// `excluded` is the count of addresses that were in scope for this scan
 /// but never probed — computed by the caller from the pre-exclusion
@@ -1139,5 +1147,21 @@ mod tests {
         assert!(text.contains("0 answered but not in project"));
         assert!(text.contains("0 in project but did not answer"));
         assert!(text.contains("0 in project but excluded from this scan"));
+    }
+}
+
+#[cfg(test)]
+mod all_vacant_tests {
+    use super::*;
+
+    #[test]
+    fn warns_only_when_every_probe_is_vacant() {
+        let a = IndividualAddress::new(1, 1, 1).unwrap();
+        assert!(!all_vacant(&[]));
+        assert!(all_vacant(&[(a, ProbeOutcome::Vacant)]));
+        assert!(!all_vacant(&[
+            (a, ProbeOutcome::Vacant),
+            (a, ProbeOutcome::OccupiedSilent)
+        ]));
     }
 }

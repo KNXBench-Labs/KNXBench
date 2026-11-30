@@ -382,6 +382,8 @@ impl ScanTransport for TpuartClient {
         // Vacant evidence), so republish the confirmed request the way a tunnel delivers
         // it. Only this path tolerates a negative con (see `OnNegative`); it still needs
         // the complete matching echo first, exactly like a positive one.
+        // The caller task publishes this con after the reply, so a device answer may be
+        // published first; `probe_once` tolerates either order.
         let confirm = self
             .submit(destination, transport, service.clone(), OnNegative::Report)
             .await?;

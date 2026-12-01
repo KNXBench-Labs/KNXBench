@@ -21,9 +21,9 @@ fn synthetic_source(blocks: usize, rows: usize, columns: usize) -> String {
                 r#"<Column Id="PB-{b:04}_C-{c:04}" Text="Col {c}" Width="1%"/>"#
             ));
         }
-        dynamic.push_str(&format!(
-            r#"</Columns><ParameterRefRef RefId="P-1_R-1" Cell="1,1"/></ParameterBlock>"#
-        ));
+        dynamic.push_str(
+            r#"</Columns><ParameterRefRef RefId="P-1_R-1" Cell="1,1"/></ParameterBlock>"#,
+        );
     }
     let parameters = r#"<Parameter Id="P-1" Text="Fictional" ParameterType="PT-1" Value="0"/>"#;
     let refs = r#"<ParameterRef Id="P-1_R-1" RefId="P-1"/>"#;

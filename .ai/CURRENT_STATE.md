@@ -1,6 +1,4 @@
 # Restart snapshot — open tracks (observed 2026-11-30)
-## WP-52 Windows Docker storage guidance (DONE; owner WebUI main session; observed 2026-12-01)
-- Stages 52.1/52.2 delivered as docs only (guide storage advice, guarded migration, `docs/research/wp52-docker-storage-sqlite.md`); 52.3 run once on 2026-12-01 (Windows 11, Docker Desktop 29.10.1, fictional data); status recorded in the WP-52 detail file. Not covered: performance, Windows Home, Docker updates. No bus/hardware/release/deploy.
 ## WP-05 parameter layout fidelity (PARKED; owner WebUI; observed 2026-11-30 08:41)
 - Owner decisions of 29 November 2026 are delivered (translated Button template fill, owner axis-tooltip wording). `CollapseIfEmpty` stays unchanged until a primary source gives its value type.
 - Next: Repeat-scoped Button coverage, historical Button rows without `element_id` and axis-query budget reuse need evidence; WP-06 open items wait for owner decisions. No bus/hardware/release/deploy.

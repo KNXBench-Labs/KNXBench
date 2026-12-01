@@ -79,7 +79,7 @@ noise rows add no steps is untested as stated, because the fixture always adds
 Single-definition cost is linear and cheap: about 40 VM steps and 8–10 µs (wall,
 inflated by the progress callback) per selected axis, and no bottleneck evidence was
 found in this single-definition case. The example makes one call with a fresh budget
-and `definition=\"\"`; it does not measure cross-definition reuse, and the per-call
+and `definition=""`; it does not measure cross-definition reuse, and the per-call
 re-preparation of the four statements plus the language enumeration is included in
 every measured call but its cost across definitions is untested. Budget charging is
 per admitted caption but not a single charge: the id and candidate language are

@@ -405,8 +405,9 @@ This is for an **existing** container that bind-mounts Windows folders at both
 `/data` and `/config`. It copies both into new named volumes and recreates the
 container with the **same image and settings**. It is not an update: do not pull
 or change the image during the move. The original folders and container stay
-untouched as your way back. **The KNXBench project has not run this procedure on
-Windows; it is reviewed on paper only and unverified.** Names such as
+untouched as your way back. **The KNXBench project ran this procedure once, end to end, on a
+single disposable Windows 11 machine with Docker Desktop 29.10.1 (WSL 2 backend)
+and fictional data. That is one run, not a guarantee for your setup.** Names such as
 `C:\KNXBench\data` and `knxbench-migrated-data` are fictional examples;
 substitute your own consistently. The recipe assumes the container is named
 `knxbench`. [Sources and limits](../../research/wp52-docker-storage-sqlite.md).

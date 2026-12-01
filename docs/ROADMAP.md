@@ -33,9 +33,6 @@ Short summaries from [OPEN_WORK](OPEN_WORK.md); the detail files are binding.
 
 ### Waiting for a Go or a machine
 
-- [WP-52](open-work/WP-52-windows-docker-storage-guidance.md) — Windows Docker
-  storage guidance and safe migration. Guide text delivered (52.1, 52.2);
-  the Windows runtime validation (52.3) is not run and needs execution authorisation.
 - [WP-50](open-work/WP-50-windows-desktop.md) — Windows 11 x64 desktop (Tauri
   with embedded server, KNXnet/IP only). ADR-0192 is Proposed; there is no
   Windows port. Porting waits for an owner-provided Windows 11 x64 machine or a

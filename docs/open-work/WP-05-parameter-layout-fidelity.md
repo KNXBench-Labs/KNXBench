@@ -32,8 +32,12 @@ feature at a time, never inferred manufacturer behaviour.
     the rows by clearing `element_id`).
   - Repeat-scoped Button coverage (the F02 "Repeat expansion" acceptance item):
     `Repeat` content is not expanded into scopes, so it stays untested.
-  - Per-definition axis-query budget reuse: needs a targeted performance check before any
-    claim.
+  - Per-definition axis-query budget reuse: measured 1 December 2026 — no bottleneck
+    (constant ~40 VM steps / ~8–10 µs per selected axis, linear in axes, indexed
+    translation lookup; see
+    [measurement](../research/2026-12-01-axis-query-budget-measurement.md)). No code
+    change; the per-definition budget is charged once per admitted caption as intended.
+    Closed as a performance concern.
 
 - Parameter-driven row/column captions (`TextParameterRefId`): grid axis captions now resolve
   the referenced text parameter (delivered 17 November 2026, ADR-0177; contract updated).

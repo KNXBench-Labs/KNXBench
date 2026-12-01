@@ -47,3 +47,8 @@ test = true
 [[example]]
 name = "productdb_observe"
 test = true
+
+# WP-05 slice (a): per-definition axis-query budget measurement, opt-in only.
+[[example]]
+name = "axis_budget_measure"
+test = true

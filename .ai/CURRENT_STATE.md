@@ -1,7 +1,7 @@
 # Restart snapshot — open tracks (observed 2026-11-30)
 ## WP-05 parameter layout fidelity (PARKED; owner WebUI; observed 2026-11-30 08:41)
 - Owner decisions of 29 November 2026 are delivered (translated Button template fill, owner axis-tooltip wording). `CollapseIfEmpty` stays unchanged until a primary source gives its value type.
-- Next: Repeat-scoped Button coverage and historical Button rows without `element_id` need evidence; axis-query budget reuse was measured 2026-12-01 (no bottleneck, ~40 VM steps/axis, docs/research/2026-12-01-axis-query-budget-measurement.md); WP-06 open items wait for owner decisions. No bus/hardware/release/deploy.
+- Next: Repeat-scoped Button coverage and historical Button rows without `element_id` need evidence; axis-query budget reuse was measured 2026-12-01 (no bottleneck observed in the single-definition case, ~40 VM steps/axis; multi-definition reuse unmeasured; docs/research/2026-12-01-axis-query-budget-measurement.md); WP-06 open items wait for owner decisions. No bus/hardware/release/deploy.
 ## WP-50 Windows desktop feasibility (WAITING; owner Windows coordinator; observed 2026-11-30 08:41)
 - ADR-0192 is Proposed (docs-only Slice 3a); no port, native proof or Windows support. cargo-xwin/SDK route CLOSED (cache and tools deleted at owner request); llvm-mingw STOPPED at the pinned Cephes FIXME (upstream #64 open).
 - Next: owner-provided Windows 11 x64 machine or NEW VM (MSVC), not the existing analysis VM; no VM creation/install authority. Publication needs independent review plus package gate. No bus/hardware/release/deploy.

@@ -40,13 +40,26 @@ feature at a time, never inferred manufacturer behaviour.
     Repeat expansion itself remains open as its own evidence-bound sub-item (it needs
     observation of RepeatIndex semantics and project-side matching).
   - Per-definition axis-query budget reuse: measured 1 December 2026 — no bottleneck
-    observed in the single-definition case (constant ~40 VM steps / ~8–10 µs wall per
-    selected axis, linear in axes, roughly two indexed lookups plus overhead per axis;
-    see [measurement](../research/2026-12-01-axis-query-budget-measurement.md)).
-    No code change. Closed as "no bottleneck observed in the single-definition case";
-    remaining small follow-up: the multi-definition case (cross-definition reuse and
-    per-call re-preparation of the four statements plus language enumeration) is not
-    measured.
+    observed in the single-definition case (measured slope 40.029 VM steps / ~8–10 µs
+    wall per selected axis, linear in axes, roughly two indexed lookups plus overhead
+    per axis; see [measurement](../research/2026-12-01-axis-query-budget-measurement.md)).
+    The multi-definition and faithful per-section follow-ups are measured too (1, 4 and
+    16 definitions, one call per distinct definition; plus the real caller's shape —
+    `""` once up front then one call per section, no dedupe — with 1/4/16 sections per
+    definition, shared sticky budget): per-definition cost is identical to the
+    single-definition runs, totals scale exactly linearly in calls, and the per-call
+    fixed overhead (intercept fitted with the measured slope, attributed by assumption
+    to four-statement preparation plus language enumeration, measured with 1/4/8
+    stored languages) is ~182 VM steps per call — ~2.3% of a 200-axis call, ~0.45% of
+    a 1000-axis call — not significant versus the ~40 steps/axis cost. Clean wall time
+    without the progress handler for the largest measured shape (16 definitions x 1000
+    axes = 16 000 axes, an unrealistic shape for a real page) is ~126–135 ms. A
+    per-definition dedupe would save exactly the duplicate sections' calls, but no
+    real bottleneck is shown, so no change is made. No bottleneck observed in the
+    single-, multi-definition or per-section cases (same measurement file, synthetic
+    data).
+    No code change. Closed as "no bottleneck observed in the single-, multi-definition
+    and per-section cases".
 
 - Parameter-driven row/column captions (`TextParameterRefId`): grid axis captions now resolve
   the referenced text parameter (delivered 17 November 2026, ADR-0177; contract updated).

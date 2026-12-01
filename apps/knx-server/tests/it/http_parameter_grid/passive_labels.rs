@@ -33,6 +33,7 @@ fn oracle() -> Value {
 
 mod binding_refusal;
 mod module_buttons;
+mod repeat_buttons;
 
 fn state(program: &str) -> (tempfile::TempDir, Arc<knx_server::AppState>) {
     state_with(program, None)

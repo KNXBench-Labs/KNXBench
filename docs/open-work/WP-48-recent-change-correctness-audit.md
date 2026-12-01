@@ -478,7 +478,8 @@ Delivered in WP-48.3 (PR #130, merge `00a9338d0`).
   This is the scope-collision case (two module instances of one definition, distinct scope
   chains), not a `Repeat` expansion: `Repeat` is a dynamic container whose content is not
   expanded into scopes, so the spec's "Repeat expansion" acceptance item stays **remaining**
-  (no Repeat-scoped Button coverage here).
+  for the expansion itself — the no-label Repeat-scoped Button boundary is now pinned by
+  HTTP tests (see WP-05).
 - **F03 fixed.** Resolved translations are kept in a separate map from the positional fills
   (`CaptionFills::translations`). A plain translation sends no `textFill`; real
   stored/default/empty/unresolved substitutions keep their origin, a translated placeholder
@@ -545,7 +546,8 @@ Sixteen confirmed findings (F01–F12, F14–F17; F13 was demoted at intake):
 - **Remaining, with owner:**
   - Per-instance image values (devices with module-qualified stored values refuse
     download): [WP-07](WP-07-module-instance-authority.md), [KL-068](../limitations/KL-068-repeated-module-activation.md).
-  - Repeat-expansion Button coverage (F02 acceptance item), `CollapseIfEmpty` value
+  - Repeat expansion itself (F02 acceptance item; the Repeat-scoped Button no-label
+    boundary is pinned by HTTP tests, expansion is not), `CollapseIfEmpty` value
     domain, Button translation versus `@TextParameterRefId`, axis-fallback tooltip
     wording, historical Button rows, axis-query budget: [WP-05](WP-05-parameter-layout-fidelity.md).
   - `-0` in device-configuration documents: [WP-42](WP-42-device-configuration-modules.md).

@@ -30,8 +30,15 @@ feature at a time, never inferred manufacturer behaviour.
     literal label survives, only the language overlay needs it. Backfill versus a
     re-import notice needs an authentic pre-change database (the 48.3 test simulates
     the rows by clearing `element_id`).
-  - Repeat-scoped Button coverage (the F02 "Repeat expansion" acceptance item):
-    `Repeat` content is not expanded into scopes, so it stays untested.
+  - Repeat-scoped Button boundary: pinned by HTTP tests
+    (`a_repeat_wrapped_program_button_yields_no_label_and_no_translation_leak`,
+    `a_repeat_wrapped_module_button_yields_no_label_but_the_plain_module_button_does`,
+    `the_repeat_boundary_is_named_by_the_existing_unrecognized_node_diagnostic` in
+    `apps/knx-server/tests/it/http_parameter_grid/passive_labels/repeat_buttons.rs`):
+    a Button inside a `Repeat` yields no `buttonLiteral` passive label and the
+    panel's existing `unrecognizedNode` diagnostic names the unexpanded `Repeat` (asserted for the program scope only).
+    Repeat expansion itself remains open as its own evidence-bound sub-item (it needs
+    observation of RepeatIndex semantics and project-side matching).
   - Per-definition axis-query budget reuse: measured 1 December 2026 — no bottleneck
     observed in the single-definition case (constant ~40 VM steps / ~8–10 µs wall per
     selected axis, linear in axes, roughly two indexed lookups plus overhead per axis;

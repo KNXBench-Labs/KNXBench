@@ -1,6 +1,6 @@
 # WP-26b — Serial bus management, read-only
 
-Origin: owner decisions of 30 November 2026 (WP-26 remainder). Status: slice 1 (simulator) delivered; live read pending (stage 2 needs the owner naming role and operation).
+Origin: owner decisions of 30 November 2026 (WP-26 remainder). Status: CLOSED 1 December 2026 on owner decision, without hardware evidence. Slice 1 (simulator) delivered. Stage 2 was attempted once with owner-named role and operation: the adapter did not speak TP-UART (init answered with an unsupported service byte, silent when idle), nothing reached the bus. Reopening needs TP-UART firmware/wiring and a new owner decision.
 
 Slice 1: `knx bus scan --serial <tty> --source <area.line.device>` runs the unchanged `scan_line` over `TpuartClient` in Active mode and disconnects on every normal and error return and on Ctrl-C (not on SIGKILL); simulator tests cover occupancy, mask-version reads, vacant addresses, timeouts and corrupt or partial frames. A negative L_Data.con (nobody acknowledged) is vacant evidence for a scan probe only; the write/send path still closes the link on it.
 

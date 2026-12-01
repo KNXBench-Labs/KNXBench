@@ -66,7 +66,7 @@ needs its own primary source or authorised observation.
 ### Transport, hardware and runtime limits
 
 - [WP-26b](open-work/WP-26b-serial-bus-management-readonly.md) — read-only
-  bus management over the serial adapter: simulator slice delivered, one live read pending.
+  bus management over the serial adapter: simulator slice delivered; closed 1 December 2026 without hardware evidence (the one live read attempt did not reach the bus).
 - [WP-53](open-work/WP-53-knx-usb-hid-transport.md) — KNX USB HID transport;
   research only, no hardware.
 - [WP-54](open-work/WP-54-ft12-serial-transport.md) — FT1.2 serial transport;

@@ -39,7 +39,7 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 | [S2-05](open-work/S2-05-result-and-settlement.md) | Partial | When the firmware clears the `Download_Flag` octet, and general source equivalence |
 | [WP-09](open-work/WP-09-offline-image-evidence.md) | Evidence-gated | Offline image evidence gates |
 | [WP-14](open-work/WP-14-offline-family-outcomes.md) | Evidence-gated | Complete offline family outcomes (System 1/B/300) |
-| [WP-26](open-work/WP-26-status-bar-bus-connection.md) | Done with boundaries | IP controller/footer, Linux TP-UART connect and passive USB-serial candidates ship; no physical-compatibility claim beyond the recorded evidence; USB HID ([WP-53](open-work/WP-53-knx-usb-hid-transport.md)), FT1.2 ([WP-54](open-work/WP-54-ft12-serial-transport.md)) and serial device management ([WP-26b](open-work/WP-26b-serial-bus-management-readonly.md): slice 1, a simulator-tested serial line scan, delivered; live read pending) are separate |
+| [WP-26](open-work/WP-26-status-bar-bus-connection.md) | Done with boundaries | IP controller/footer, Linux TP-UART connect and passive USB-serial candidates ship; no physical-compatibility claim beyond the recorded evidence; USB HID ([WP-53](open-work/WP-53-knx-usb-hid-transport.md)), FT1.2 ([WP-54](open-work/WP-54-ft12-serial-transport.md)) and serial device management ([WP-26b](open-work/WP-26b-serial-bus-management-readonly.md): slice 1, a simulator-tested serial line scan, delivered and closed without hardware evidence) are separate |
 | [WP-29](open-work/WP-29-knxnet-ip-tcp-tunnelling.md) | Partial, experimental | No real-gateway interoperability verified (loopback/simulator only); other device workflows stay UDP-only |
 
 ## Import and model evidence

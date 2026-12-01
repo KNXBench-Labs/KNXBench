@@ -93,7 +93,12 @@ impl Drop for VmSteps<'_> {
 /// One measurement: `blocks` blocks, `rows`+`columns` axes each, every axis
 /// translated in `languages` languages. Returns (axes, languages, vm steps,
 /// wall nanoseconds).
-fn measure(blocks: usize, rows: usize, columns: usize, languages: usize) -> (usize, usize, usize, u128) {
+fn measure(
+    blocks: usize,
+    rows: usize,
+    columns: usize,
+    languages: usize,
+) -> (usize, usize, usize, u128) {
     let (_dir, conn) = fixture(blocks, rows, columns);
     // One translated row per axis per language, plus unrelated noise rows.
     let languages_list: Vec<String> = (0..languages).map(|l| format!("lang-{l:03}")).collect();

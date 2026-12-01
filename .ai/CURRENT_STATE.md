@@ -1,6 +1,6 @@
 # Restart snapshot — open tracks (observed 2026-11-30)
-## WP-52 Windows Docker storage guidance (PARKED; owner WebUI main session; observed 2026-11-30 14:40)
-- Stages 52.1/52.2 delivered as docs only (guide storage advice, guarded migration, `docs/research/wp52-docker-storage-sqlite.md`); 52.3 Windows runtime validation NOT run, procedure unverified. Next: owner authorises a Windows/Docker validation environment. No bus/hardware/release/deploy.
+## WP-52 Windows Docker storage guidance (DONE; owner WebUI main session; observed 2026-12-01)
+- Stages 52.1/52.2 delivered as docs only (guide storage advice, guarded migration, `docs/research/wp52-docker-storage-sqlite.md`); 52.3 run once on 2026-12-01 (Windows 11, Docker Desktop 29.10.1, fictional data); status recorded in the WP-52 detail file. Not covered: performance, Windows Home, Docker updates. No bus/hardware/release/deploy.
 ## WP-05 parameter layout fidelity (PARKED; owner WebUI; observed 2026-11-30 08:41)
 - Owner decisions of 29 November 2026 are delivered (translated Button template fill, owner axis-tooltip wording). `CollapseIfEmpty` stays unchanged until a primary source gives its value type.
 - Next: Repeat-scoped Button coverage, historical Button rows without `element_id` and axis-query budget reuse need evidence; WP-06 open items wait for owner decisions. No bus/hardware/release/deploy.
@@ -11,7 +11,7 @@
 - S2-05 closed software-side by owner decisions Q1–Q5 of 1 December 2026: status page shrunk, chronicle in `docs/status/2026-12-01-s2-05-chronicle.md`, limits in `docs/limitations/system2-download-limits.md`, parked hardware-gated WP-55 (Download_Flag clear time). Closeout branch docs/s2-05-closeout-20261201 is not merged or pushed. Next: owner names device and operation for a read-only observation. No bus/hardware/VM/release/deploy.
 ## Release and beta holds (PAUSED; owner decisions; observed 2026-11-30 08:41)
 - REL-01/beta PAUSED until explicit owner release; Alpha 23 is released and `main` is open. Owner round 1 (29 November 2026, ADR-0193) recorded Q1–Q10; follow-ups GATE-01 (Q9, first beta-preparation package), website/story privacy copy (Q7), LS-02 branch check (Q10).
-- WP-52 (Windows Docker storage guidance) is a recorded plan awaiting implementation Go. No bus, hardware, VM, release or deployment authority.
+- WP-52 (Windows Docker storage guidance) is delivered with bounded evidence. No bus, hardware, release or deployment authority.
 ## Stored device-profile consumer (PAUSED; owner WebUI profile integration; observed 2026-11-30 08:41)
 - The stored-profile export is merged. Owner boundary: pause BEFORE the offline firmware-simulator consumer; it has not started and needs explicit owner Go.
 - No device, bus, USB, VM, flash or physical-download authority; concurrent writer/path-swap races remain unproven. Evidence `<profile-scratch>/smartsensor-e2e-20261122/`.

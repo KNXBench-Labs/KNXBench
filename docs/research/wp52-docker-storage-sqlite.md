@@ -53,7 +53,9 @@ the page itself (Microsoft: its `ms.date` metadata); it is not a product version
 - That `docker run` accepts the local image ID (`sha256:…`) as image reference
   and that `docker rename` keeps a stopped container's options are standard
   Docker behaviour but were not re-checked against the docs for this note.
-- **The complete migration procedure has not been executed on Windows, Docker
-  Desktop or any other system.** No container, volume or database operation was
-  performed for this note; the procedure is reviewed on paper only (WP-52
-  stage 52.3 remains open).
+- **The migration procedure was executed once, on 1 December 2026, on one
+  disposable Windows 11 machine with Docker Desktop 29.10.1 (WSL 2 backend) and
+  fictional data (WP-52 stage 52.3; results in the WP-52 detail file).** The
+  research above was done on paper on 2026-11-30; the run covers the procedure,
+  not the Docker or SQLite claims. Not tested: performance, Windows Home, Docker
+  updates, other machines.

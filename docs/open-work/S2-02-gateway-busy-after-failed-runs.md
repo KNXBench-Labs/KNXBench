@@ -79,7 +79,7 @@ interface address used in the first attempt was wrong
 ([comment](https://github.com/KNXBench-Labs/KNXBench/issues/30#issuecomment-6719332657)), so this refusal was an environment
 input error, not a recurrence of the original failure. With the correct address one
 new operation started without a refusal and finished verified, 27/27 steps (see
-[S2-05](S2-05-result-and-settlement.md#field-run-8-november-2026)).
+[S2-05](../status/2026-12-01-s2-05-chronicle.md#field-run-8-november-2026)).
 
 ## Closure, 15 November 2026
 

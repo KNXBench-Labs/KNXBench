@@ -7,6 +7,8 @@
 ## WP-50 Windows desktop feasibility (WAITING; owner Windows coordinator; observed 2026-11-30 08:41)
 - ADR-0192 is Proposed (docs-only Slice 3a); no port, native proof or Windows support. cargo-xwin/SDK route CLOSED (cache and tools deleted at owner request); llvm-mingw STOPPED at the pinned Cephes FIXME (upstream #64 open).
 - Next: owner-provided Windows 11 x64 machine or NEW VM (MSVC), not the existing analysis VM; no VM creation/install authority. Publication needs independent review plus package gate. No bus/hardware/release/deploy.
+## WP-55 Download_Flag clear time (PARKED, hardware-gated; observed 2026-12-01)
+- S2-05 closed software-side by owner decisions Q1–Q5 of 1 December 2026: status page shrunk, chronicle in `docs/status/2026-12-01-s2-05-chronicle.md`, limits in `docs/limitations/system2-download-limits.md`, parked hardware-gated WP-55 (Download_Flag clear time). Closeout branch docs/s2-05-closeout-20261201 is not merged or pushed. Next: owner names device and operation for a read-only observation. No bus/hardware/VM/release/deploy.
 ## Release and beta holds (PAUSED; owner decisions; observed 2026-11-30 08:41)
 - REL-01/beta PAUSED until explicit owner release; Alpha 23 is released and `main` is open. Owner round 1 (29 November 2026, ADR-0193) recorded Q1–Q10; follow-ups GATE-01 (Q9, first beta-preparation package), website/story privacy copy (Q7), LS-02 branch check (Q10).
 - WP-52 (Windows Docker storage guidance) is a recorded plan awaiting implementation Go. No bus, hardware, VM, release or deployment authority.

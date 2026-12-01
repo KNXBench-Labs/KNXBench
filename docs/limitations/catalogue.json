@@ -1546,6 +1546,16 @@
       "anchors": []
     },
     {
+      "key": "system2-download-limits",
+      "number": null,
+      "title": "System-2 download limits",
+      "topic": "Commissioning and recovery",
+      "summary": "System-2 result, report and settlement ship ([S2-05](open-work/S2-05-result-and-settlement.md), closed 1 December 2026). The firmware clears the hidden `Download_Flag` octet itself; only that one octet is tolerated, for the UP258 only, and every other octet is verified strictly. When the firmware clears it (Load Completed or restart) is not established; parked hardware-gated as [WP-55](open-work/WP-55-download-flag-clear-time.md). General per-part source equivalence is not a product goal: the caption-only rule is the end state. Evidence is one device and configuration.",
+      "file": "system2-download-limits.md",
+      "ledger_ids": [],
+      "anchors": []
+    },
+    {
       "key": "backup-directory-synchronization",
       "number": null,
       "title": "Backup directory synchronization",

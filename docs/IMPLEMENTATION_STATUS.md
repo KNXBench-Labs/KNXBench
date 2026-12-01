@@ -36,7 +36,7 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 | ID | Status | Still open |
 | --- | --- | --- |
 | [PRG-01](open-work/PRG-01-programming-gaps.md) | In progress, paused at evidence wall | Remaining non-Secure programming gaps need primary-source rules or authorised device observation (KNX-compatible, hardware-untested) |
-| [S2-05](open-work/S2-05-result-and-settlement.md) | Partial | When the firmware clears the `Download_Flag` octet, and general source equivalence |
+| [S2-05](open-work/S2-05-result-and-settlement.md) | Done with boundaries | Software-complete (1 December 2026); the `Download_Flag` clear time is parked as [WP-55](open-work/WP-55-download-flag-clear-time.md); general source equivalence is not a goal ([limits](KNOWN_LIMITATIONS.md#catalogue-system2-download-limits)) |
 | [WP-09](open-work/WP-09-offline-image-evidence.md) | Evidence-gated | Offline image evidence gates |
 | [WP-14](open-work/WP-14-offline-family-outcomes.md) | Evidence-gated | Complete offline family outcomes (System 1/B/300) |
 | [WP-26](open-work/WP-26-status-bar-bus-connection.md) | Done with boundaries | IP controller/footer, Linux TP-UART connect and passive USB-serial candidates ship; no physical-compatibility claim beyond the recorded evidence; USB HID ([WP-53](open-work/WP-53-knx-usb-hid-transport.md)), FT1.2 ([WP-54](open-work/WP-54-ft12-serial-transport.md)) and serial device management ([WP-26b](open-work/WP-26b-serial-bus-management-readonly.md): slice 1, a simulator-tested serial line scan, delivered and closed without hardware evidence) are separate |

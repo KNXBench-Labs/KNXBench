@@ -217,7 +217,7 @@ repair is inferred. [Cause, regression/counterprobe and limits](../status/2026-1
 The 8 November 2026 reporter run (reported build `0.1.0-alpha.19+gac8f005`, one
 operation on the UP 258D12) held the tunnel through all 27 operations and finished
 verified ([comment](https://github.com/KNXBench-Labs/KNXBench/issues/30#issuecomment-6719332657);
-[S2-05](S2-05-result-and-settlement.md#field-run-8-november-2026)). The tunnel loss
+[S2-05](../status/2026-12-01-s2-05-chronicle.md#field-run-8-november-2026)). The tunnel loss
 therefore did not recur on two reporter runs after the fixes. That is consistent with
 the fixes on this one installation; it does not prove the original cause, which stays
 unproven, and it is no general gateway-interoperability claim. Issue #30 is closed;

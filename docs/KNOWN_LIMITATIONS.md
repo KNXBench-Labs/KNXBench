@@ -959,6 +959,13 @@ WP-37 marks links and object flags that differ from the last completed KNXBench 
 **Download all…** (ADR-0172) is tested only with simulated devices, fake tunnels and intercepted browser requests; there is no hardware run and no claim about programming devices back to back on a real line, coupler or gateway. The order is the address order, with no topology rule. The batch summary lives in server memory until the next batch or a restart; the per-device history rows are the durable record. Devices with a pending address, System-2 devices and plans without a performable post-download check stay outside the batch.
 [Details and history](limitations/batch-download.md)
 
+<a id="catalogue-system2-download-limits"></a>
+### System-2 download limits
+
+**Ledger status:** Not separately tracked.
+System-2 result, report and settlement ship ([S2-05](open-work/S2-05-result-and-settlement.md), closed 1 December 2026). The firmware clears the hidden `Download_Flag` octet itself; only that one octet is tolerated, for the UP258 only, and every other octet is verified strictly. When the firmware clears it (Load Completed or restart) is not established; parked hardware-gated as [WP-55](open-work/WP-55-download-flag-clear-time.md). General per-part source equivalence is not a product goal: the caption-only rule is the end state. Evidence is one device and configuration.
+[Details and history](limitations/system2-download-limits.md)
+
 <a id="catalogue-backup-directory-synchronization"></a>
 <a id="backup-directory-synchronization-is-not-a-disk-loss-or-confinement-proof"></a>
 ### Backup directory synchronization

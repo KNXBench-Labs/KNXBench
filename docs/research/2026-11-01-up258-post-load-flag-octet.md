@@ -85,7 +85,7 @@ wrote `01h` at `3CF4h`, read back `00h` in the final verification, and the prest
 held `00h`; the run finished verified
 ([report](https://github.com/KNXBench-Labs/KNXBench/issues/30#issuecomment-6719332657)) and the reporter confirmed normal function
 ([confirmation](https://github.com/KNXBench-Labs/KNXBench/issues/30#issuecomment-6719421160);
-[S2-05](../open-work/S2-05-result-and-settlement.md#field-run-8-november-2026)). This
+[S2-05](../status/2026-12-01-s2-05-chronicle.md#field-run-8-november-2026)). This
 is consistent with the 2 November corroboration above for that device. Still not
 established: the clear time (the only read-back follows Load Completed, so clearing at
 Load Completed versus at the following restart stays open), other values and other

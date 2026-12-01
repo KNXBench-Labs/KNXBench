@@ -60,8 +60,9 @@ needs its own primary source or authorised observation.
   evidence (incl. issue #7); input-gated, MODEL-05 explicitly deferred.
 - [WP-14](open-work/WP-14-offline-family-outcomes.md) — offline family
   outcomes for System 1, B and 300.
-- [S2-05](open-work/S2-05-result-and-settlement.md) — System-2: when the
-  firmware clears the `Download_Flag` octet, and general source equivalence.
+- [WP-55](open-work/WP-55-download-flag-clear-time.md) — System-2: when the
+  firmware clears the `Download_Flag` octet (parked, hardware-gated). S2-05 is
+  closed software-side; general source equivalence is not a goal.
 
 ### Transport, hardware and runtime limits
 

@@ -803,7 +803,7 @@ fn scoped_key_must_name_a_ref_declared_in_the_owning_module_def() {
         )
         .replace(
             "<Dynamic><ParameterRefRef RefId=\"X_MD-1_R-1\" /></Dynamic>",
-            "<Dynamic><ParameterRefRef RefId=\"X_MD-1_R-1\" /></Dynamic>",
+            "<Dynamic><ParameterRefRef RefId=\"X_MD-1_R-1\" /><ParameterRefRef RefId=\"X_MD-1_R-1\" /></Dynamic>",
         )
         .replace(
             "</ModuleDefs>",

@@ -38,12 +38,21 @@ The read-only overlay adds no persisted owner, numbering or write authority;
 constructed missing/foreign-owner states are not malformed-store load/reopen
 evidence. [Epochs, controls and limits](../status/2026-11-14-wp07-unresolved-module-owner.md).
 
-**Remaining open item (WP-48 F14):** the image builder refuses devices whose
+**Remaining open item (WP-48 F14):** on main the image builder refuses devices whose
 module instances carry stored, module-qualified parameter values
 (fail-closed, `ParameterValue` download refusal; KL-068, ADR-0189 amendment). Base-offset module images are admitted (PR !60); a module `ComObjectRef` still refuses.
 Lift condition: per-instance scoped values wired into `ImageRequest` via the
 evaluator, with per-instance octet tests (the `current_policy_*` pins in
 `module_scoped_image.rs` flip).
+
+**F14 lifted on branch `work/wp07-f14-image-values-20261202` (2026-12-02, not merged):**
+`ImageRequest` carries the device's imported `ModuleInstance`s as explicit
+authority; module-qualified keys are validated via `knx_core::resolve_module_owner`
+and written scoped at each instance's own base (two-instance octet vectors and
+named refusals in `module_scoped_image.rs`, 16 tests green; producer authority
+tests in `image_request.rs`; consumer positive+refusal for
+`resolve_effective_object_flags_with_refs`). ADR-0189 remains Proposed; Repeat
+driven activation stays unsupported (KL-068).
 
 ## First deliverable
 

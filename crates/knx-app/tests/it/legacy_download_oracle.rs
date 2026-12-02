@@ -301,6 +301,7 @@ fn translated(request: &ImageRequest, legacy: &str) -> ImageRequest {
             .iter()
             .map(|(k, v)| (rename(k), v.clone()))
             .collect(),
+        module_instances: Vec::new(),
     }
 }
 

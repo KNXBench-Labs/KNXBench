@@ -333,6 +333,20 @@ never read). Mutants: removing the unscoped fallback (both `ValueMap::get` and t
 `evaluate_device` failed the counter/collision test. Removing only the image-side
 `get_unscoped` survives because `ValueMap::get` already falls back.
 
+**F14 resolution on branch `work/wp07-f14-image-values-20261202` (2026-12-02, not merged):**
+the acceptance asked for is now implemented and tested — two real scoped keys with
+different values over one shared local `ParameterRef` write exact per-instance octets
+(`module_qualified_keys_write_per_instance_at_distinct_bases`), MI counter mismatch,
+RefId collision, duplicate/missing owner, malformed key and out-of-range value each
+refuse by name, and the unscoped fallback stays pinned per instance
+(`module_qualified_key_scoped_to_one_instance_leaves_sibling_at_default`,
+`module_qualified_key_beats_unscoped_for_its_instance_only`). Explicit
+`ModuleInstance` authority rides `ImageRequest.module_instances` (producer tests in
+`image_request.rs`; consumer positive+refusal for
+`resolve_effective_object_flags_with_refs`). Self-applied core mutants (ownership
+check discarded; scoped write dropped) fail the named tests and were restored
+byte-identical. ADR-0189 remains Proposed.
+
 ### F15 — Decision/status references conflict (P3)
 
 Static documentation/source inventory.

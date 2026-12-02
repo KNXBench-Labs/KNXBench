@@ -29,6 +29,7 @@ fn request() -> ImageRequest {
         }],
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     }
 }
 

@@ -63,6 +63,7 @@ fn falls_back(xml: &str) {
         links: vec![],
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let before = knx_productdb::image::build_download_image(&conn, &request).unwrap();
     let regular = knx_productdb::download_plan::plan_memory_download_with_inferences(&before)
@@ -220,6 +221,7 @@ fn an_unparsable_later_when_refuses_image_write_reading_and_offline_plans() {
             links: vec![],
             flag_overrides: Default::default(),
             priority_statements: Default::default(),
+            module_instances: Vec::new(),
         };
         assert_evaluation(knx_productdb::image::build_download_image(&conn, &request).unwrap_err());
         for result in [
@@ -723,6 +725,7 @@ fn an_unknown_choose_controller_is_refused_in_every_consumer() {
         links: vec![],
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     unresolved(knx_productdb::image::build_download_image(&conn, &request).unwrap_err());
     for result in [

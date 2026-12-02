@@ -60,6 +60,7 @@ fn image_of(xml: &str) -> DownloadImage {
         links: Vec::new(),
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     build_download_image(&conn, &request).expect("the public image builder keeps every Data")
 }

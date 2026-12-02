@@ -285,6 +285,7 @@ fn fixture(xml: &str) -> (tempfile::TempDir, knx_productdb::Connection, ImageReq
         links: Vec::new(),
         flag_overrides: BTreeMap::new(),
         priority_statements: BTreeMap::new(),
+        module_instances: Vec::new(),
     };
     (dir, conn, request)
 }

@@ -411,6 +411,7 @@ fn offline_download_selected(
         links: Vec::new(),
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let image = build_download_image(conn, &request)
         .map_err(|e| (image_category(&e), format!("memory image: {e}")))?;

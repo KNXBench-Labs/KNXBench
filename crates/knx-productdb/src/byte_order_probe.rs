@@ -358,6 +358,7 @@ pub fn base_image_order(
         links: Vec::new(),
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let (plan, code) = plan_fields(conn, &defaults, usize::MAX)?;
     let mut readings = Vec::with_capacity(plan.fields.len());
@@ -779,6 +780,7 @@ mod tests {
             links: vec![],
             flag_overrides: BTreeMap::new(),
             priority_statements: Default::default(),
+            module_instances: Vec::new(),
         }
     }
 

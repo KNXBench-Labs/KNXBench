@@ -1,4 +1,6 @@
-//! Discriminating tests for the module-scoped parameter admission path in
+//! Verify module-scoped image writes, instance isolation, fallback, and named refusals.
+//!
+//! The module-scoped parameter admission path in
 //! the image builder (ADR-0189): a module-local `Memory/@BaseOffset`
 //! placement resolves per instantiation from the bound argument, and every
 //! refusal branch names its cause. Synthetic fixture only — no manufacturer
@@ -34,6 +36,15 @@ ApplicationVersion="1" MaskVersion="MV-0701" LoadProcedureStyle="ProductProcedur
 </ApplicationProgram></ApplicationPrograms></Manufacturer></ManufacturerData></KNX>"#;
 
 fn fixture(xml: &str) -> (tempfile::TempDir, knx_productdb::Connection, ImageRequest) {
+    fixture_with_instances(xml, &[])
+}
+
+/// The same fixture with the explicit `ModuleInstance` authority the image
+/// seam validates module-qualified value keys against (WP-48 F14, ADR-0189).
+fn fixture_with_instances(
+    xml: &str,
+    instances: &[ModuleInstance],
+) -> (tempfile::TempDir, knx_productdb::Connection, ImageRequest) {
     let dir = tempfile::tempdir().unwrap();
     let conn = knx_productdb::open_and_migrate(&dir.path().join("products.sqlite")).unwrap();
     knx_productdb::ingest_file(&conn, "synthetic.xml", xml.as_bytes()).unwrap();
@@ -44,6 +55,7 @@ fn fixture(xml: &str) -> (tempfile::TempDir, knx_productdb::Connection, ImageReq
         links: Vec::new(),
         flag_overrides: BTreeMap::new(),
         priority_statements: BTreeMap::new(),
+        module_instances: instances.to_vec(),
     };
     (dir, conn, request)
 }
@@ -176,16 +188,17 @@ fn module_scoped_com_object_ref_still_refuses_by_name() {
 }
 
 // ---------------------------------------------------------------------------
-// WP-48 F14: per-instance value ownership versus the image seam's unscoped policy.
+// WP-48 F14 / WP-07: per-instance module-scoped values on the image seam.
 //
-// Verified policy (ADR-0189, `image.rs` value lookup): `build_download_image` consumes
-// `ImageRequest.values` as an unscoped map keyed by declared `ParameterRef` id. Each
-// instantiation resolves its own `BaseOffset`, but a value is looked up scoped first and
-// then falls back to the unscoped (program-level) value; no caller populates the scoped
-// half of the `ValueMap` on the image path, so the fallback is the only value source today.
-// A module-qualified key (`<prefix>_M-<m>_MI-<k>_<suffix>`) is NOT decomposed here and is
-// refused by name. Per-instance value isolation therefore exists only in
-// `device_evaluation::evaluate_device`; it is not wired into image building (finding F14a).
+// Verified policy (ADR-0189, `image.rs` `activate_values`): `build_download_image`
+// admits module-qualified keys (`<prefix>_M-<m>_MI-<k>_<suffix>`) when
+// `ImageRequest.module_instances` supplies the matching authority for an entered
+// `Module` scope (including a reached module whose initial pass activates zero
+// `ParameterRef`s), populates the scoped half of `ValueMap`, and re-evaluates
+// activation so branch selection reflects the scoped values. Each instantiation
+// resolves its own `BaseOffset` and looks up scoped -> unscoped -> default (D36).
+// Missing/ambiguous authority, counter mismatches, malformed keys, and unreached
+// module scopes refuse by name.
 // ---------------------------------------------------------------------------
 
 /// Real-shaped ids: `ModuleDef` `X_MD-1`, local reference `X_MD-1_R-1`, instances
@@ -239,11 +252,120 @@ fn current_policy_unscoped_value_is_the_only_value_source_and_reaches_every_inst
     );
 }
 
-/// Two real module-qualified keys with different values are refused by name and write
-/// nothing: the image seam must not silently fall back to the default or drop either value.
-/// CURRENT POLICY PIN (WP-48 F14 / KL-068): flips when per-instance image values land.
+/// Two real module-qualified keys with different values land at their distinct bases:
+/// `X_MD-1_M-1_MI-1_R-1=3` writes base 4+2 and `X_MD-1_M-2_MI-1_R-1=2` writes
+/// base 10+2, and every neighbour octet stays as the template (WP-48 F14, ADR-0189).
+/// Flipped from the former refusal pin when per-instance image values landed.
 #[test]
-fn current_policy_module_qualified_keys_with_different_values_are_refused_not_silently_dropped() {
+fn module_qualified_keys_write_per_instance_at_distinct_bases() {
+    let program = two_instance_program();
+    let first = format!("X_MD-1_M-1_MI-1_{}", "R-1");
+    let second = format!("X_MD-1_M-2_MI-1_{}", "R-1");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(first, "3".into());
+    request.values.insert(second, "2".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (12, 2)]),
+        "3 at base 4+2, 2 at base 10+2, neighbours untouched"
+    );
+}
+
+/// Carried MI counters are part of the entered Module IDs and remain exact scope keys.
+#[test]
+fn carried_mi_module_ids_preserve_two_instance_exact_image_bytes() {
+    let program = two_instance_program()
+        .replace("Id=\"X_MD-1_M-1\"", "Id=\"X_MD-1_M-1_MI-1\"")
+        .replace("Id=\"X_MD-1_M-2\"", "Id=\"X_MD-1_M-2_MI-1\"");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    let control = build(&conn, &request).expect("carried-MI default control");
+    assert_eq!(
+        control.segment("S").unwrap().octets,
+        expected_segment(&[(6, 1), (12, 1)]),
+        "both defaults and every template neighbor"
+    );
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    request
+        .values
+        .insert("X_MD-1_M-2_MI-1_R-1".into(), "2".into());
+    let result = build(&conn, &request);
+    assert!(
+        result.is_ok(),
+        "owned carried-MI values must be admitted: {result:?}"
+    );
+    let image = result.unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (12, 2)]),
+        "distinct scoped writes and every unchanged neighbor"
+    );
+    assert_eq!(
+        request.values,
+        BTreeMap::from([
+            ("X_MD-1_M-1_MI-1_R-1".into(), "3".into()),
+            ("X_MD-1_M-2_MI-1_R-1".into(), "2".into()),
+        ]),
+        "stored source IDs remain exact"
+    );
+}
+
+/// A single scoped key activates only its own instance; the other falls back
+/// to the product default (scoped → unscoped → default, D36).
+#[test]
+fn module_qualified_key_scoped_to_one_instance_leaves_sibling_at_default() {
+    let program = two_instance_program();
+    let first = format!("X_MD-1_M-1_MI-1_{}", "R-1");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(first, "3".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (12, 1)]),
+        "scoped 3 at base 4+2, default 1 at base 10+2"
+    );
+}
+
+/// Scoped beats a supplied unscoped value for its own instance; the unscoped
+/// value still reaches the sibling (scoped → unscoped → default, D36).
+#[test]
+fn module_qualified_key_beats_unscoped_for_its_instance_only() {
+    let program = two_instance_program();
+    let second = format!("X_MD-1_M-2_MI-1_{}", "R-1");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(LOCAL_REF.into(), "1".into());
+    request.values.insert(second, "2".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 1), (12, 2)]),
+        "unscoped 1 at base 4+2, scoped 2 at base 10+2"
+    );
+}
+
+/// Without explicit authority the qualified keys still refuse by name and write
+/// nothing: the image seam must not silently fall back to the default or drop
+/// either value. Preserved refusal pin (WP-48 F14 / KL-068).
+#[test]
+fn current_policy_module_qualified_keys_without_authority_are_refused_not_silently_dropped() {
     let program = two_instance_program();
     let first = format!("X_MD-1_M-1_MI-1_{}", "R-1");
     let second = format!("X_MD-1_M-2_MI-1_{}", "R-1");
@@ -259,10 +381,155 @@ fn current_policy_module_qualified_keys_with_different_values_are_refused_not_si
         }
         let result = build(&conn, &request);
         assert!(
-            matches!(&result, Err(ImageError::Value { cause, .. }) if cause.contains("no such ParameterRef")),
+            matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref.contains("_MI-") && cause.contains("no module instance owns")),
             "{values:?}: {result:?}"
         );
     }
+}
+
+/// The `object_last_download` consumer (`resolve_effective_object_flags_with_refs`):
+/// positive — with the device's module instances as authority, a module-qualified
+/// value is admitted and resolves the object flags; refusal — the same qualified
+/// key without authority refuses by name, so the last-download comparison cannot
+/// silently treat the object as inactive.
+#[test]
+fn effective_object_flags_consumer_admits_scoped_keys_only_with_authority() {
+    use knx_productdb::image::resolve_effective_object_flags_with_refs;
+    // Give the program a program-level ComObject so the positive side is
+    // observable in the returned flag map, not just in "no error". A
+    // module-scoped ComObjectRef still refuses by name (pinned above).
+    let program = two_instance_program()
+        .replace(
+            "</Static><Dynamic><ChannelIndependentBlock>",
+            "<ComObjectTable CodeSegment=\"S\" Offset=\"28\"><ComObject Id=\"P_MO\" Number=\"1\" ObjectSize=\"1 Byte\" ReadFlag=\"Enabled\" WriteFlag=\"Disabled\" CommunicationFlag=\"Enabled\" TransmitFlag=\"Enabled\" UpdateFlag=\"Disabled\" ReadOnInitFlag=\"Disabled\" /></ComObjectTable>\n<ComObjectRefs><ComObjectRef Id=\"P_MO-R\" RefId=\"P_MO\" /></ComObjectRefs>\n</Static><Dynamic><ChannelIndependentBlock>",
+        );
+    // Put the program-level ComObjectRef in the program Dynamic block.
+    let program = program.replace(
+        "<Dynamic><ChannelIndependentBlock>",
+        "<Dynamic><ComObjectRefRef RefId=\"P_MO-R\" /><ChannelIndependentBlock>",
+    );
+    assert!(program.contains("P_MO-R"));
+    let key = format!("X_MD-1_M-1_MI-1_{}", "R-1");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(key.clone(), "3".into());
+    // Positive: authority present, the scoped key is validated and consumed.
+    let flags = resolve_effective_object_flags_with_refs(
+        &conn,
+        &request.program_id,
+        &request.values,
+        &request.flag_overrides,
+        &request.module_instances,
+    )
+    .unwrap();
+    assert_eq!(flags.len(), 1, "one active ComObjectRef: {flags:?}");
+    assert_eq!(flags[&1].ref_id, "P_MO-R");
+    // Refusal: same values, empty authority — the only cause is the missing
+    // ownership of the qualified key.
+    let (_dir, conn, mut request) = fixture(&program);
+    request.values.insert(key, "3".into());
+    let result = resolve_effective_object_flags_with_refs(
+        &conn,
+        &request.program_id,
+        &request.values,
+        &request.flag_overrides,
+        &[],
+    );
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref.contains("_MI-") && cause.contains("no module instance owns")),
+        "{result:?}"
+    );
+}
+
+/// Each refusal names its cause: counter mismatch, RefId boundary collision,
+/// duplicate/missing owner, malformed key, and out-of-range value.
+#[test]
+fn module_qualified_keys_refuse_counter_refid_duplicate_missing_malformed_range_by_name() {
+    let program = two_instance_program();
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    // Counter mismatch: the key claims MI-2 but no instance carries that
+    // ETS id, so ownership itself fails — one specific cause only.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-2_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-1_MI-2_R-1" && cause.starts_with("instance counter mismatch for X_MD-1_M-1_MI-2")),
+        "counter mismatch: {result:?}"
+    );
+    // RefId boundary collision: _M-11 must not resolve to _M-1.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-11_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-11_MI-1_R-1" && cause == "no module instance owns X_MD-1_M-11_MI-1"),
+        "refid boundary: {result:?}"
+    );
+    // Duplicate owner: two instances claiming the same source make the owner
+    // ambiguous — never reported as a missing owner.
+    let mut dup = module_instance(3, "MD-1_M-1");
+    dup.instance_ets_id = "MD-1_M-1_MI-1".into();
+    let (_dir, conn, mut request) =
+        fixture_with_instances(&program, &[module_instance(1, "MD-1_M-1"), dup]);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-1_MI-1_R-1" && cause.contains("ambiguous module owner for X_MD-1_M-1_MI-1") && !cause.contains("no module instance owns")),
+        "duplicate owner: {result:?}"
+    );
+    // Missing owner: no instance at all for the module named by the key.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-5_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-5_MI-1_R-1" && cause == "no module instance owns X_MD-1_M-5_MI-1"),
+        "missing owner: {result:?}"
+    );
+    // Unreached: an instance exists for a module the program never enters.
+    let (_dir, conn, mut request) =
+        fixture_with_instances(&program, &[module_instance(9, "MD-1_M-9")]);
+    request
+        .values
+        .insert("X_MD-1_M-9_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-9_MI-1_R-1" && cause == "X_MD-1_M-9 is not reached by this program's activation"),
+        "unreached: {result:?}"
+    );
+    // Malformed key: `_MI-` with a non-numeric counter.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-x_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Unsupported { what }) if what == "X_MD-1_M-1_MI-x_R-1: malformed module-qualified id"),
+        "malformed: {result:?}"
+    );
+    // Range: PT allows 0..=3, so 9 is refused by the type check, with the
+    // exact stored source id on the error (WP-07 defect 4).
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "9".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-1_MI-1_R-1" && cause.contains("outside")),
+        "range: {result:?}"
+    );
 }
 
 fn module_instance(k: u32, source: &str) -> ModuleInstance {
@@ -352,4 +619,347 @@ fn evaluator_refuses_mi_counter_mismatch_and_refid_collision() {
     );
     assert_eq!(evaluation.stale.len(), 1);
     assert_eq!(scoped_value(&evaluation, "X_MD-1_M-1"), Some("1"));
+}
+
+/// A reached `<Module>` whose initial pass activates zero `ParameterRef`s is
+/// still admitted for scoped input, and the second activation pass opens its
+/// branch and writes the exact segment bytes (WP-07 empty-branch regression).
+#[test]
+fn scoped_choice_activates_initially_empty_supported_module_branch() {
+    let program = two_instance_program().replace(
+        "<Dynamic><ParameterRefRef RefId=\"X_MD-1_R-1\" /></Dynamic>",
+        "<Dynamic><choose ParamRefId=\"X_MD-1_R-1\"><when test=\"3\"><ParameterRefRef RefId=\"X_MD-1_R-1\" /></when><when test=\"1\" /></choose></Dynamic>",
+    );
+    assert!(program.contains("<when test=\"3\">"));
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+
+    // Control: default value 1 takes the empty branch in both instances.
+    let (_dir, conn, request) = fixture_with_instances(&program, &instances);
+    let control = build(&conn, &request).unwrap();
+    assert_eq!(
+        control.segment("S").unwrap().octets,
+        expected_segment(&[]),
+        "initially empty branches must write zero bytes"
+    );
+
+    // Scoped input 3 for instance 1 activates X_MD-1_R-1 at base 4 + offset 2 = 6;
+    // instance 2 remains on its empty default branch.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3)]),
+        "scoped choice must open the initially empty module branch at octet 6"
+    );
+
+    // Negative control: same scoped key without module_instances authority refuses by name.
+    let (_dir, conn, mut request) = fixture(&program);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-1_MI-1_R-1" && cause.contains("no module instance owns")),
+        "missing authority: {result:?}"
+    );
+}
+
+/// Standards S1 branch-sensitive regression: two distinct instances with
+/// asymmetric bases (4 vs 10) and asymmetric scoped values ("3" vs "2") where
+/// the scoped value changes which `<when>` branch is active. Removing or
+/// bypassing the second `evaluate(&trees, &values)` in `activate_values` leaves
+/// `X_MD-1_R-2` inactive (octet 7 == 0 instead of 2).
+#[test]
+fn scoped_choice_re_evaluates_branches_and_changes_exact_image_bytes() {
+    let program = two_instance_program()
+        .replace(
+            "</Parameters>",
+            "<Parameter Id=\"MP2\" Name=\"Branch param\" ParameterType=\"PT\" Value=\"2\"><Memory CodeSegment=\"S\" Offset=\"3\" BitOffset=\"0\" BaseOffset=\"Base\" /></Parameter></Parameters>",
+        )
+        .replace(
+            "</ParameterRefs>",
+            "<ParameterRef Id=\"X_MD-1_R-2\" RefId=\"MP2\" /></ParameterRefs>",
+        )
+        .replace(
+            "<Dynamic><ParameterRefRef RefId=\"X_MD-1_R-1\" /></Dynamic>",
+            "<Dynamic><ParameterRefRef RefId=\"X_MD-1_R-1\" /><choose ParamRefId=\"X_MD-1_R-1\"><when test=\"3\"><ParameterRefRef RefId=\"X_MD-1_R-2\" /></when><when test=\"1\" /><when test=\"2\" /></choose></Dynamic>",
+        );
+    assert!(program.contains("X_MD-1_R-2"));
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+
+    // Control: defaults (1) keep X_MD-1_R-2 inactive in both instances.
+    let (_dir, conn, request) = fixture_with_instances(&program, &instances);
+    let control = build(&conn, &request).unwrap();
+    assert_eq!(
+        control.segment("S").unwrap().octets,
+        expected_segment(&[(6, 1), (12, 1)]),
+        "defaults activate only X_MD-1_R-1 at 6 and 12"
+    );
+
+    // Asymmetric scoped values: instance 1 ("3") opens branch activating MP2 at 4+3=7;
+    // instance 2 ("2") stays on empty branch so 10+3=13 remains 0.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    request
+        .values
+        .insert("X_MD-1_M-2_MI-1_R-1".into(), "2".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (7, 2), (12, 2)]),
+        "second activation pass must activate MP2 at octet 7 for instance 1 only"
+    );
+
+    // Unscoped fallback discrimination: unscoped 2 reaches instance 2, while
+    // instance 1's scoped 3 still wins and activates octet 7.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(LOCAL_REF.into(), "2".into());
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (7, 2), (12, 2)]),
+        "scoped 3 must beat unscoped 2 for branch activation in instance 1"
+    );
+}
+
+/// Negative control: a `<Module>` declared inside an untaken outer `<when>`
+/// branch is NOT entered during pass 1, so even with valid `module_instances`
+/// authority its scoped key refuses by name (`not reached by this program's activation`).
+#[test]
+fn genuinely_unreached_module_in_untaken_outer_branch_refuses_by_name() {
+    let program = two_instance_program()
+        .replace(
+            "</Static><Dynamic><ChannelIndependentBlock>",
+            "<Parameters><Parameter Id=\"P_CTRL\" Name=\"Enable second\" ParameterType=\"PT\" Value=\"0\"><Memory CodeSegment=\"S\" Offset=\"0\" BitOffset=\"0\" /></Parameter></Parameters><ParameterRefs><ParameterRef Id=\"P_CTRL_R\" RefId=\"P_CTRL\" /></ParameterRefs></Static><Dynamic><ChannelIndependentBlock>",
+        )
+        .replace(
+            "<Module Id=\"X_MD-1_M-2\" RefId=\"X_MD-1\"><NumericArg RefId=\"MD_A-1\" Value=\"10\" /></Module>",
+            "<ParameterRefRef RefId=\"P_CTRL_R\" /><choose ParamRefId=\"P_CTRL_R\"><when test=\"1\"><Module Id=\"X_MD-1_M-2\" RefId=\"X_MD-1\"><NumericArg RefId=\"MD_A-1\" Value=\"10\" /></Module></when><when test=\"0\" /></choose>",
+        );
+    assert!(program.contains("P_CTRL_R"));
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+
+    // P_CTRL_R defaults to 0 -> X_MD-1_M-2 is genuinely unreached.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-2_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-2_MI-1_R-1" && cause.contains("not reached by this program's activation")),
+        "unreached outer-branch module must refuse by name: {result:?}"
+    );
+
+    // Positive control: enabling P_CTRL_R=1 reaches X_MD-1_M-2 and admits its scoped value.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert("P_CTRL_R".into(), "1".into());
+    request
+        .values
+        .insert("X_MD-1_M-2_MI-1_R-1".into(), "3".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(0, 1), (6, 1), (12, 3)]),
+        "enabling outer branch reaches X_MD-1_M-2 and writes 3 at octet 12"
+    );
+}
+
+/// WP-07 defect 3 regression: a module-qualified key must name a local
+/// `ParameterRef` declared in the *owning* `ModuleDef`'s `DynamicTree`, not
+/// merely anywhere in the program. Positive control: the own-module ref
+/// `X_MD-1_R-1` is admitted with exact full-segment bytes. Negative controls:
+/// a program-level-only ref (`X_MD-1_R-2`) and a ref belonging only to another
+/// `ModuleDef` refuse with the exact stored `parameter_ref` and a
+/// declaration-specific cause.
+#[test]
+fn scoped_key_must_name_a_ref_declared_in_the_owning_module_def() {
+    // Program-level parameter + ref (P_GLOBAL / X_MD-1_R-2) declared outside
+    // any ModuleDef, plus a second ModuleDef (X_MD-2) owning its own ref.
+    let program = two_instance_program()
+        .replace(
+            "</Parameters>",
+            "<Parameter Id=\"MPG\" Name=\"Global param\" ParameterType=\"PT\" Value=\"1\"><Memory CodeSegment=\"S\" Offset=\"4\" BitOffset=\"0\" /></Parameter></Parameters>",
+        )
+        .replace(
+            "</ParameterRefs>",
+            "<ParameterRef Id=\"X_MD-1_R-2\" RefId=\"MPG\" /></ParameterRefs>",
+        )
+        .replace(
+            "<Dynamic><ParameterRefRef RefId=\"X_MD-1_R-1\" /></Dynamic>",
+            "<Dynamic><ParameterRefRef RefId=\"X_MD-1_R-1\" /><ParameterRefRef RefId=\"X_MD-1_R-1\" /></Dynamic>",
+        )
+        .replace(
+            "</ModuleDefs>",
+            "<ModuleDef Id=\"X_MD-2\" Name=\"other module\"><Static><Parameters><Parameter Id=\"MP2B\" Name=\"Other\" ParameterType=\"PT\" Value=\"1\"><Memory CodeSegment=\"S\" Offset=\"5\" BitOffset=\"0\" BaseOffset=\"Base\" /></Parameter></Parameters><ParameterRefs><ParameterRef Id=\"X_MD-1_R-3\" RefId=\"MP2B\" /></ParameterRefs></Static><Dynamic><ParameterRefRef RefId=\"X_MD-1_R-3\" /></Dynamic></ModuleDef></ModuleDefs>",
+        );
+    assert!(program.contains("X_MD-1_R-2") && program.contains("X_MD-1_R-3"));
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+
+    // Positive control: own-module ref succeeds with exact full-segment bytes.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (12, 1)]),
+        "own-module scoped 3 at octet 6; sibling default at 12; program-level ref inactive"
+    );
+
+    // Negative: program-level-only ref refuses, naming the stored key.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-2".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-1_MI-1_R-2" && cause == "X_MD-1_R-2 is not declared in module X_MD-1"),
+        "program-level-only ref must refuse: {result:?}"
+    );
+
+    // Negative: ref owned only by another ModuleDef refuses the same way.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    request
+        .values
+        .insert("X_MD-1_M-2_MI-1_R-1".into(), "2".into());
+    // X_MD-1_R-3 scoped onto the X_MD-1 instance: not declared in X_MD-1.
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-3".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-1_MI-1_R-3" && cause == "X_MD-1_R-3 is not declared in module X_MD-1"),
+        "other-ModuleDef ref must refuse: {result:?}"
+    );
+}
+
+/// WP-07 defect 4 regression: a range/type refusal on a module-qualified key
+/// must carry the exact stored source id (`X_MD-1_M-1_MI-1_R-1`), not the
+/// declared local id (`X_MD-1_R-1`), while preserving the cause verbatim.
+#[test]
+fn scoped_key_range_and_type_refusals_carry_the_exact_stored_source_id() {
+    let program = two_instance_program();
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+
+    // Valid control: 3 is within PT 0..=3 and writes octet 6.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (12, 1)]),
+        "valid control writes 3 at octet 6"
+    );
+
+    // Out-of-range: 9 > maxInclusive 3 refuses with the stored key, not R-1.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "9".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-1_MI-1_R-1" && cause.contains("outside")),
+        "range refusal must name the stored key: {result:?}"
+    );
+
+    // Non-numeric type error: "abc" is not an unsigned number; the stored id
+    // is preserved and the cause is the verbatim type message.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "abc".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref == "X_MD-1_M-1_MI-1_R-1" && cause.contains("not an unsigned number")),
+        "type refusal must name the stored key: {result:?}"
+    );
+}
+
+/// Standards D36: three distinct value sources — own scoped value > supplied
+/// unscoped value > product default — each observable at its own instance,
+/// never leaking across sibling instances, asserted as exact full segments.
+#[test]
+fn d36_three_distinct_value_sources_scoped_beats_unscoped_beats_default() {
+    let program = two_instance_program();
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+
+    // All three sources at once: instance 1 gets its scoped 3, the unscoped
+    // value 2 reaches instance 2 (which has no scoped key), and the product
+    // default 1 would land only where neither applies.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(LOCAL_REF.into(), "2".into());
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (12, 2)]),
+        "scoped 3 at octet 6 (own scoped wins), unscoped 2 at octet 12, no default anywhere"
+    );
+
+    // Only the unscoped value: both instances take it (2 at 6 and 12), no
+    // default, no cross-instance leak of a scoped value that does not exist.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(LOCAL_REF.into(), "2".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 2), (12, 2)]),
+        "unscoped 2 reaches every instance at its own base"
+    );
+
+    // Only the product default: no supplied value at all.
+    let (_dir, conn, request) = fixture_with_instances(&program, &instances);
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 1), (12, 1)]),
+        "product default 1 at both bases"
+    );
+
+    // Scoped on instance 2 only: instance 1 must NOT see the sibling's
+    // scoped value — it falls back to the unscoped/default, never leaks.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-2_MI-1_R-1".into(), "2".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 1), (12, 2)]),
+        "sibling scoped 2 at octet 12 only; octet 6 stays at the default 1"
+    );
 }

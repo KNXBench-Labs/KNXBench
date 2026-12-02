@@ -392,6 +392,15 @@ pub fn image_request_from_project(
     let individual_address: IndividualAddress = instance
         .address
         .ok_or(ProjectRequestError::NoIndividualAddress(device))?;
+    // The explicit `ModuleInstance` authority the image seam needs to
+    // validate module-qualified value keys (WP-48 F14, ADR-0189): this
+    // device's imported instances, in canonical id order.
+    let module_instances: Vec<knx_core::ModuleInstance> = project
+        .devices
+        .module_instances()
+        .filter(|m| m.device == device)
+        .cloned()
+        .collect();
     Ok(ImageRequest {
         program_id: program_id.to_string(),
         individual_address,
@@ -399,6 +408,7 @@ pub fn image_request_from_project(
         links: links(project, device)?,
         flag_overrides: flag_overrides(project, device, program_id)?,
         priority_statements: priority_statements(project, device, program_id)?,
+        module_instances,
     })
 }
 
@@ -674,8 +684,9 @@ mod tests {
     use crate::image::FlagOverrides;
     use knx_core::{
         ComObjectInstance, ComObjectInstanceId, CompletionStatus, DeviceInstance,
-        GroupAddressEntry, GroupLink, Installation, InstallationId, Language, Layer, Override,
-        ParameterInstance, ParameterInstanceId, Resolved, ResolvedFlags, SourceRef, Topology,
+        GroupAddressEntry, GroupLink, Installation, InstallationId, Language, Layer,
+        ModuleInstance, ModuleInstanceId, Override, ParameterInstance, ParameterInstanceId,
+        Resolved, ResolvedFlags, SourceRef, Topology,
     };
 
     const PROGRAM: &str = "M-0083_A-0027-15-0BAC";
@@ -824,6 +835,44 @@ mod tests {
         let request = map(&project()).unwrap();
         assert!(request.values.is_empty());
         assert!(request.links.is_empty());
+    }
+
+    /// The project producer carries the device's imported `ModuleInstance`s
+    /// as the explicit authority the image seam validates module-qualified
+    /// value keys against (WP-48 F14, ADR-0189) — positive side.
+    #[test]
+    fn the_request_carries_the_devices_module_instances_as_authority() {
+        let mut p = project();
+        p.devices.insert_module_instance(ModuleInstance {
+            id: ModuleInstanceId(1),
+            device: DeviceId(1),
+            source: source("MD-1_M-1"),
+            repeat_index: "1x1".into(),
+            instance_ets_id: "MD-1_M-1_MI-1".into(),
+            arguments: vec![],
+        });
+        // Another device's instance must not leak into this request.
+        p.devices.insert_module_instance(ModuleInstance {
+            id: ModuleInstanceId(2),
+            device: DeviceId(2),
+            source: source("MD-1_M-9"),
+            repeat_index: "1x1".into(),
+            instance_ets_id: "MD-1_M-9_MI-1".into(),
+            arguments: vec![],
+        });
+        let request = map(&p).unwrap();
+        assert_eq!(request.module_instances.len(), 1);
+        assert_eq!(request.module_instances[0].id, ModuleInstanceId(1));
+        assert_eq!(request.module_instances[0].instance_ets_id, "MD-1_M-1_MI-1");
+    }
+
+    /// A project with no imported module instances still yields a request,
+    /// with empty authority — the image seam then refuses qualified keys by
+    /// name instead of guessing an owner (fail-closed, WP-48 F14).
+    #[test]
+    fn a_project_without_module_instances_yields_empty_authority() {
+        let request = map(&project()).unwrap();
+        assert!(request.module_instances.is_empty());
     }
 
     #[test]

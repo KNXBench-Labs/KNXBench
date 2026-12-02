@@ -139,7 +139,7 @@ use crate::code::{
 use crate::dynamic::evaluate::same_value;
 use crate::dynamic::{
     evaluate, load_program_trees, resolve_values, Activation, AssignSource, Diagnostic,
-    ScopedDiagnostic, ValueMap,
+    ProgramTrees, ScopedDiagnostic, ValueMap,
 };
 use crate::inference::Inference;
 use crate::ProductDbError;
@@ -174,14 +174,19 @@ pub struct ImageRequest {
     pub program_id: String,
     /// The device's individual address, for the address table.
     pub individual_address: IndividualAddress,
-    /// Chosen parameter values by `ParameterRef` id. Everything absent
-    /// takes its product default. Keys are unscoped declared `ParameterRef` ids: one value
-    /// is shared by every module instantiation of that reference (each still writes at
-    /// its own `BaseOffset`). Module-qualified keys (`…_M-<m>_MI-<k>_<local-ref>`) are
-    /// refused by name here; per-instance values exist only in
-    /// `device_evaluation::evaluate_device` and are not yet consumed by the image
-    /// (WP-48 F14, pinned in `tests/it/module_scoped_image.rs`).
+    /// Chosen parameter values. Keys are either unscoped declared
+    /// `ParameterRef` ids — one value shared by every module instantiation
+    /// of that reference (each still writes at its own `BaseOffset`) — or
+    /// module-qualified ids (`<program prefix>_<RefId>_M-<m>_MI-<k>_<local-ref>`),
+    /// which [`activate`] resolves to one owning `ModuleInstance` through
+    /// [`knx_core::resolve_module_owner`] and stores scoped (WP-48 F14,
+    /// ADR-0189). Everything absent takes its product default; a scoped value
+    /// never falls back to a sibling instance's value (D36).
     pub values: BTreeMap<String, String>,
+    /// The device's imported module instances: the explicit ownership
+    /// authority for module-qualified keys in `values` (ADR-0189). Empty for
+    /// requests that carry no module-qualified keys.
+    pub module_instances: Vec<knx_core::ModuleInstance>,
     /// The group address links.
     pub links: Vec<Link>,
     /// The priority literal each object instance states (a user edit or a
@@ -673,7 +678,13 @@ fn build_image_selected(
 
     // Every chosen value is checked before evaluation, so that a value the
     // type does not allow is reported as such, not as an undecided branch.
+    // Module-qualified keys (`…_M-<m>_MI-<k>_<local-ref>`, or any malformed
+    // `_MI-` shape) are deferred to `activate_values`, which validates them
+    // against the explicit `ModuleInstance` authority (WP-48 F14).
     for (parameter_ref, value) in &request.values {
+        if parameter_ref.contains("_MI-") {
+            continue;
+        }
         if let Some(policy) = experimental.filter(|p| p.retains_source_template()) {
             policy.validate_requested_value(&code, &types, parameter_ref, value)?;
         } else {
@@ -1350,19 +1361,197 @@ pub(crate) fn activate(
     request: &ImageRequest,
     types: &ParameterTypes,
 ) -> Result<(ValueMap, Activation), ImageError> {
-    activate_values(conn, &request.program_id, &request.values, types)
+    activate_values(
+        conn,
+        &request.program_id,
+        &request.values,
+        types,
+        &request.module_instances,
+    )
+}
+
+/// Validate one module-qualified value key against the explicit authority and
+/// refuse by name (WP-48 F14, ADR-0189): the canonical
+/// [`knx_core::resolve_module_owner`] must resolve the key's
+/// `<module_id>_MI-<k>` to exactly one owning `ModuleInstance` whose counter
+/// matches `mi_digits`; the module scope must be one the unscoped activation
+/// reaches; the local reference must be declared; and the raw value must fit
+/// the reference's type. Only `ModuleOwner::Resolved` is actionable.
+#[allow(clippy::too_many_arguments)]
+fn resolve_scoped_value(
+    ets_id: &str,
+    raw: &str,
+    module_id: &str,
+    mi_digits: &str,
+    declared_id: &str,
+    module_instances: &[knx_core::ModuleInstance],
+    reached: &std::collections::HashSet<String>,
+    entered_modules: &std::collections::HashMap<String, String>,
+    trees: &ProgramTrees,
+    declared_refs: &std::collections::HashSet<String>,
+    types: &ParameterTypes,
+) -> Result<String, ImageError> {
+    let carried_id = format!("{module_id}_MI-{mi_digits}");
+    let refuse = |cause: String| ImageError::Value {
+        parameter_ref: ets_id.to_string(),
+        cause,
+    };
+    let owner = match knx_core::resolve_module_owner(&carried_id, module_instances) {
+        knx_core::ModuleOwner::Resolved(m) => m,
+        knx_core::ModuleOwner::NoMatch => {
+            return Err(refuse(format!("no module instance owns {carried_id}")))
+        }
+        knx_core::ModuleOwner::MalformedModuleId(ids) => {
+            return Err(refuse(format!(
+                "malformed module-qualified id {carried_id}: {ids:?}"
+            )))
+        }
+        knx_core::ModuleOwner::MalformedInstance(ids) => {
+            return Err(refuse(format!("instance with malformed id: {ids:?}")))
+        }
+        knx_core::ModuleOwner::ConflictingRefs(ids) => {
+            return Err(refuse(format!(
+                "conflicting module RefIds for {carried_id}: {ids:?}"
+            )))
+        }
+        knx_core::ModuleOwner::CounterMismatch(ids) => {
+            return Err(refuse(format!(
+                "instance counter mismatch for {carried_id}: {ids:?}"
+            )))
+        }
+        knx_core::ModuleOwner::Ambiguous(ids) => {
+            return Err(refuse(format!(
+                "ambiguous module owner for {carried_id}: {ids:?}"
+            )))
+        }
+    };
+    if owner.instance_counter().map(|k| k.to_string()).as_deref() != Some(mi_digits) {
+        return Err(refuse(format!(
+            "instance counter mismatch for {carried_id}"
+        )));
+    }
+    // Keep the entered Module/@Id as the ValueMap scope, including a carried MI tail.
+    let mut scopes = reached.iter().filter(|id| {
+        (id.as_str() == module_id || *id == &carried_id)
+            && matches!(
+                knx_core::resolve_module_owner(id, module_instances),
+                knx_core::ModuleOwner::Resolved(reached_owner) if reached_owner == owner
+            )
+    });
+    let Some(scope_id) = scopes.next() else {
+        return Err(refuse(format!(
+            "{module_id} is not reached by this program's activation"
+        )));
+    };
+    if scopes.next().is_some() {
+        return Err(refuse(format!("ambiguous module scope for {carried_id}")));
+    }
+    if !declared_refs.contains(declared_id) {
+        return Err(refuse(format!(
+            "no such ParameterRef {declared_id} in this program"
+        )));
+    }
+    // WP-07 defect 3: the local reference must be declared in the *owning*
+    // ModuleDef's tree, not merely anywhere in the program. Fail closed when
+    // the entered module has no recorded ModuleDef or the ref is
+    // program-level-only / belongs only to another ModuleDef.
+    let module_def_id = entered_modules
+        .get(scope_id)
+        .or_else(|| entered_modules.get(module_id));
+    let Some(module_def_id) = module_def_id else {
+        return Err(refuse(format!(
+            "{scope_id} has no owning ModuleDef declaration"
+        )));
+    };
+    let owned_refs = trees.module_referenced_parameter_refs(module_def_id);
+    if !owned_refs.contains(declared_id) {
+        return Err(refuse(format!(
+            "{declared_id} is not declared in module {module_def_id}"
+        )));
+    }
+    match types.value(declared_id, raw) {
+        Err(ImageError::Value { cause, .. }) => return Err(refuse(cause)),
+        Err(other) => return Err(other),
+        Ok(_) => {}
+    }
+    Ok(scope_id.clone())
 }
 
 /// Shared checked activation, independent of image-only request fields.
+///
+/// Module-qualified keys in `choices` (`<prefix>_M-<m>_MI-<k>_<local-ref>`)
+/// are admitted by [`resolve_scoped_value`]: the canonical
+/// [`knx_core::resolve_module_owner`] names the one owning `ModuleInstance`
+/// (never first-match), the key must address a module scope the unscoped
+/// activation reaches and a declared `ParameterRef`, and the value must fit
+/// that reference's type (WP-48 F14, ADR-0189). Validated keys are stored
+/// scoped in the `ValueMap` and the trees are evaluated again, so a
+/// module-scoped `choose` sees its own instance's value; the write loop
+/// reads scoped first, unscoped second, product default last (D36).
 fn activate_values(
     conn: &Connection,
     program_id: &str,
     choices: &BTreeMap<String, String>,
     types: &ParameterTypes,
+    module_instances: &[knx_core::ModuleInstance],
 ) -> Result<(ValueMap, Activation), ImageError> {
-    let supplied = choices.clone().into_iter().collect();
-    let values = resolve_values(conn, program_id, &supplied)?;
-    let activation = evaluate(&load_program_trees(conn, program_id)?, &values);
+    let mut supplied: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut candidates: Vec<(String, String, String, String, String, String)> = Vec::new();
+    for (ets_id, raw) in choices {
+        if let Some((prefix, module_digits, mi_digits, suffix)) =
+            crate::device_evaluation::decompose_module_qualified(ets_id)
+        {
+            candidates.push((
+                ets_id.clone(),
+                raw.clone(),
+                prefix,
+                module_digits,
+                mi_digits,
+                suffix,
+            ));
+        } else if ets_id.contains("_MI-") {
+            return Err(ImageError::Unsupported {
+                what: format!("{ets_id}: malformed module-qualified id"),
+            });
+        } else {
+            supplied.insert(ets_id.clone(), raw.clone());
+        }
+    }
+    let mut values = resolve_values(conn, program_id, &supplied)?;
+    let trees = load_program_trees(conn, program_id)?;
+    let mut activation = evaluate(&trees, &values);
+    if !candidates.is_empty() {
+        let reached = &activation.entered_module_ids;
+        let entered_modules = &activation.entered_modules;
+        let declared_refs = crate::query::parameter_ref_ids(conn, program_id)?;
+        let mut seen: std::collections::HashSet<(String, String)> =
+            std::collections::HashSet::new();
+        for (ets_id, raw, prefix, module_digits, mi_digits, suffix) in candidates {
+            let module_id = format!("{prefix}_M-{module_digits}");
+            let declared_id = format!("{prefix}_{suffix}");
+            let module_id = resolve_scoped_value(
+                &ets_id,
+                &raw,
+                &module_id,
+                &mi_digits,
+                &declared_id,
+                module_instances,
+                reached,
+                entered_modules,
+                &trees,
+                &declared_refs,
+                types,
+            )?;
+            if !seen.insert((module_id.clone(), declared_id.clone())) {
+                return Err(ImageError::Value {
+                    parameter_ref: ets_id,
+                    cause: format!("duplicate scoped value for module instance {module_id}"),
+                });
+            }
+            values.insert_scoped(module_id, declared_id, raw);
+        }
+        activation = evaluate(&trees, &values);
+    }
     let mut undecided = Vec::new();
     for scoped in &activation.diagnostics {
         match &scoped.diagnostic {
@@ -2707,6 +2896,7 @@ mod tests {
             links,
             flag_overrides: BTreeMap::new(),
             priority_statements: Default::default(),
+            module_instances: Vec::new(),
         }
     }
 

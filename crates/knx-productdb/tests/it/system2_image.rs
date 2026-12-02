@@ -42,6 +42,7 @@ fn fixture(xml: &str) -> (tempfile::TempDir, knx_productdb::Connection, ImageReq
         }],
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     (dir, conn, request)
 }

@@ -150,6 +150,7 @@ fn prepared(target: IndividualAddress, plan: MemoryDownloadPlan) -> PreparedDown
             links: vec![],
             flag_overrides: Default::default(),
             priority_statements: Default::default(),
+            module_instances: Vec::new(),
         },
         image: DownloadImage {
             code: ProgramCode::default(),

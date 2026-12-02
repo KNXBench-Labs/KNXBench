@@ -359,6 +359,29 @@ Status & structured evidence: `docs/status/2026-12-02-wp11-virtual-key-attributi
 `docs/evidence/wp11-virtual-key-attribution-2026-12-02.json`, and
 `<profile-scratch>/2026-12-01-wp11-s1-virtual-key-attribution/`.
 
+## Slice 2 (binding, 1 December 2026): imported/fictional original instructions — 2 December 2026
+
+Using the same authenticated `knx-desktop` Release build (`a6d48830…`,
+`acd0d2929` tracked-input equivalent to `origin/main` `9d6e9d595` per Q11 —
+zero non-docs diff), imported a 100% fictional `.knxproj` fixture
+(`fictional-imported-instructions.knxproj`, SHA-256 `abcd9837…`, schema `20`,
+multiline UTF-8 `<InstallationHints>`) strictly through the native UI
+(`Import ETS project` → `Save As`) and exercised **100%**, **80%**, and
+**150%** zoom plus a clean restart (`s2_launch1`, `s2_launch2` on `HEADLESS-1`
+workspace `11`; `DP-2` untouched; zero leftover processes):
+- Overlay hint (`Editing creates an overlay over the imported original instructions.`)
+  verified; `Cancel` left `.knxdb` SHA-256/mtime unchanged at all 3 zoom levels.
+- Multiline UTF-8 `wtype` overlay edit → `Preview` → `Edit` → `Apply change` →
+  `Save`, `Undo` + `Save` (`0` override rows), `Redo` + `Save`, and
+  `Restore original` + `Apply change` + `Save` (`0` override rows) verified at
+  80/100/150% while `devices.device_instructions` preserved the imported original.
+- Clean restart reopened `.knxdb` with identical SHA-256 (`1780d980…`), intact
+  150% overlay, and working post-restart `Restore original`.
+
+Status & structured evidence: `docs/status/2026-12-02-wp11-imported-original-instructions.md`,
+`docs/evidence/wp11-imported-original-instructions-2026-12-02.json`, and
+`<profile-scratch>/2026-12-02-wp11-s2-imported-instructions/`.
+
 ## Done when
 
 Native actions and resulting files/states are recorded for each tested cell;

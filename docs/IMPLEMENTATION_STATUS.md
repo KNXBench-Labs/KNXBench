@@ -52,7 +52,7 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 
 | ID | Status | Still open |
 | --- | --- | --- |
-| [WP-11](open-work/WP-11-native-linux-acceptance.md) | In progress | Native Linux acceptance has no whole-package closure; Orca, Firefox and the newer-Mesa AppImage stay untested |
+| [WP-11](open-work/WP-11-native-linux-acceptance.md) | In progress | Native Linux acceptance has no whole-package closure; the 2026-12-02 Slice 1/2 published receipts are withdrawn (no executable result files; re-check 0/9 cells, Q12 untested) — Slice 1 unverified/blocked, Slice 2 blocked. Orca, Firefox and the newer-Mesa AppImage stay untested |
 | [WP-50](open-work/WP-50-windows-desktop.md) | Planned, docs-only | ADR-0192 Proposed; porting waits for an owner-provided Windows 11 x64 machine; no Windows support today |
 | [WP-52](open-work/WP-52-windows-docker-storage-guidance.md) | Delivered with bounded evidence | Guide text (52.1, 52.2); procedure run once on Windows 11 with Docker Desktop 29.10.1 and fictional data (52.3); no performance measurement, Windows Home untested |
 | [WP-12](open-work/WP-12-field-evidence-and-owner-acceptance.md) | Blocked | Field evidence needs owner consent; none given (29 Nov) |

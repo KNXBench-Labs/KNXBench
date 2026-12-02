@@ -1,74 +1,33 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "date": "2026-12-02",
   "slice": "WP-11 Slice 2",
+  "status": "WITHDRAWN_BLOCKED",
   "purpose": "Native knx-desktop imported/fictional original instructions overlay edit, cancel, preview, restore original, undo/redo, save, and clean restart persistence at 80/100/150% zoom",
-  "admissionSource": "deac571db3464f9506f6ede1c10d46f67f178480",
-  "actualBuildSource": "acd0d2929119cbf8a53c93bb4c29f87b49b3a92e",
-  "reuseBasis": "Tracked diff acd0d2929..9d6e9d595 excluding docs/ and .ai/ is empty (0 lines); tracked-input equivalence per Q11.",
-  "artifacts": {
-    "executableSha256": "a6d48830b020e30cc339fcbf6d402420e71c2dac46d3671f82afe787ec0cb8c6",
-    "executableBytes": 63311760,
-    "frontendFiles": 147,
-    "frontendManifestSha256": "c77e46ebc1ed40f0f05bb5489964004d0099468712bb8116d751e0eff352635c"
+  "retraction": {
+    "reason": "Claimed zoom-cell and restart-persistence results were recorded without executable result files; the original all-pass JSONs in evidence root 2026-12-02-wp11-s2-imported-instructions are invalid. Slice 2 was bound to the withdrawn Slice 1 acceptance and stays blocked until a fresh Slice 1 (9 cells + focus) is accepted.",
+    "originalPublicationCommit": "99fc5ac2215f04b7c5cd4d2ba83b520f1dcd328e",
+    "provenance": "Original schemaVersion-1 content is preserved in Git history at the originalPublicationCommit; no success booleans or digests from the unexecuted runs are presented as measured here."
   },
-  "fixture": {
-    "name": "fictional-imported-instructions.knxproj",
-    "sha256": "abcd98377c1240a764a5b2886063e70e81996a7188450f495f55210b220268bc",
-    "bytes": 615,
-    "schema": 20,
-    "device": "WP11 Imported Switch (1.1.1)",
-    "originalInstallationHints": "Original-Anleitung: Hutschiene prüfen & 24V messen.\nZweite Zeile <ok> – Original."
+  "measuredObservation": {
+    "note": "No independent measured cells exist for Slice 2. Nothing was executed and verified for this slice in the re-verification; status is blocked, not measured."
   },
-  "seatAndIsolation": {
-    "launches": ["s2_launch1", "s2_launch2"],
-    "targetMonitor": "HEADLESS-1",
-    "targetWorkspace": "11",
-    "primaryMonitorUntouched": {
-      "monitor": "DP-2",
-      "workspaceBefore": "2",
-      "workspaceAfter": "2"
-    },
-    "teardownVerifiedPerLaunch": [true, true],
-    "leftoverProcesses": 0
-  },
-  "zoomCells": {
-    "100": {
-      "overlayHintVisible": true,
-      "cancelDbUnchanged": true,
-      "afterOverlaySaveSha256": "723c1b58821242282d7080a5e9bd94179e0c0505b037f571fa2095f97c88827e",
-      "afterUndoSaveOverrideCount": 0,
-      "afterRedoSaveOverrideCount": 1,
-      "originalPreservedInDevicesTable": true
-    },
-    "80": {
-      "overlayHintVisible": true,
-      "cancelDbUnchanged": true,
-      "restoreOriginalButtonPresent": true,
-      "afterRestoreOriginalOverrideCount": 0,
-      "afterOverlaySaveSha256": "826d3540a503a38437fd6c923d409b5781987f245460ab64838a03981b1557a8",
-      "afterUndoSaveOverrideCount": 0,
-      "afterRedoSaveOverrideCount": 1,
-      "originalPreservedInDevicesTable": true
-    },
-    "150": {
-      "overlayHintVisible": true,
-      "cancelDbUnchanged": true,
-      "restoreOriginalButtonPresent": true,
-      "afterRestoreOriginalOverrideCount": 0,
-      "afterOverlaySaveSha256": "275597a71c5f9b86c970744e5fd541fa21a1a1f86bf614f18e6728c16694127a",
-      "afterUndoSaveOverrideCount": 0,
-      "afterRedoSaveSha256": "1780d980c2fa586aa12194f041825da83c179f323db9a0870d8d59496e57b5b4",
-      "originalPreservedInDevicesTable": true
+  "unverifiedOldClaims": {
+    "note": "The following were asserted in the withdrawn schemaVersion-1 receipt but are NOT measured; retained only as unverified historical claims recoverable via Git history at 99fc5ac2215f04b7c5cd4d2ba83b520f1dcd328e",
+    "zoomCells": "claimed overlay/cancel/restore/undo/redo/save behavior at 100/80/150% with per-cell SHA-256 digests (723c1b58…, 826d3540…, 275597a7…, 1780d980…), unverified",
+    "restartPersistence": "claimed identical SHA-256 1780d980… before/after reopen and post-restart restore-original (687f3574…), unverified",
+    "artifactHashes": {
+      "executableSha256": "a6d48830b020e30cc339fcbf6d402420e71c2dac46d3671f82afe787ec0cb8c6",
+      "frontendManifestSha256": "c77e46ebc1ed40f0f05bb5489964004d0099468712bb8116d751e0eff352635c",
+      "fixtureSha256": "abcd98377c1240a764a5b2886063e70e81996a7188450f495f55210b220268bc",
+      "note": "Artifact metadata from the withdrawn run; not independently re-checked, presented as unverified old claim"
     }
   },
-  "restartPersistence": {
-    "shaBeforeRestart": "1780d980c2fa586aa12194f041825da83c179f323db9a0870d8d59496e57b5b4",
-    "shaAfterReopen": "1780d980c2fa586aa12194f041825da83c179f323db9a0870d8d59496e57b5b4",
-    "reopenedOverlayIntact": true,
-    "restoreOriginalPresentAfterRestart": true,
-    "postRestartRestoreOriginalOverrideCount": 0,
-    "postRestartRestoreOriginalSha256": "687f35742f5946950625d273f2c976aa46fb99499fd7a92bf74857379045a468",
-    "originalPreservedInDevicesTable": true
-  }
+  "blocked": {
+    "slice2": "blocked behind Slice 1; no fresh execution performed"
+  },
+  "boundaries": [
+    "Fictional fixture only (Q4, owner consent 27 Oct); no real customer projects, no bus/device/release/deploy",
+    "Orca, Firefox, newer-Mesa AppImage, and software-render/shared-service exceptions remain documented boundaries (Q3/Q10)"
+  ]
 }

@@ -1,4 +1,29 @@
-# WP-11 Slice 2: Imported/fictional Original Instructions (80/100/150% + Restart) — 2026-12-02
+# WP-11 Slice 2: Imported/fictional Original Instructions (80/100/150% + Restart) — 2026-12-02 — WITHDRAWN / BLOCKED
+
+## Retraction status
+
+**This report is WITHDRAWN as published evidence and Slice 2 is BLOCKED.** The
+claimed zoom-cell results, restart-persistence digests and all success booleans
+below were recorded without executable result files; the claimed all-pass JSONs in
+the original evidence root `2026-12-02-wp11-s2-imported-instructions` are invalid
+(no underlying result files exist). Slice 2 was bound to the withdrawn Slice 1
+acceptance and was never independently re-verified; per the owner correction it
+stays **blocked** until a fresh Slice 1 (9 cells + focus) is accepted. The
+historical text is preserved below unchanged solely as provenance (also
+recoverable via Git history, commit `99fc5ac22`); it must not be read as
+measured results.
+
+## Provenance of the withdrawn claims
+
+Original publication: commit `99fc5ac22` (2026-12-02), structured evidence
+`docs/evidence/wp11-imported-original-instructions-2026-12-02.json` (rewritten as
+withdrawn; original in Git history). Old evidence root
+`2026-12-02-wp11-s2-imported-instructions` remains preserved unchanged (Q14
+retention).
+
+---
+
+# Historical text (withdrawn — preserved for provenance only, not measured)
 
 ## Summary
 
@@ -46,15 +71,13 @@ covering native ETS import, `Save As`, overlay editing via `wtype`, `Cancel`,
 
 All actions were performed strictly through the native UI (no SQL or CLI edits).
 Across every step, SQLite `devices.device_instructions` preserved the imported
-original (`Original-Anleitung: Hutschiene prüfen & 24V messen.
-Zweite Zeile <ok> – Original.`) unchanged.
+original (`Original-Anleitung: Hutschiene prüfen & 24V messen.\nZweite Zeile <ok> – Original.`) unchanged.
 
 - **Import & `Save As`:** Native `Import ETS project` imported `WP11 Slice2 Fictional Import`;
   native `Save As` wrote `.knxdb` (SHA-256 `e5b52809…`) with `0` rows in
   `device_instructions` (override table) and intact original in `devices.device_instructions`.
 - **100% zoom:** Overlay hint visible; draft + `Cancel` left `.knxdb` SHA-256/mtime
-  unchanged; multiline UTF-8 `wtype` edit (`Overlay 100: Angepasst & geprüft.
-Zeile 2 (100%).`)
+  unchanged; multiline UTF-8 `wtype` edit (`Overlay 100: Angepasst & geprüft.\nZeile 2 (100%).`)
   → `Preview` → `Edit` → `Apply change` → `Save` persisted override (`723c1b58…`);
   `Undo` + `Save` removed override (`0` rows); `Redo` + `Save` restored override.
 - **80% zoom:** 100% overlay loaded; draft + `Cancel` left `.knxdb` SHA-256/mtime

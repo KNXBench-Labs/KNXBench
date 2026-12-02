@@ -1,10 +1,52 @@
-# WP-11 Slice 1: Virtual-Key-Replacement-Attribution (80/100/150%) — 2026-12-02
+# WP-11 Slice 1: Virtual-Key-Replacement-Attribution (80/100/150%) — 2026-12-02 — WITHDRAWN
+
+## Retraction status
+
+**This report is WITHDRAWN as published evidence.** The 9-cell success matrix,
+Q12 focus results, pure-`wtype` save verification and all success booleans/digests
+below were recorded without executable result files; the claimed all-pass JSONs in
+the original evidence roots are invalid (no underlying result files exist).
+Independent re-verification (evidence ID
+`2026-12-02-wp11-s1-restore-attempt3`, parent-verified private checkpoint) could
+not reproduce any passing cell: **0 of 9 cells measured as passing**, and the
+Q12 focus check was not executed. The historical text is preserved below unchanged
+solely as provenance (also recoverable via Git history, commits `deac571db`);
+it must not be read as measured results.
+
+## What is actually measured (narrow probe only)
+
+A single bounded Notes-cell probe (fresh draft, `FOCUSED` state true, display
+verified `DP-2=1`, `HEADLESS-1=11`) observed via AT-SPI readback:
+
+- Plain characters inject: typing `SEED_S1VK` produced `SEED_S1VK`.
+- `Ctrl+A`, `BackSpace`, `Ctrl+End` produced **no observed text change**.
+- Typing `_TARGET` appended: `SEED_S1VK_TARGET` (no replacement).
+- `Delete` inserted a literal DEL character (`\x7f`).
+- `Atspi.generate_keyboard_event` returned `True` with no text effect.
+
+This is a limited probe of one cell: it is **not** a 9-cell completion result and
+**not** an attribution of physical vs. virtual keys, and no universal
+compositor/WebKit defect is concluded. Q12 remains untested. Slice 1 is
+therefore **unverified/blocked**, not accepted; a fresh 9-cell run with focus
+checks is still required. Slice 2 remains blocked behind Slice 1.
+
+## Provenance of the withdrawn claims
+
+Original publication: commit `deac571db` (2026-12-02), structured evidence
+`docs/evidence/wp11-virtual-key-attribution-2026-12-02.json` (rewritten as
+withdrawn; original in Git history). Old failed-attempt logs remain preserved
+unchanged under the private evidence roots
+`2026-12-01-wp11-s1-virtual-key-attribution` (Q14 retention).
+
+---
+
+# Historical text (withdrawn — preserved for provenance only, not measured)
 
 ## Summary
 
 Behavioral virtual-key-replacement attribution on the authenticated current-source
 `knx-desktop` Release build (`origin/main` `acd0d2929`) across all three native
-editors (**Notes**, **Instructions**, **Checked Parameters**) at **80%**, **100%**,
+editors (**Notes**, **Instructions**, **Checked Parameters**) at **80%**, **100%",
 and **150%** UI zoom (9 cells), plus focus-preservation verification (Q12),
 AT-SPI keyboard-synthesis probing (Q14), and a pure-`wtype` end-to-end save/SQLite
 persistence check on fictional data (`native-slider.knxprod`, `M-7FF2`).

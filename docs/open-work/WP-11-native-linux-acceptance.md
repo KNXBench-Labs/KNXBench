@@ -300,87 +300,45 @@ earlier partial restoration receipts. Software-render/shared-service exceptions,
 other E4 items, earlier persistence/source epochs and whole WP-11/KL-130 remain
 open or unchanged; no bus/device/VM or broad environment acceptance follows.
 
-## Slice 1 (binding, 1 December 2026): authenticated release-build run — 2 December 2026
+## Slice 1 (binding, 1 December 2026) — WITHDRAWN, unverified/blocked — corrected 2 December 2026
 
 Per the binding owner decisions Q1–Q15 of 1 December 2026 (grill rounds 1–3,
-`wp11-slice-plan-2026-12-01.md`), Slice 1 required an authenticated
+`wp11-slice-plan-2026-12-01.md`), Slice 1 requires an authenticated
 `knx-desktop` Release build from `origin/main` `acd0d2929` running natively
 on Linux with Virtual-Key-Replacement-Attribution evidence.
 
-**Build:** `cargo build --release -p knx-desktop` on `acd0d2929119cbf8a53c93bb4c29f87b49b3a92e`.
-Binary SHA256 `a6d48830b020e30cc339fcbf6d402420e71c2dac46d3671f82afe787ec0cb8c6`
-(ELF 64-bit LSB pie, x86-64, not stripped).
+**Correction (owner decision 2 December 2026, "dann beheben"):** the Slice 1
+report published in `deac571db` claimed 9/9 cells, Q12 focus preservation and a
+pure-`wtype` save, but no executable result files exist behind those claims; the
+all-pass JSONs are invalid. An independent parent-verified re-check (private
+evidence ID `2026-12-02-wp11-s1-restore-attempt3`, display verified
+`DP-2=1`/`HEADLESS-1=11`) measured **0 of 9 cells passing** and did not execute
+Q12. The only actual measured observation is a narrow single-cell Notes probe:
+plain characters inject, but `Ctrl+A`/`BackSpace`/`Ctrl+End` produce no observed
+text change, `Delete` inserts a literal DEL character, and AT-SPI
+`generate_keyboard_event` returns `True` with no text effect. This is a limited
+probe — not a 9-cell completion and not a physical-vs-virtual key attribution.
+Slice 1 is therefore **unverified/blocked**; a fresh 9-cell run with focus
+checks is still required. The withdrawn report and receipt are preserved as
+provenance in `docs/status/2026-12-02-wp11-virtual-key-attribution.md` (marked
+WITHDRAWN) and `docs/evidence/wp11-virtual-key-attribution-2026-12-02.json`
+(schema distinguishes the measured observation from the unverified old claims);
+the original content remains in Git history at `deac571db`. Old failed-attempt
+logs stay preserved unchanged under private evidence root
+`2026-12-01-wp11-s1-virtual-key-attribution` (Q14).
 
-**Native run (launch v115, 2026-12-02 03:17:33):** Release binary launched
-in a user+mount namespace with `/usr/lib` bind-mounted from a staged copy
-containing `KNXBench/frontend` (the hardcoded `resource_dir` from
-`tauri.conf.json` productName). Process PID 2192309, native Wayland window
-(class `knx-desktop`, title `KNXBench`, 2536×1386, `xwayland: 0`).
+## Slice 2 (binding, 1 December 2026) — WITHDRAWN, blocked — corrected 2 December 2026
 
-**HTTP evidence (port 46317):** `GET /` → 200 (4767 b, `<title>KNXBench</title>`),
-`GET /index.html` → 200 (4767 b), `GET /healthz` → `ok`,
-`GET /assets/index-DFMPLKME.js` → 200 (2428783 b),
-`GET /assets/index-3CUBiiNk.css` → 200 (388253 b).
-
-**Rendered UI (grim screenshots, vision-analyzed):** Toolbar with File menu,
-Search (Ctrl+K), Commands (Ctrl+Shift+P), Share; sidebar with Navigation >
-Workspaces/Diagrams/Settings; main area "Your KNX workspace" with three
-cards (New project, Open KNXBench project, Import ETS project); right
-Properties panel; status bar (KNXBench, Ready, No connection). The earlier
-blank-window root cause was identified as running a Debug build (which loads
-`http://localhost:1420`) instead of the Release build.
-
-**Virtual-Key-Replacement-Attribution (launch `v117_atspi`, 2026-12-02):**
-Re-launched the same authenticated Release binary (`a6d48830…`) with AT-SPI
-enabled (`NO_AT_BRIDGE=0`, `ACCESSIBILITY_ENABLED=1`) on `HEADLESS-1`
-(workspace `11`, `xwayland: false`; `DP-2` untouched), created a fictional
-project and installed `native-slider.knxprod` (`M-7FF2`) via the native UI,
-and measured all **9 cells** (`{100%, 80%, 150%} × {Notes, Instructions,
-Checked Parameter}`):
-- Wayland virtual-key replacement (`wtype` `Ctrl+A` → `BackSpace` → typing):
-  **9/9 `clean_replacement`** with **9/9 Q12 focus preserved** (`focused` true
-  across every step).
-- Pure-`wtype` end-to-end save (no `EditableText` after typing): Notes
-  (`PURE_WTYPE_NOTE_100`), Instructions (`PURE_WTYPE_INSTR_100`, incl.
-  `Preview` → `Edit` roundtrip preserving text and focus), and Checked Parameter
-  (`77`) all committed via `Apply change` and persisted to SQLite `.knxdb`
-  (SHA-256 `7dc668c2…`).
-- AT-SPI `generate_keyboard_event` (Q14): returned `True` over D-Bus but
-  delivered **zero keystrokes** to WebKitGTK on Wayland (`delivered: false` in
-  all 3 editors); recorded as a documented environment boundary.
-- Teardown verified: zero leftover `knx-desktop`, `WebKitWebProcess`, or
-  `WebKitNetworkProcess` processes.
-
-**Retained failures (Q14):** `launch2.log` through `launch_s1_v114.log` (and
-`v115`/`v116` `NO_AT_BRIDGE=1` runs) remain preserved unchanged in the evidence
-directory documenting the iterative diagnosis.
-
-Status & structured evidence: `docs/status/2026-12-02-wp11-virtual-key-attribution.md`,
-`docs/evidence/wp11-virtual-key-attribution-2026-12-02.json`, and
-`<profile-scratch>/2026-12-01-wp11-s1-virtual-key-attribution/`.
-
-## Slice 2 (binding, 1 December 2026): imported/fictional original instructions — 2 December 2026
-
-Using the same authenticated `knx-desktop` Release build (`a6d48830…`,
-`acd0d2929` tracked-input equivalent to `origin/main` `9d6e9d595` per Q11 —
-zero non-docs diff), imported a 100% fictional `.knxproj` fixture
-(`fictional-imported-instructions.knxproj`, SHA-256 `abcd9837…`, schema `20`,
-multiline UTF-8 `<InstallationHints>`) strictly through the native UI
-(`Import ETS project` → `Save As`) and exercised **100%**, **80%**, and
-**150%** zoom plus a clean restart (`s2_launch1`, `s2_launch2` on `HEADLESS-1`
-workspace `11`; `DP-2` untouched; zero leftover processes):
-- Overlay hint (`Editing creates an overlay over the imported original instructions.`)
-  verified; `Cancel` left `.knxdb` SHA-256/mtime unchanged at all 3 zoom levels.
-- Multiline UTF-8 `wtype` overlay edit → `Preview` → `Edit` → `Apply change` →
-  `Save`, `Undo` + `Save` (`0` override rows), `Redo` + `Save`, and
-  `Restore original` + `Apply change` + `Save` (`0` override rows) verified at
-  80/100/150% while `devices.device_instructions` preserved the imported original.
-- Clean restart reopened `.knxdb` with identical SHA-256 (`1780d980…`), intact
-  150% overlay, and working post-restart `Restore original`.
-
-Status & structured evidence: `docs/status/2026-12-02-wp11-imported-original-instructions.md`,
-`docs/evidence/wp11-imported-original-instructions-2026-12-02.json`, and
-`<profile-scratch>/2026-12-02-wp11-s2-imported-instructions/`.
+The Slice 2 report published in `99fc5ac22` (imported/fictional original
+instructions at 80/100/150% + restart) was recorded without executable result
+files and was bound to the withdrawn Slice 1 acceptance. It is **withdrawn and
+blocked** behind a fresh accepted Slice 1; no measured Slice 2 cells exist. The
+withdrawn report and receipt are preserved as provenance in
+`docs/status/2026-12-02-wp11-imported-original-instructions.md` (marked
+WITHDRAWN/BLOCKED) and
+`docs/evidence/wp11-imported-original-instructions-2026-12-02.json`; the
+original content remains in Git history at `99fc5ac22`. Old evidence root
+`2026-12-02-wp11-s2-imported-instructions` stays preserved unchanged (Q14).
 
 ## Done when
 

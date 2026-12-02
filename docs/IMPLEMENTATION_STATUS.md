@@ -28,7 +28,7 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 | --- | --- | --- |
 | [WP-05](open-work/WP-05-parameter-layout-fidelity.md) | In progress | Module/Repeat, templates/text references, remaining layout and Button behaviour |
 | [WP-06](open-work/WP-06-communication-object-organisation.md) | Partial, evidence-gated | Broader captions, module placement and folder recomputation |
-| [WP-07](open-work/WP-07-module-instance-authority.md) | Partial | No instance/number/write authority beyond the witness; per-instance image values (devices with module-qualified stored values refuse download) |
+| [WP-07](open-work/WP-07-module-instance-authority.md) | Partial | No instance/number/write authority beyond the witness; per-instance image values (WP-48 F14): Software-scope acceptance (2 December 2026) for bounded offline per-instance image bytes only; ADR-0189 acceptance, Repeat-driven activation and module ComObjectRef remain open |
 | [WP-08](open-work/WP-08-parameter-value-codecs.md) | Evidence-gated | Date, Colour and Picture codecs; today only a bounded Color/Time successor and a checked Date text editor, no native picker or memory codec |
 
 ## Programming, download and bus access

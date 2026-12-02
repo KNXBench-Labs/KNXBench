@@ -276,7 +276,7 @@ Program/catalogue/hardware/master translations are ingested. Remaining semantics
 ### 68. Repeated-module activation
 
 **Ledger status:** `ACCEPTED_BOUNDARY` ([KL-68](status/LEDGER.md#snapshot-ids)).
-Own instance values are readable without sibling/default substitution. On branch work/wp07-f14-image-values-20261202 (WP-48 F14, ADR-0189 Proposed) module-qualified stored values are also written per instance at image building with explicit ModuleInstance authority and named refusals; on main, such devices are still refused at image building (fail-closed). Repeat-driven activation and general repeated-module editing remain unsupported.
+Own instance values are readable without sibling/default substitution. Software-scope acceptance (2 December 2026), WP-48 F14 (ADR-0189 Proposed): module-qualified stored values are also written per instance at image building with explicit ModuleInstance authority and named refusals. This covers bounded offline per-instance image bytes only, not released-product, hardware or download acceptance. Repeat-driven activation and general repeated-module editing remain unsupported.
 [Details and history](limitations/KL-068-repeated-module-activation.md)
 
 <a id="catalogue-kl-069"></a>

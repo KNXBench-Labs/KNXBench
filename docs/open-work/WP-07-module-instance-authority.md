@@ -45,14 +45,17 @@ Lift condition: per-instance scoped values wired into `ImageRequest` via the
 evaluator, with per-instance octet tests (the `current_policy_*` pins in
 `module_scoped_image.rs` flip).
 
-**F14 lifted on branch `work/wp07-f14-image-values-20261202` (2026-12-02, not merged):**
+**Software-scope acceptance (2 December 2026), WP-48 F14:**
 `ImageRequest` carries the device's imported `ModuleInstance`s as explicit
 authority; module-qualified keys are validated via `knx_core::resolve_module_owner`
 and written scoped at each instance's own base (two-instance octet vectors and
-named refusals in `module_scoped_image.rs`, 16 tests green; producer authority
-tests in `image_request.rs`; consumer positive+refusal for
-`resolve_effective_object_flags_with_refs`). ADR-0189 remains Proposed; Repeat
-driven activation stays unsupported (KL-068).
+named refusals in `crates/knx-productdb/tests/it/module_scoped_image.rs`;
+producer authority tests in `crates/knx-productdb/src/image_request.rs`;
+consumer positive+refusal for
+`resolve_effective_object_flags_with_refs`). Software-scope acceptance
+(2 December 2026) covers bounded offline per-instance image bytes only, not
+released-product, hardware or download acceptance. ADR-0189
+remains Proposed; Repeat driven activation stays unsupported (KL-068).
 
 ## First deliverable
 

@@ -48,8 +48,10 @@ needs its own primary source or authorised observation.
 - [WP-06](open-work/WP-06-communication-object-organisation.md) — broader
   captions, module placement and folder recomputation.
 - [WP-07](open-work/WP-07-module-instance-authority.md) — per-instance image
-  values (devices with module-qualified stored values still refuse download);
-  no authority beyond the counted witness.
+  values (WP-48 F14): Software-scope acceptance (2 December 2026) for bounded
+  offline per-instance image bytes only, not released-product, hardware or
+  download acceptance; ADR-0189 acceptance, Repeat activation and module
+  ComObjectRef remain open; no authority beyond the counted witness.
 - [WP-08](open-work/WP-08-parameter-value-codecs.md) — Date, Colour and
   Picture codecs; no native picker or memory codec yet.
 - [WP-09](open-work/WP-09-offline-image-evidence.md) — offline image evidence.

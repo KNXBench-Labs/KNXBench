@@ -272,3 +272,212 @@ fn compare(
     result.differing_objects = result.differing.len();
     result
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Utc;
+    use knx_core::{
+        CompletionStatus, DeviceInstance, IndividualAddress, Installation, InstallationId,
+        Language, ModuleInstance, ModuleInstanceId, ParameterInstance, ParameterInstanceId,
+        SourceRef, Topology,
+    };
+
+    const PROGRAM_ID: &str = "M-0002_A-0002-01-0000";
+    const HARDWARE_TO_PROGRAM: &str = "M-0002_H-1-1_HP-0002-01-0000";
+    const SCOPED_PARAM_KEY: &str = "X_MD-1_M-1_MI-1_R-1";
+
+    /// Synthetic product program with a module-scoped parameter (`X_MD-1_R-1`
+    /// instantiated as `X_MD-1_M-1` and `X_MD-1_M-2`) and one program-level
+    /// `ComObjectRef` (`P_MO-R`, object 1) so effective flag resolution is
+    /// directly observable through `compare`.
+    const PROGRAM_XML: &str = r#"<KNX xmlns="http://knx.org/xml/project/11"><ManufacturerData><Manufacturer RefId="M-0002">
+<ApplicationPrograms><ApplicationProgram Id="M-0002_A-0002-01-0000" Name="Synthetic" ApplicationNumber="1"
+ApplicationVersion="1" MaskVersion="MV-0701" LoadProcedureStyle="ProductProcedure"><Static>
+<Code><AbsoluteSegment Id="S" Address="17408" Size="32"><Data>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</Data></AbsoluteSegment></Code>
+<ParameterTypes><ParameterType Id="PT" Name="Mode"><TypeNumber SizeInBit="8" Type="unsignedInt" minInclusive="0" maxInclusive="3" /></ParameterType></ParameterTypes>
+<ModuleDefs><ModuleDef Id="X_MD-1" Name="module">
+<Arguments><Argument Id="MD_A-1" Name="Base" /></Arguments>
+<Static>
+<Parameters><Parameter Id="MP" Name="Module param" ParameterType="PT" Value="1"><Memory CodeSegment="S" Offset="2" BitOffset="0" BaseOffset="Base" /></Parameter></Parameters>
+<ParameterRefs><ParameterRef Id="X_MD-1_R-1" RefId="MP" /></ParameterRefs>
+</Static>
+<Dynamic><ParameterRefRef RefId="X_MD-1_R-1" /></Dynamic>
+</ModuleDef></ModuleDefs>
+<ComObjectTable CodeSegment="S" Offset="28"><ComObject Id="P_MO" Number="1" ObjectSize="1 Byte" ReadFlag="Enabled" WriteFlag="Disabled" CommunicationFlag="Enabled" TransmitFlag="Enabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" /></ComObjectTable>
+<ComObjectRefs><ComObjectRef Id="P_MO-R" RefId="P_MO" /></ComObjectRefs>
+</Static><Dynamic><ComObjectRefRef RefId="P_MO-R" /><ChannelIndependentBlock><Module Id="X_MD-1_M-1" RefId="X_MD-1"><NumericArg RefId="MD_A-1" Value="4" /></Module><Module Id="X_MD-1_M-2" RefId="X_MD-1"><NumericArg RefId="MD_A-1" Value="10" /></Module></ChannelIndependentBlock></Dynamic>
+</ApplicationProgram></ApplicationPrograms></Manufacturer></ManufacturerData></KNX>"#;
+
+    fn product_db() -> (tempfile::TempDir, knx_productdb::Connection) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn =
+            knx_productdb::open_and_migrate(&dir.path().join("products.sqlite")).expect("db");
+        knx_productdb::ingest_file(&conn, "M-0002/synthetic.xml", PROGRAM_XML.as_bytes())
+            .expect("ingest");
+        conn.execute_batch(&format!(
+            "PRAGMA foreign_keys = OFF;
+             INSERT INTO hardware2program (id, manufacturer_id, hardware_id, application_program_ref, source_sha256)
+             VALUES ('{HARDWARE_TO_PROGRAM}', 'M-0002', 'M-0002_H-1', '{PROGRAM_ID}', 'fixture');"
+        ))
+        .expect("hardware2program row");
+        (dir, conn)
+    }
+
+    fn module_instance(id: u32, device: DeviceId, source: &str) -> ModuleInstance {
+        ModuleInstance {
+            id: ModuleInstanceId(id),
+            device,
+            source: SourceRef {
+                path: "synthetic".into(),
+                ets_id: source.into(),
+            },
+            instance_ets_id: format!("{source}_MI-1"),
+            repeat_index: String::new(),
+            arguments: vec![],
+        }
+    }
+
+    fn baseline(flags: WrittenObjectFlags) -> ParameterBaseline {
+        ParameterBaseline {
+            program_id: PROGRAM_ID.into(),
+            values: BTreeMap::new(),
+            scoped_values: BTreeMap::new(),
+            object_flags: Some(BTreeMap::from([(1u8, flags)])),
+            at: Utc::now(),
+        }
+    }
+
+    fn comparison_input(
+        instances: &[ModuleInstance],
+        stored_flags: WrittenObjectFlags,
+    ) -> ComparisonInput {
+        let mut project = Project::new(Language("en".into()));
+        project.devices.insert(DeviceInstance {
+            id: DeviceId(1),
+            source: SourceRef {
+                path: "synthetic".into(),
+                ets_id: "DEV-1".into(),
+            },
+            name: "Synthetic".into(),
+            description: None,
+            address: Some("1.1.1".parse::<IndividualAddress>().unwrap()),
+            product_ref: String::new(),
+            program_ref: HARDWARE_TO_PROGRAM.into(),
+            commissioning: Default::default(),
+            visibility_calculated: true,
+            com_objects: vec![],
+            binary_data: vec![],
+        });
+        for instance in instances {
+            project.devices.insert_module_instance(instance.clone());
+        }
+        project.installations.push(Installation {
+            id: InstallationId(0),
+            name: "Main".into(),
+            default_line: None,
+            multicast_address: None,
+            completion: CompletionStatus::FinishedDesign,
+            topology: Topology {
+                areas: vec![],
+                lines: vec![],
+                unassigned: vec![],
+            },
+            buildings: vec![],
+            group_ranges: vec![],
+            group_addresses: vec![],
+            parameters: vec![ParameterInstance {
+                id: ParameterInstanceId(1),
+                device: DeviceId(1),
+                source: SourceRef {
+                    path: "synthetic".into(),
+                    ets_id: SCOPED_PARAM_KEY.into(),
+                },
+                raw: "3".into(),
+            }],
+        });
+        ComparisonInput {
+            project,
+            device: DeviceId(1),
+            parameter: Some(baseline(stored_flags)),
+            links: None,
+        }
+    }
+
+    const CURRENT_FLAGS: WrittenObjectFlags = WrittenObjectFlags {
+        read: true,
+        write: false,
+        transmit: true,
+        update: false,
+        communication: true,
+        read_on_init: None,
+    };
+
+    #[test]
+    fn scoped_parameter_with_owning_device_module_instance_is_usable_and_compares_flags() {
+        let (_dir, conn) = product_db();
+        let owned = [module_instance(1, DeviceId(1), "MD-1_M-1")];
+
+        // Differing baseline (write=true vs current write=false) is usable and reports the diff.
+        let differing_baseline = WrittenObjectFlags {
+            write: true,
+            ..CURRENT_FLAGS
+        };
+        let input = comparison_input(&owned, differing_baseline);
+        let result = compare(Some(&conn), &input);
+        assert_eq!(
+            result.flags.state,
+            State::Usable,
+            "owning device module instance must admit scoped parameter value"
+        );
+        assert!(result.flags.at.is_some());
+        assert_eq!(result.differing_objects, 1);
+        assert_eq!(result.differing.len(), 1);
+        assert_eq!(result.differing[0].number, 1);
+        let flag_diff = result.differing[0]
+            .flags
+            .as_ref()
+            .expect("expected flag diff for object 1");
+        assert_eq!(flag_diff.downloaded, Some(flags(differing_baseline)));
+        assert_eq!(flag_diff.current, Some(flags(CURRENT_FLAGS)));
+
+        // Matching baseline is usable with zero differing objects.
+        let matching_input = comparison_input(&owned, CURRENT_FLAGS);
+        let matching = compare(Some(&conn), &matching_input);
+        assert_eq!(matching.flags.state, State::Usable);
+        assert!(matching.flags.at.is_some());
+        assert_eq!(matching.differing_objects, 0);
+        assert!(matching.differing.is_empty());
+    }
+
+    #[test]
+    fn scoped_parameter_without_module_instance_authority_is_current_unreadable() {
+        let (_dir, conn) = product_db();
+        let input = comparison_input(&[], CURRENT_FLAGS);
+        let result = compare(Some(&conn), &input);
+        assert_eq!(
+            result.flags.state,
+            State::CurrentUnreadable,
+            "missing module instance authority must refuse scoped parameter value"
+        );
+        assert!(result.flags.at.is_none());
+        assert_eq!(result.differing_objects, 0);
+        assert!(result.differing.is_empty());
+    }
+
+    #[test]
+    fn scoped_parameter_with_other_device_module_instance_is_current_unreadable() {
+        let (_dir, conn) = product_db();
+        let other_device = [module_instance(1, DeviceId(2), "MD-1_M-1")];
+        let input = comparison_input(&other_device, CURRENT_FLAGS);
+        let result = compare(Some(&conn), &input);
+        assert_eq!(
+            result.flags.state,
+            State::CurrentUnreadable,
+            "module instance owned by another device must not authorize input.device"
+        );
+        assert!(result.flags.at.is_none());
+        assert_eq!(result.differing_objects, 0);
+        assert!(result.differing.is_empty());
+    }
+}

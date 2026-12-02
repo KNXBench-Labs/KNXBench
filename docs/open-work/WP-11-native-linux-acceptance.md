@@ -300,6 +300,45 @@ earlier partial restoration receipts. Software-render/shared-service exceptions,
 other E4 items, earlier persistence/source epochs and whole WP-11/KL-130 remain
 open or unchanged; no bus/device/VM or broad environment acceptance follows.
 
+## Slice 1 (binding, 1 December 2026): authenticated release-build run — 2 December 2026
+
+Per the binding owner decisions Q1–Q15 of 1 December 2026 (grill rounds 1–3,
+`wp11-slice-plan-2026-12-01.md`), Slice 1 required an authenticated
+`knx-desktop` Release build from `origin/main` `acd0d2929` running natively
+on Linux with Virtual-Key-Replacement-Attribution evidence.
+
+**Build:** `cargo build --release -p knx-desktop` on `acd0d2929119cbf8a53c93bb4c29f87b49b3a92e`.
+Binary SHA256 `a6d48830b020e30cc339fcbf6d402420e71c2dac46d3671f82afe787ec0cb8c6`
+(ELF 64-bit LSB pie, x86-64, not stripped).
+
+**Native run (launch v115, 2026-12-02 03:17:33):** Release binary launched
+in a user+mount namespace with `/usr/lib` bind-mounted from a staged copy
+containing `KNXBench/frontend` (the hardcoded `resource_dir` from
+`tauri.conf.json` productName). Process PID 2192309, native Wayland window
+(class `knx-desktop`, title `KNXBench`, 2536×1386, `xwayland: 0`).
+
+**HTTP evidence (port 46317):** `GET /` → 200 (4767 b, `<title>KNXBench</title>`),
+`GET /index.html` → 200 (4767 b), `GET /healthz` → `ok`,
+`GET /assets/index-DFMPLKME.js` → 200 (2428783 b),
+`GET /assets/index-3CUBiiNk.css` → 200 (388253 b).
+
+**Rendered UI (grim screenshots, vision-analyzed):** Toolbar with File menu,
+Search (Ctrl+K), Commands (Ctrl+Shift+P), Share; sidebar with Navigation >
+Workspaces/Diagrams/Settings; main area "Your KNX workspace" with three
+cards (New project, Open KNXBench project, Import ETS project); right
+Properties panel; status bar (KNXBench, Ready, No connection). The earlier
+blank-window root cause was identified as running a Debug build (which loads
+`http://localhost:1420`) instead of the Release build.
+
+**Retained failures (Q14):** `launch2.log` through `launch_s1_v114.log` remain
+preserved unchanged in the evidence directory documenting the iterative
+diagnosis (Debug-vs-Release confusion, `/usr/lib` read-only, LD_PRELOAD
+ineffective, netns isolation preventing host HTTP checks).
+
+Evidence: `<profile-scratch>/2026-12-01-wp11-s1-virtual-key-attribution/`
+(`RELEASE_RUN_EVIDENCE.md`, `sandbox/launch_s1_v*.log`,
+`sandbox/screenshot_s1_hypr2.png`, `zoom-screenshots/`).
+
 ## Done when
 
 Native actions and resulting files/states are recorded for each tested cell;

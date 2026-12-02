@@ -330,14 +330,34 @@ Properties panel; status bar (KNXBench, Ready, No connection). The earlier
 blank-window root cause was identified as running a Debug build (which loads
 `http://localhost:1420`) instead of the Release build.
 
-**Retained failures (Q14):** `launch2.log` through `launch_s1_v114.log` remain
-preserved unchanged in the evidence directory documenting the iterative
-diagnosis (Debug-vs-Release confusion, `/usr/lib` read-only, LD_PRELOAD
-ineffective, netns isolation preventing host HTTP checks).
+**Virtual-Key-Replacement-Attribution (launch `v117_atspi`, 2026-12-02):**
+Re-launched the same authenticated Release binary (`a6d48830…`) with AT-SPI
+enabled (`NO_AT_BRIDGE=0`, `ACCESSIBILITY_ENABLED=1`) on `HEADLESS-1`
+(workspace `11`, `xwayland: false`; `DP-2` untouched), created a fictional
+project and installed `native-slider.knxprod` (`M-7FF2`) via the native UI,
+and measured all **9 cells** (`{100%, 80%, 150%} × {Notes, Instructions,
+Checked Parameter}`):
+- Wayland virtual-key replacement (`wtype` `Ctrl+A` → `BackSpace` → typing):
+  **9/9 `clean_replacement`** with **9/9 Q12 focus preserved** (`focused` true
+  across every step).
+- Pure-`wtype` end-to-end save (no `EditableText` after typing): Notes
+  (`PURE_WTYPE_NOTE_100`), Instructions (`PURE_WTYPE_INSTR_100`, incl.
+  `Preview` → `Edit` roundtrip preserving text and focus), and Checked Parameter
+  (`77`) all committed via `Apply change` and persisted to SQLite `.knxdb`
+  (SHA-256 `7dc668c2…`).
+- AT-SPI `generate_keyboard_event` (Q14): returned `True` over D-Bus but
+  delivered **zero keystrokes** to WebKitGTK on Wayland (`delivered: false` in
+  all 3 editors); recorded as a documented environment boundary.
+- Teardown verified: zero leftover `knx-desktop`, `WebKitWebProcess`, or
+  `WebKitNetworkProcess` processes.
 
-Evidence: `<profile-scratch>/2026-12-01-wp11-s1-virtual-key-attribution/`
-(`RELEASE_RUN_EVIDENCE.md`, `sandbox/launch_s1_v*.log`,
-`sandbox/screenshot_s1_hypr2.png`, `zoom-screenshots/`).
+**Retained failures (Q14):** `launch2.log` through `launch_s1_v114.log` (and
+`v115`/`v116` `NO_AT_BRIDGE=1` runs) remain preserved unchanged in the evidence
+directory documenting the iterative diagnosis.
+
+Status & structured evidence: `docs/status/2026-12-02-wp11-virtual-key-attribution.md`,
+`docs/evidence/wp11-virtual-key-attribution-2026-12-02.json`, and
+`<profile-scratch>/2026-12-01-wp11-s1-virtual-key-attribution/`.
 
 ## Done when
 

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-02",
+  "slice": "WP-11 Slice 1",
+  "purpose": "Behavioral virtual-key-replacement attribution (wtype vs AT-SPI generate_keyboard_event vs EditableText control) across Notes, Instructions, and Checked Parameter editors at 80/100/150% zoom, plus Q12 focus check and pure-wtype SQLite save verification",
+  "admissionSource": "acd0d2929119cbf8a53c93bb4c29f87b49b3a92e",
+  "actualBuildSource": "acd0d2929119cbf8a53c93bb4c29f87b49b3a92e",
+  "artifacts": {
+    "executableSha256": "a6d48830b020e30cc339fcbf6d402420e71c2dac46d3671f82afe787ec0cb8c6",
+    "executableBytes": 63311760,
+    "frontendFiles": 147,
+    "frontendManifestSha256": "c77e46ebc1ed40f0f05bb5489964004d0099468712bb8116d751e0eff352635c"
+  },
+  "fixture": {
+    "name": "native-slider.knxprod",
+    "sha256": "32e8a5b4cf21a14c0e8dda2c861a5babbac54559707d82353074aae02d06f2e1",
+    "bytes": 2311,
+    "semantics": "fictional M-7FF2 SLIDER (default 2, bounds 0..240), installed and instantiated through native UI"
+  },
+  "toolkit": {
+    "webkit2gtk": "2.54.1-1",
+    "gtk3": "1:3.24.52-1",
+    "libsoup3": "3.8.0-1",
+    "at-spi2-core": "2.62.1-1",
+    "wtype": "0.4-3",
+    "loadedLibraries": [
+      "libwebkit2gtk-4.1.so.0.24.4",
+      "libjavascriptcoregtk-4.1.so.0.11.8",
+      "libgtk-3.so.0.2420.32",
+      "libsoup-3.0.so.0.8.0",
+      "libatspi.so.0.0.1",
+      "libatk-bridge-2.0.so.0.0.0"
+    ]
+  },
+  "seatAndIsolation": {
+    "launchId": "v117_atspi",
+    "windowClass": "knx-desktop",
+    "xwayland": false,
+    "targetMonitor": "HEADLESS-1",
+    "targetWorkspace": "11",
+    "primaryMonitorUntouched": {
+      "monitor": "DP-2",
+      "workspaceBefore": "2",
+      "workspaceAfter": "2"
+    },
+    "exceptions": [
+      "shared Wayland socket, session D-Bus and AT-SPI bus (Q10 boundary)",
+      "GTK_USE_PORTAL=0, GSETTINGS_BACKEND=memory, NO_AT_BRIDGE=0, ACCESSIBILITY_ENABLED=1",
+      "software render flags WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1, LIBGL_ALWAYS_SOFTWARE=1, GALLIUM_DRIVER=llvmpipe"
+    ],
+    "teardownVerified": true,
+    "leftoverProcesses": 0
+  },
+  "matrix9Cells": {
+    "100": {
+      "notes": {"seed": "SEED_NOTES_100", "target": "VK_NOTES_100", "afterBackspace": "", "afterType": "VK_NOTES_100", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "atspiSynthDelivered": false, "atspiSynthApiReturned": true, "controlEditableTextOk": true},
+      "instructions": {"seed": "SEED_INSTR_100", "target": "VK_INSTR_100", "afterBackspace": "", "afterType": "VK_INSTR_100", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "atspiSynthDelivered": false, "atspiSynthApiReturned": true, "controlEditableTextOk": true},
+      "checkedParameter": {"seed": "12", "target": "45", "afterBackspace": "", "afterType": "45", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "atspiSynthDelivered": false, "atspiSynthApiReturned": true, "controlEditableTextOk": true}
+    },
+    "80": {
+      "notes": {"seed": "SEED_NOTES_80", "target": "VK_NOTES_80", "afterBackspace": "", "afterType": "VK_NOTES_80", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "controlEditableTextOk": true},
+      "instructions": {"seed": "SEED_INSTR_80", "target": "VK_INSTR_80", "afterBackspace": "", "afterType": "VK_INSTR_80", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "controlEditableTextOk": true},
+      "checkedParameter": {"seed": "24", "target": "67", "afterBackspace": "", "afterType": "67", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "controlEditableTextOk": true}
+    },
+    "150": {
+      "notes": {"seed": "SEED_NOTES_150", "target": "VK_NOTES_150", "afterBackspace": "", "afterType": "VK_NOTES_150", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "controlEditableTextOk": true},
+      "instructions": {"seed": "SEED_INSTR_150", "target": "VK_INSTR_150", "afterBackspace": "", "afterType": "VK_INSTR_150", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "controlEditableTextOk": true},
+      "checkedParameter": {"seed": "36", "target": "89", "afterBackspace": "", "afterType": "89", "vkOutcome": "clean_replacement", "focusPreservedQ12": true, "controlEditableTextOk": true}
+    }
+  },
+  "pureWtypeSaveVerification": {
+    "savedVia": "Save button",
+    "dbSha256": "7dc668c2e391cc0ec0333c9e98f6196e55ab37615e9e7459dc3b60027a828f1a",
+    "deviceNotes": "PURE_WTYPE_NOTE_100",
+    "deviceInstructions": "PURE_WTYPE_INSTR_100",
+    "instructionsPreviewRoundtripPreserved": true,
+    "parameterOverrideKey": "M-7FF2_A-0001-10-0001_P-1",
+    "parameterOverrideValue": "77"
+  },
+  "boundaries": [
+    "Behavioral attribution only; internal compositor/WebKitGTK key-synthesis layer attribution without WebKitGTK debug symbols remains a documented boundary (Q6)",
+    "AT-SPI generate_keyboard_event returns True over D-Bus on Wayland but delivers zero keystrokes to WebKitGTK (Q14)",
+    "Retained failures (launch2.log through launch_s1_v114.log, plus v115/v116 NO_AT_BRIDGE=1 runs) preserved unchanged under <profile-scratch>/2026-12-01-wp11-s1-virtual-key-attribution/",
+    "Orca, Firefox, newer-Mesa AppImage, and software-render/shared-service isolation exceptions remain documented boundaries (Q3/Q10)"
+  ]
+}

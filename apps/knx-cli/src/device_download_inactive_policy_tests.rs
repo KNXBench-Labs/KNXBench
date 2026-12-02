@@ -221,8 +221,8 @@ fn an_unparsable_later_when_refuses_image_write_reading_and_offline_plans() {
             links: vec![],
             flag_overrides: Default::default(),
             priority_statements: Default::default(),
-        module_instances: Vec::new(),
-    };
+            module_instances: Vec::new(),
+        };
         assert_evaluation(knx_productdb::image::build_download_image(&conn, &request).unwrap_err());
         for result in [
             prepare_device_download(&conn, &project(), TARGET.parse().unwrap()),

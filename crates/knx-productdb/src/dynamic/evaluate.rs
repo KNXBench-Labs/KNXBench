@@ -2552,7 +2552,9 @@ fn walk(
                     });
                     if let Some(id) = &node.element_id {
                         activation.entered_module_ids.insert(id.clone());
-                        activation.entered_modules.insert(id.clone(), new_scope.module_def_id.clone());
+                        activation
+                            .entered_modules
+                            .insert(id.clone(), new_scope.module_def_id.clone());
                     }
                     for &root in module_tree.roots() {
                         if activation.work_budget_exhausted {

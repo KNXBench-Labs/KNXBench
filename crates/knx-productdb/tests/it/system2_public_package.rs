@@ -268,8 +268,8 @@ fn public_up258_configured_values_do_not_bypass_the_source_stopline() {
             links: Vec::new(),
             flag_overrides: BTreeMap::new(),
             priority_statements: Default::default(),
-        module_instances: Vec::new(),
-    };
+            module_instances: Vec::new(),
+        };
         let supplied = request.values.clone().into_iter().collect();
         let values = resolve_values(&conn, PROGRAM, &supplied).unwrap();
         assert_eq!(

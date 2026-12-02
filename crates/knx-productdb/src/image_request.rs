@@ -684,9 +684,9 @@ mod tests {
     use crate::image::FlagOverrides;
     use knx_core::{
         ComObjectInstance, ComObjectInstanceId, CompletionStatus, DeviceInstance,
-        GroupAddressEntry, GroupLink, Installation, InstallationId, Language, Layer, ModuleInstance,
-        ModuleInstanceId, Override, ParameterInstance, ParameterInstanceId, Resolved, ResolvedFlags,
-        SourceRef, Topology,
+        GroupAddressEntry, GroupLink, Installation, InstallationId, Language, Layer,
+        ModuleInstance, ModuleInstanceId, Override, ParameterInstance, ParameterInstanceId,
+        Resolved, ResolvedFlags, SourceRef, Topology,
     };
 
     const PROGRAM: &str = "M-0083_A-0027-15-0BAC";

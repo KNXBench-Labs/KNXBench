@@ -783,6 +783,41 @@ impl ProgramTrees {
     fn module(&self, module_def_id: &str) -> Option<&DynamicTree> {
         self.modules.get(module_def_id)
     }
+
+    /// Every `ParameterRef` id referenced anywhere in the `ModuleDef`'s own
+    /// `Dynamic` tree: `ParameterRefRef/@RefId`, `choose/@ParamRefId` (stored
+    /// as the node's `ref_id`), a rename leaf's `TextParameterRefId`, and
+    /// `Assign` target/source parameter refs. WP-07 defect 3: a
+    /// module-scoped value key may only name a reference this tree
+    /// references — a program-level-only or other-`ModuleDef` id is refused.
+    pub(crate) fn module_referenced_parameter_refs(&self, module_def_id: &str) -> HashSet<String> {
+        let mut refs = HashSet::new();
+        let Some(tree) = self.modules.get(module_def_id) else {
+            return refs;
+        };
+        for node in tree.nodes.values() {
+            match node.kind.as_str() {
+                "ParameterRefRef" | "choose" => {
+                    if let Some(r) = &node.ref_id {
+                        refs.insert(r.clone());
+                    }
+                }
+                "Assign" => {
+                    if let Some(Some(assignment)) = tree.assignments.get(&node.node_id) {
+                        refs.insert(assignment.target.clone());
+                        if let AssignSource::Parameter(source) = &assignment.source {
+                            refs.insert(source.clone());
+                        }
+                    }
+                }
+                _ => {}
+            }
+            if let Some(r) = &node.text_parameter_ref {
+                refs.insert(r.clone());
+            }
+        }
+        refs
+    }
 }
 
 /// Loads every `Dynamic` scope this program's evaluation can reach: its
@@ -1656,6 +1691,15 @@ pub struct Activation {
     /// activates nothing, so nothing below it is listed.
     pub assigned: Vec<ActiveAssign>,
     pub diagnostics: Vec<ScopedDiagnostic>,
+    /// `Module/@Id`s actually entered during evaluation (after cycle, depth,
+    /// expansion-budget, activation-budget, and argument-binding checks),
+    /// including modules whose inner `<Dynamic>` activates zero `ParameterRef`s.
+    pub(crate) entered_module_ids: HashSet<String>,
+    /// Entered `Module/@Id` -> the `ModuleDef/@Id` whose tree was expanded
+    /// for it. Module-scoped value admission checks that a key's local
+    /// reference is declared in *this* `ModuleDef`'s tree, not merely
+    /// anywhere in the program (WP-07 defect 3).
+    pub(crate) entered_modules: HashMap<String, String>,
     /// Supported rename leaves reached this pass, before target resolution. Internal.
     rename_candidates: Vec<ActiveRename>,
     /// The `@RefId` (`None`: none declared) of every other rename leaf this pass reached or
@@ -2506,6 +2550,10 @@ fn walk(
                         arguments,
                         parent: scope.cloned(),
                     });
+                    if let Some(id) = &node.element_id {
+                        activation.entered_module_ids.insert(id.clone());
+                        activation.entered_modules.insert(id.clone(), new_scope.module_def_id.clone());
+                    }
                     for &root in module_tree.roots() {
                         if activation.work_budget_exhausted {
                             break;

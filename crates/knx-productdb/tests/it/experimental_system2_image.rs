@@ -606,6 +606,7 @@ fn project_experimental_valid_synthetic_package_ownership_is_pinned() {
         links: vec![],
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let before = conn.total_changes();
     let result =
@@ -643,6 +644,7 @@ fn fixture(xml: &str) -> (tempfile::TempDir, knx_productdb::Connection, ImageReq
         links: vec![],
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     (dir, conn, request)
 }
@@ -1035,6 +1037,7 @@ fn public_default_complete_candidate_exercises_real_installer_builder_and_resolv
         links: vec![],
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let before = conn.total_changes();
     let result = build_experimental_system2_image(&conn, &request, &policy).unwrap();

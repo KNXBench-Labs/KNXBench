@@ -156,6 +156,7 @@ fn reference_plan_sha256(
         links: Vec::new(),
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let policy = ExperimentalSystem2ImagePolicy {
         revision: 1,

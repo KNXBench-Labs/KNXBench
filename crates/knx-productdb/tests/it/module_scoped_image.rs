@@ -34,6 +34,15 @@ ApplicationVersion="1" MaskVersion="MV-0701" LoadProcedureStyle="ProductProcedur
 </ApplicationProgram></ApplicationPrograms></Manufacturer></ManufacturerData></KNX>"#;
 
 fn fixture(xml: &str) -> (tempfile::TempDir, knx_productdb::Connection, ImageRequest) {
+    fixture_with_instances(xml, &[])
+}
+
+/// The same fixture with the explicit `ModuleInstance` authority the image
+/// seam validates module-qualified value keys against (WP-48 F14, ADR-0189).
+fn fixture_with_instances(
+    xml: &str,
+    instances: &[ModuleInstance],
+) -> (tempfile::TempDir, knx_productdb::Connection, ImageRequest) {
     let dir = tempfile::tempdir().unwrap();
     let conn = knx_productdb::open_and_migrate(&dir.path().join("products.sqlite")).unwrap();
     knx_productdb::ingest_file(&conn, "synthetic.xml", xml.as_bytes()).unwrap();
@@ -44,6 +53,7 @@ fn fixture(xml: &str) -> (tempfile::TempDir, knx_productdb::Connection, ImageReq
         links: Vec::new(),
         flag_overrides: BTreeMap::new(),
         priority_statements: BTreeMap::new(),
+        module_instances: instances.to_vec(),
     };
     (dir, conn, request)
 }
@@ -239,11 +249,76 @@ fn current_policy_unscoped_value_is_the_only_value_source_and_reaches_every_inst
     );
 }
 
-/// Two real module-qualified keys with different values are refused by name and write
-/// nothing: the image seam must not silently fall back to the default or drop either value.
-/// CURRENT POLICY PIN (WP-48 F14 / KL-068): flips when per-instance image values land.
+/// Two real module-qualified keys with different values land at their distinct bases:
+/// `X_MD-1_M-1_MI-1_R-1=3` writes base 4+2 and `X_MD-1_M-2_MI-1_R-1=2` writes
+/// base 10+2, and every neighbour octet stays as the template (WP-48 F14, ADR-0189).
+/// Flipped from the former refusal pin when per-instance image values landed.
 #[test]
-fn current_policy_module_qualified_keys_with_different_values_are_refused_not_silently_dropped() {
+fn module_qualified_keys_write_per_instance_at_distinct_bases() {
+    let program = two_instance_program();
+    let first = format!("X_MD-1_M-1_MI-1_{}", "R-1");
+    let second = format!("X_MD-1_M-2_MI-1_{}", "R-1");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(first, "3".into());
+    request.values.insert(second, "2".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (12, 2)]),
+        "3 at base 4+2, 2 at base 10+2, neighbours untouched"
+    );
+}
+
+/// A single scoped key activates only its own instance; the other falls back
+/// to the product default (scoped → unscoped → default, D36).
+#[test]
+fn module_qualified_key_scoped_to_one_instance_leaves_sibling_at_default() {
+    let program = two_instance_program();
+    let first = format!("X_MD-1_M-1_MI-1_{}", "R-1");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(first, "3".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 3), (12, 1)]),
+        "scoped 3 at base 4+2, default 1 at base 10+2"
+    );
+}
+
+/// Scoped beats a supplied unscoped value for its own instance; the unscoped
+/// value still reaches the sibling (scoped → unscoped → default, D36).
+#[test]
+fn module_qualified_key_beats_unscoped_for_its_instance_only() {
+    let program = two_instance_program();
+    let second = format!("X_MD-1_M-2_MI-1_{}", "R-1");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(LOCAL_REF.into(), "1".into());
+    request.values.insert(second, "2".into());
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(
+        image.segment("S").unwrap().octets,
+        expected_segment(&[(6, 1), (12, 2)]),
+        "unscoped 1 at base 4+2, scoped 2 at base 10+2"
+    );
+}
+
+/// Without explicit authority the qualified keys still refuse by name and write
+/// nothing: the image seam must not silently fall back to the default or drop
+/// either value. Preserved refusal pin (WP-48 F14 / KL-068).
+#[test]
+fn current_policy_module_qualified_keys_without_authority_are_refused_not_silently_dropped() {
     let program = two_instance_program();
     let first = format!("X_MD-1_M-1_MI-1_{}", "R-1");
     let second = format!("X_MD-1_M-2_MI-1_{}", "R-1");
@@ -259,10 +334,142 @@ fn current_policy_module_qualified_keys_with_different_values_are_refused_not_si
         }
         let result = build(&conn, &request);
         assert!(
-            matches!(&result, Err(ImageError::Value { cause, .. }) if cause.contains("no such ParameterRef")),
+            matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref.contains("_MI-") && cause.contains("no module instance owns")),
             "{values:?}: {result:?}"
         );
     }
+}
+
+/// The `object_last_download` consumer (`resolve_effective_object_flags_with_refs`):
+/// positive — with the device's module instances as authority, a module-qualified
+/// value is admitted and resolves the object flags; refusal — the same qualified
+/// key without authority refuses by name, so the last-download comparison cannot
+/// silently treat the object as inactive.
+#[test]
+fn effective_object_flags_consumer_admits_scoped_keys_only_with_authority() {
+    use knx_productdb::image::resolve_effective_object_flags_with_refs;
+    // Give the program a program-level ComObject so the positive side is
+    // observable in the returned flag map, not just in "no error". A
+    // module-scoped ComObjectRef still refuses by name (pinned above).
+    let program = two_instance_program()
+        .replace(
+            "</Static><Dynamic><ChannelIndependentBlock>",
+            "<ComObjectTable CodeSegment=\"S\" Offset=\"28\"><ComObject Id=\"P_MO\" Number=\"1\" ObjectSize=\"1 Byte\" ReadFlag=\"Enabled\" WriteFlag=\"Disabled\" CommunicationFlag=\"Enabled\" TransmitFlag=\"Enabled\" UpdateFlag=\"Disabled\" ReadOnInitFlag=\"Disabled\" /></ComObjectTable>\n<ComObjectRefs><ComObjectRef Id=\"P_MO-R\" RefId=\"P_MO\" /></ComObjectRefs>\n</Static><Dynamic><ChannelIndependentBlock>",
+        );
+    // Put the program-level ComObjectRef in the program Dynamic block.
+    let program = program.replace(
+        "<Dynamic><ChannelIndependentBlock>",
+        "<Dynamic><ComObjectRefRef RefId=\"P_MO-R\" /><ChannelIndependentBlock>",
+    );
+    assert!(program.contains("P_MO-R"));
+    let key = format!("X_MD-1_M-1_MI-1_{}", "R-1");
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request.values.insert(key.clone(), "3".into());
+    // Positive: authority present, the scoped key is validated and consumed.
+    let flags = resolve_effective_object_flags_with_refs(
+        &conn,
+        &request.program_id,
+        &request.values,
+        &request.flag_overrides,
+        &request.module_instances,
+    )
+    .unwrap();
+    assert_eq!(flags.len(), 1, "one active ComObjectRef: {flags:?}");
+    assert_eq!(flags[&1].ref_id, "P_MO-R");
+    // Refusal: same values, empty authority — the only cause is the missing
+    // ownership of the qualified key.
+    let (_dir, conn, mut request) = fixture(&program);
+    request.values.insert(key, "3".into());
+    let result = resolve_effective_object_flags_with_refs(
+        &conn,
+        &request.program_id,
+        &request.values,
+        &request.flag_overrides,
+        &[],
+    );
+    assert!(
+        matches!(&result, Err(ImageError::Value { parameter_ref, cause }) if parameter_ref.contains("_MI-") && cause.contains("no module instance owns")),
+        "{result:?}"
+    );
+}
+
+/// Each refusal names its cause: counter mismatch, RefId boundary collision,
+/// duplicate/missing owner, malformed key, and out-of-range value.
+#[test]
+fn module_qualified_keys_refuse_counter_refid_duplicate_missing_malformed_range_by_name() {
+    let program = two_instance_program();
+    let instances = [
+        module_instance(1, "MD-1_M-1"),
+        module_instance(2, "MD-1_M-2"),
+    ];
+    // Counter mismatch: the key claims MI-2 but the owner of _M-1 is counter 1.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-2_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { cause, .. }) if cause.contains("no module instance owns") || cause.contains("counter mismatch")),
+        "counter mismatch: {result:?}"
+    );
+    // RefId boundary collision: _M-11 must not resolve to _M-1.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-11_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { cause, .. }) if cause.contains("no module instance owns")),
+        "refid boundary: {result:?}"
+    );
+    // Duplicate owner: two instances claiming the same source make the owner ambiguous.
+    let mut dup = module_instance(3, "MD-1_M-1");
+    dup.instance_ets_id = "MD-1_M-1_MI-1".into();
+    let (_dir, conn, mut request) =
+        fixture_with_instances(&program, &[module_instance(1, "MD-1_M-1"), dup]);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { cause, .. }) if cause.contains("ambiguous") || cause.contains("conflicting") || cause.contains("no module instance owns")),
+        "duplicate owner: {result:?}"
+    );
+    // Missing owner: an instance for a module the program never reaches.
+    let (_dir, conn, mut request) =
+        fixture_with_instances(&program, &[module_instance(9, "MD-1_M-9")]);
+    request
+        .values
+        .insert("X_MD-1_M-9_MI-1_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { cause, .. }) if cause.contains("no module instance owns") || cause.contains("not reached")),
+        "missing/reached: {result:?}"
+    );
+    // Malformed key: `_MI-` with a non-numeric counter.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-x_R-1".into(), "3".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Unsupported { what }) if what.contains("malformed")),
+        "malformed: {result:?}"
+    );
+    // Range: PT allows 0..=3, so 9 is refused by the type check.
+    let (_dir, conn, mut request) = fixture_with_instances(&program, &instances);
+    request
+        .values
+        .insert("X_MD-1_M-1_MI-1_R-1".into(), "9".into());
+    let result = build(&conn, &request);
+    assert!(
+        matches!(&result, Err(ImageError::Value { cause, .. }) if !cause.contains("no module instance owns")),
+        "range: {result:?}"
+    );
 }
 
 fn module_instance(k: u32, source: &str) -> ModuleInstance {

@@ -78,7 +78,7 @@ pub fn resolve_effective_object_flags(
     overrides: &BTreeMap<String, FlagOverrides>,
 ) -> Result<BTreeMap<u8, EffectiveObjectFlags>, ImageError> {
     Ok(
-        resolve_effective_object_flags_with_refs(conn, program_id, values, overrides)?
+        resolve_effective_object_flags_with_refs(conn, program_id, values, overrides, &[])?
             .into_iter()
             .map(|(number, active)| (number, active.flags))
             .collect(),
@@ -86,19 +86,28 @@ pub fn resolve_effective_object_flags(
 }
 
 /// Effective flags with exact active reference identity, without a second evaluation.
+///
+/// Module-qualified value keys in `values` are validated against the given
+/// explicit `module_instances` authority (WP-48 F14, ADR-0189); callers that
+/// carry no authority pass an empty slice and qualified keys refuse.
 pub fn resolve_effective_object_flags_with_refs(
     conn: &Connection,
     program_id: &str,
     values: &BTreeMap<String, String>,
     overrides: &BTreeMap<String, FlagOverrides>,
+    module_instances: &[knx_core::ModuleInstance],
 ) -> Result<BTreeMap<u8, ActiveObjectFlags>, ImageError> {
     let code = load_program_code(conn, program_id)?
         .ok_or_else(|| ImageError::UnknownProgram(program_id.to_string()))?;
     let types = ParameterTypes::load(conn, program_id, &code)?.admitting_floats();
     for (reference, value) in values {
+        if reference.contains("_MI-") {
+            continue;
+        }
         types.value(reference, value)?;
     }
-    let (resolved_values, activation) = activate_values(conn, program_id, values, &types)?;
+    let (resolved_values, activation) =
+        activate_values(conn, program_id, values, &types, module_instances)?;
     // A Background Assign can write an invisible controller after evaluation.
     // Share the image's consistency check before calling its object set known:
     // the activation must agree with the values the image would actually write.

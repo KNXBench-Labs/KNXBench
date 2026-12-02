@@ -132,7 +132,8 @@ fn okx06_placed_ip_literals_still_have_no_image_codec() {
             links: vec![],
             flag_overrides: Default::default(),
             priority_statements: Default::default(),
-        };
+        module_instances: Vec::new(),
+    };
         let error = build_download_image(&c, &request).unwrap_err();
         assert!(
             matches!(error, ImageError::Unsupported { ref what } if what == "P-Address: parameter type Some(\"IPAddress\") (base None, number type None)"),

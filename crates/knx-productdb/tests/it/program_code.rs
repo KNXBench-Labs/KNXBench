@@ -239,6 +239,7 @@ fn image_request(values: &[(&str, &str)], links: Vec<Link>) -> ImageRequest {
         links,
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     }
 }
 

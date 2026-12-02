@@ -147,6 +147,7 @@ fn oracle(
         links: Vec::new(),
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let template = profile.version == 3;
     let policy = ExperimentalSystem2ImagePolicy {

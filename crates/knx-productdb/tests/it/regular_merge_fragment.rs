@@ -51,6 +51,7 @@ fn image_of(xml: &str) -> DownloadImage {
         links: Vec::new(),
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     build_download_image(&conn, &request).expect("the public image builder builds")
 }
@@ -262,6 +263,7 @@ fn stored_source_parser_image_and_refusal_keep_every_fragment_and_step() {
         links: Vec::new(),
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let image = build_download_image(&conn, &request).expect("builds");
     stored("after the image");

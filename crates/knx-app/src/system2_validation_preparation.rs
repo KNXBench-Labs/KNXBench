@@ -208,6 +208,7 @@ pub fn prepare_simulated_candidate(
         links: Vec::new(),
         flag_overrides: BTreeMap::new(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     let policy = ExperimentalSystem2ImagePolicy {
         // Revision 2 is the configured path's source-template reading (v3 only).

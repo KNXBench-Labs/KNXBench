@@ -176,7 +176,17 @@ fn compare(
                 knx_productdb::image_request::flag_overrides(&input.project, input.device, program)
                     .map_err(|_| State::CurrentUnreadable)?;
             knx_productdb::image::resolve_effective_object_flags_with_refs(
-                conn, program, &values, &overrides,
+                conn,
+                program,
+                &values,
+                &overrides,
+                &input
+                    .project
+                    .devices
+                    .module_instances()
+                    .filter(|m| m.device == input.device)
+                    .cloned()
+                    .collect::<Vec<_>>(),
             )
             .map_err(|error| match error {
                 knx_productdb::image::ImageError::Database(_)

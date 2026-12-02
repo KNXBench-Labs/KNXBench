@@ -81,6 +81,20 @@ without runtime changes or private expected values. This closes the old parser
 and corpus delivery blockers, not the Repeat/activation/write boundary.
 <!-- END retained catalogue record -->
 
+**Image values landed on branch `work/wp07-f14-image-values-20261202` (2026-12-02,
+WP-48 F14, ADR-0189 still Proposed).** The image seam now carries the device's
+imported `ModuleInstance`s as explicit authority (`ImageRequest.module_instances`,
+filled by `image_request_from_project`, passed by the `object_last_download`
+consumer to `resolve_effective_object_flags_with_refs`). Module-qualified stored
+values (`…_M-<m>_MI-<k>_<RefId>`) are decomposed, validated against the
+canonical `knx_core::resolve_module_owner` resolver and written scoped at each
+instance's own bound base; missing/malformed/ambiguous owners refuse by name.
+The 22 November fail-closed paragraph above is superseded on that branch only;
+repeat-driven (Repeat) activation remains unsupported. Evidence:
+`module_scoped_image.rs` (16 tests, incl. per-instance octet vectors and named
+refusals) and `image_request.rs` producer tests; logs under the implementer
+scratch. Not merged to main at this note's time.
+
 **Image-building gap (WP-48 F14, 22 November 2026).** Devices whose module
 instances carry stored, module-qualified parameter values are refused at image
 building (`no such ParameterRef`, download refusal category `ParameterValue`).

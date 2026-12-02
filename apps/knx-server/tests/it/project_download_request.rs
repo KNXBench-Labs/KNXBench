@@ -117,6 +117,7 @@ fn hand_written() -> ImageRequest {
         }],
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     }
 }
 

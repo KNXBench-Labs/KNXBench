@@ -60,6 +60,7 @@ fn option_c() -> DownloadImage {
         }],
         flag_overrides: Default::default(),
         priority_statements: Default::default(),
+        module_instances: Vec::new(),
     };
     build_download_image(&conn, &request).expect("builds")
 }

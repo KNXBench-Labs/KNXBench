@@ -116,6 +116,14 @@ compatibility or whole-WP claim.
 3. Staleness of the saved tree after edits: a conservative read-only
    "changed since import" marker compares parameter values and the object set
    with the retained original ([contract](../contracts/saved-folder-currency.md)).
+   WP06-S3 test-only witness: a real `AddComObjects` command flips the marker to
+   `changedSinceImport` against the retained original, undo/redo flip it back,
+   and native save plus open in a completely fresh default state keeps it changed
+   while the added object gains no invented folder and the original placements
+   and the retained original source member (identity, stored digest, exact
+   bytes) stay intact
+   (`http_com_object_folders.rs::folder_currency_follows_a_real_object_addition_undo_redo_and_survives_reopen`).
+   Addition only; independent imported-object removal is not covered.
    Recomputing folder membership after edits stays open (needs manufacturer
    `ShowInComObjectTree` mapping and evidence of the original tool's rebuild).
 4. A broader real-export membership/import witness (the public schema-20 source

@@ -1013,6 +1013,191 @@ async fn folder_currency_follows_parameter_edits_against_the_original_and_surviv
     assert_eq!(currency(&app, &state).await, unchanged);
 }
 
+/// Captures the actual native retained original source member from
+/// `state.opaque`: the `ContainerEntry` (whole `P-0001/0.xml` member with
+/// empty locator/name) that production currency reads and SHA-256-verifies,
+/// plus its retained `GroupObjectTree` element. Asserts the selection is a
+/// real, nonempty member carrying the fixture tree, not an empty or vacuous
+/// comparison.
+fn retained_source(
+    state: &knx_server::AppState,
+) -> (knx_store::StoredOpaqueEntry, knx_store::StoredOpaqueEntry) {
+    let rows = state.opaque.lock().unwrap().clone();
+    let containers: Vec<_> = rows
+        .iter()
+        .filter(|row| {
+            row.kind == "ContainerEntry"
+                && row.source_path == "P-0001/0.xml"
+                && row.xpath.is_empty()
+                && row.name.is_empty()
+        })
+        .collect();
+    assert_eq!(
+        containers.len(),
+        1,
+        "exactly one retained ContainerEntry source member"
+    );
+    let container = containers[0].clone();
+    assert!(
+        !container.bytes.is_empty(),
+        "retained source member is not empty/vacuous"
+    );
+    assert!(
+        String::from_utf8_lossy(&container.bytes).contains("GroupObjectInstances=\"O-1_R-1\""),
+        "retained source member actually contains the fixture GroupObjectTree"
+    );
+    assert_eq!(
+        container.sha256,
+        knx_productdb::sha256_hex(&container.bytes)
+    );
+    let trees: Vec<_> = rows
+        .iter()
+        .filter(|row| row.kind == "RetainedElement" && row.name == "GroupObjectTree")
+        .collect();
+    assert_eq!(
+        trees.len(),
+        1,
+        "exactly one retained GroupObjectTree member"
+    );
+    let tree = trees[0].clone();
+    assert_eq!(tree.source_path, "P-0001/0.xml");
+    assert_eq!(
+        tree.xpath,
+        "/KNX/Project/Installations/Installation/Topology/Area/Line/Segment/DeviceInstance[@Id='P-0001-0_DI-1']/GroupObjectTree"
+    );
+    assert_eq!(
+        tree.bytes,
+        TREE.as_bytes(),
+        "retained member bytes are the exact tree"
+    );
+    assert_eq!(tree.sha256, knx_productdb::sha256_hex(&tree.bytes));
+    (container, tree)
+}
+
+/// WP06-S3 witness: a real `AddComObjects` command moves the saved-folder
+/// currency marker to `changedSinceImport` against the retained original,
+/// undo/redo flip it back and forth, and native save + open in a completely
+/// fresh default state keeps it changed without inventing a folder for the
+/// added object or touching the retained original source bytes/digest.
+#[tokio::test]
+async fn folder_currency_follows_a_real_object_addition_undo_redo_and_survives_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("synthetic.knxproj");
+    let original_bytes = knxproj();
+    std::fs::write(&source, &original_bytes).unwrap();
+    let state = Arc::new(knx_server::AppState {
+        data_dir: dir.path().to_path_buf(),
+        ..Default::default()
+    });
+    let app = knx_server::app(state.clone(), None);
+    call(
+        &app,
+        "POST",
+        "/api/project/import",
+        Some(json!({ "path": source })),
+    )
+    .await;
+    let unchanged = json!({ "status": "unchanged" });
+    let changed = json!({ "status": "changedSinceImport" });
+    assert_eq!(currency(&app, &state).await, unchanged);
+
+    // The actual native retained original source, captured before any command.
+    let retained = retained_source(&state);
+
+    // Exact original placements, by object identity, before any edit.
+    let before: BTreeMap<String, Value> = folders(&app, &state).await;
+    assert!(before.contains_key("O-6_R-1"));
+
+    // One real domain command: append a single unlinked object to the device.
+    let add = |project: &mut knx_core::Project| {
+        let device = project.devices.iter().next().unwrap().id;
+        let id = project.ids.next_com_object_instance_id().unwrap();
+        let object = knx_core::ComObjectInstance {
+            priority_edit: None,
+            saved_instance_priority: Default::default(),
+            id,
+            source: knx_core::SourceRef {
+                path: "O-9_R-1".into(),
+                ets_id: "O-9_R-1".into(),
+            },
+            device,
+            number: 9,
+            text: knx_core::Override::Absent,
+            description: knx_core::Override::Absent,
+            dpt: knx_core::Override::Absent,
+            flags: knx_core::ResolvedFlags::none(),
+            size: None,
+            is_active: true,
+            links: vec![],
+            module_instance: None,
+        };
+        knx_core::Command::AddComObjects {
+            device,
+            objects: vec![object],
+            program_defaults: vec![],
+        }
+    };
+    apply(&state, add);
+    assert_eq!(currency(&app, &state).await, changed);
+    assert_eq!(retained_source(&state), retained);
+
+    // The added object gains no invented saved folder; every original object
+    // keeps its exact original placement.
+    let after_add = folders(&app, &state).await;
+    assert_eq!(after_add.get("O-9_R-1"), Some(&refused("TreeUnresolved")));
+    assert_eq!(
+        after_add.len(),
+        before.len() + 1,
+        "exactly one object added"
+    );
+    for (ets_id, folder) in &before {
+        assert_eq!(after_add.get(ets_id), Some(folder), "{ets_id}");
+    }
+
+    call(&app, "POST", "/api/undo", None).await;
+    assert_eq!(currency(&app, &state).await, unchanged);
+    assert_eq!(folders(&app, &state).await, before);
+    assert_eq!(retained_source(&state), retained);
+
+    call(&app, "POST", "/api/redo", None).await;
+    assert_eq!(currency(&app, &state).await, changed);
+    assert_eq!(folders(&app, &state).await, after_add);
+    assert_eq!(retained_source(&state), retained);
+
+    // Native save, then open the artifact in a completely fresh default
+    // AppState and router: the marker stays changed, the added object still
+    // has no folder, every original placement is intact, and the retained
+    // original source member (identity, digest, exact bytes) is unchanged.
+    // History persistence across reopen is not claimed. This is addition
+    // only; independent imported-object removal is not covered.
+    let native = dir.path().join("native.knxdb");
+    call(
+        &app,
+        "POST",
+        "/api/project/save-as",
+        Some(json!({ "path": native })),
+    )
+    .await;
+    let fresh_state = Arc::new(knx_server::AppState {
+        data_dir: dir.path().to_path_buf(),
+        ..Default::default()
+    });
+    let fresh_app = knx_server::app(fresh_state.clone(), None);
+    call(
+        &fresh_app,
+        "POST",
+        "/api/project/open",
+        Some(json!({ "path": native })),
+    )
+    .await;
+    assert_eq!(currency(&fresh_app, &fresh_state).await, changed);
+    assert_eq!(folders(&fresh_app, &fresh_state).await, after_add);
+    assert_eq!(retained_source(&fresh_state), retained);
+    // The external source file is an additional check, never a substitute
+    // for the retained member assertions above.
+    assert_eq!(std::fs::read(&source).unwrap(), original_bytes);
+}
+
 #[tokio::test]
 async fn folder_currency_is_absent_without_a_shown_folder_and_unknown_without_the_original() {
     // No saved Folder at all: no claim either way.

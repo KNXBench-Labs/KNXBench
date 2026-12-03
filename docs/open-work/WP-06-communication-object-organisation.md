@@ -84,6 +84,26 @@ staleness and whole-WP acceptance.
 Organise communication objects by source-backed folders and represent object
 priority losslessly.
 
+## Added bounded witness — synthetic schema-23 folder-import regression
+
+An additive end-to-end witness (`crates/knx-app/tests/it/schema23_folder_import_regression.rs`)
+covers a synthetic schema-23 `.knxproj` whose `GroupObjectTree` declares a root
+`Folder` (`PB-1`) before a `Channel` (`CH-1`), with no root `@GroupObjectInstances`
+and no `Node/@Text`. Two independent static fixtures with disjoint ID sets are
+exercised (not transitions): State A lists one object in the Folder and the Channel
+and carries an override-only reference absent from the authoritative tree only through
+a bare `ComObjectInstanceRef`; State B lists two objects in the Folder. The witness
+checks the explicit active-id set (schema >=21 tree
+membership, ADR-0014; an override-only id stays a warning, not a domain object),
+absence of tree unknown-diagnostics and import errors, verbatim retained bytes
+(exact source member plus `GroupObjectTree` element), then a real import into a
+temporary store with save/reopen, folder resolution by source identity
+(Folder objects `Folder(PB-1, text=None)`, channel object `NoFolder`) and
+`SavedTreeCurrency::Unchanged` after reload. It is test-only coverage of an already
+supported import shape (nested nodes are covered by `import_integrity.rs`, a real
+synthetic schema-23 archive by the server folder tests); it makes no general parser,
+compatibility or whole-WP claim.
+
 ## Open
 
 1. Broader product-folder captions: the bounded literal installed-product subset

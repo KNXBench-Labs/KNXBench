@@ -123,7 +123,14 @@ compatibility or whole-WP claim.
    and the retained original source member (identity, stored digest, exact
    bytes) stay intact
    (`http_com_object_folders.rs::folder_currency_follows_a_real_object_addition_undo_redo_and_survives_reopen`).
-   Addition only; independent imported-object removal is not covered.
+   WP06-S4 test-only witness: a real `RemoveAddedComObjects` command removing
+   one original imported object flips the marker to `changedSinceImport`,
+   undo/redo flip it back and restore the exact original placements, and
+   native save plus open in a completely fresh default state keeps it
+   changed while the removed object gains no invented folder, all remaining
+   original placements stay intact, and the retained original source member
+   (identity, stored digest, exact bytes) stays unchanged
+   (`http_com_object_folders.rs::folder_currency_follows_a_real_imported_object_removal_undo_redo_and_survives_reopen`).
    Recomputing folder membership after edits stays open (needs manufacturer
    `ShowInComObjectTree` mapping and evidence of the original tool's rebuild).
 4. A broader real-export membership/import witness (the public schema-20 source

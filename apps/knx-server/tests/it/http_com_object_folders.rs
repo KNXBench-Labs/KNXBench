@@ -1198,6 +1198,139 @@ async fn folder_currency_follows_a_real_object_addition_undo_redo_and_survives_r
     assert_eq!(std::fs::read(&source).unwrap(), original_bytes);
 }
 
+/// WP06-S4 witness: a real `RemoveAddedComObjects` command removing one
+/// original imported communication object (the device's current suffix, so
+/// the command accepts it) flips the saved-folder currency marker to
+/// `changedSinceImport` against the retained original, undo/redo flip it
+/// back and forth restoring the exact original placements, and native save
+/// + open in a completely fresh default state keeps it changed while the
+/// removed object acquires no invented folder, all remaining original
+/// placements stay intact, and the retained original source member
+/// (identity, digest, exact bytes) is unchanged.
+#[tokio::test]
+async fn folder_currency_follows_a_real_imported_object_removal_undo_redo_and_survives_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("synthetic.knxproj");
+    let original_bytes = knxproj();
+    std::fs::write(&source, &original_bytes).unwrap();
+    let state = Arc::new(knx_server::AppState {
+        data_dir: dir.path().to_path_buf(),
+        ..Default::default()
+    });
+    let app = knx_server::app(state.clone(), None);
+    call(
+        &app,
+        "POST",
+        "/api/project/import",
+        Some(json!({ "path": source })),
+    )
+    .await;
+    let unchanged = json!({ "status": "unchanged" });
+    let changed = json!({ "status": "changedSinceImport" });
+    assert_eq!(currency(&app, &state).await, unchanged);
+
+    // The actual native retained original source, captured before any command.
+    let retained = retained_source(&state);
+
+    // Exact original placements, by object identity, before any edit.
+    let before: BTreeMap<String, Value> = folders(&app, &state).await;
+    assert!(before.contains_key("O-6_R-1"));
+
+    // One real domain command: remove one original imported object. The only
+    // command that removes a com object is `RemoveAddedComObjects`, which
+    // accepts the device's current unlinked suffix — an original imported
+    // object qualifies.
+    let removed_ets_id = {
+        let project = state.project.lock().unwrap();
+        let project = project.as_ref().unwrap();
+        let device = project.devices.iter().next().unwrap();
+        let id = *device.com_objects.last().unwrap();
+        let com = project.devices.com_object(id).unwrap();
+        assert!(com.links.is_empty(), "fixture objects are unlinked");
+        com.source.ets_id.clone()
+    };
+    // The removed object is one of the originals; other originals (e.g.
+    // O-1_R-1) stay retained.
+    assert!(before.contains_key("O-1_R-1"));
+    assert_ne!(removed_ets_id, "O-1_R-1", "retained original stays");
+    let remove = |project: &mut knx_core::Project| {
+        let device = project.devices.iter().next().unwrap().id;
+        let id = *project
+            .devices
+            .get(device)
+            .unwrap()
+            .com_objects
+            .last()
+            .unwrap();
+        knx_core::Command::RemoveAddedComObjects {
+            device,
+            ids: vec![id],
+        }
+    };
+    apply(&state, remove);
+    assert_eq!(currency(&app, &state).await, changed);
+    assert_eq!(retained_source(&state), retained);
+
+    // The removed object is gone from the table (no invented folder); every
+    // remaining original object keeps its exact original placement.
+    let after_remove = folders(&app, &state).await;
+    assert!(!after_remove.contains_key(&removed_ets_id));
+    assert_eq!(
+        after_remove.len(),
+        before.len() - 1,
+        "exactly one object removed"
+    );
+    for (ets_id, folder) in &before {
+        if ets_id == &removed_ets_id {
+            continue;
+        }
+        assert_eq!(after_remove.get(ets_id), Some(folder), "{ets_id}");
+    }
+
+    call(&app, "POST", "/api/undo", None).await;
+    assert_eq!(currency(&app, &state).await, unchanged);
+    assert_eq!(folders(&app, &state).await, before);
+    assert_eq!(retained_source(&state), retained);
+
+    call(&app, "POST", "/api/redo", None).await;
+    assert_eq!(currency(&app, &state).await, changed);
+    assert_eq!(folders(&app, &state).await, after_remove);
+    assert_eq!(retained_source(&state), retained);
+
+    // Native save, then open the artifact in a completely fresh default
+    // AppState and router: the marker stays changed, the removed object is
+    // still absent (no invented folder), every remaining original placement
+    // is intact, and the retained original source member (identity, digest,
+    // exact bytes) is unchanged. History persistence across reopen is not
+    // claimed.
+    let native = dir.path().join("native.knxdb");
+    call(
+        &app,
+        "POST",
+        "/api/project/save-as",
+        Some(json!({ "path": native })),
+    )
+    .await;
+    let fresh_state = Arc::new(knx_server::AppState {
+        data_dir: dir.path().to_path_buf(),
+        ..Default::default()
+    });
+    let fresh_app = knx_server::app(fresh_state.clone(), None);
+    call(
+        &fresh_app,
+        "POST",
+        "/api/project/open",
+        Some(json!({ "path": native })),
+    )
+    .await;
+    assert_eq!(currency(&fresh_app, &fresh_state).await, changed);
+    assert_eq!(folders(&fresh_app, &fresh_state).await, after_remove);
+    assert_eq!(retained_source(&fresh_state), retained);
+    // The external source file is an additional check, never a substitute
+    // for the retained member assertions above.
+    assert_eq!(std::fs::read(&source).unwrap(), original_bytes);
+}
+
 #[tokio::test]
 async fn folder_currency_is_absent_without_a_shown_folder_and_unknown_without_the_original() {
     // No saved Folder at all: no claim either way.

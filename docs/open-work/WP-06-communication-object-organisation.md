@@ -89,10 +89,11 @@ priority losslessly.
 An additive end-to-end witness (`crates/knx-app/tests/it/schema23_folder_import_regression.rs`)
 covers a synthetic schema-23 `.knxproj` whose `GroupObjectTree` declares a root
 `Folder` (`PB-1`) before a `Channel` (`CH-1`), with no root `@GroupObjectInstances`
-and no `Node/@Text`. Two saved membership states are combined into one import path:
-State A lists one object in the Folder and the Channel and represents an omitted
-inactive object only through a bare `ComObjectInstanceRef`; State B lists two objects
-in the Folder. The witness checks the explicit active-id set (schema >=21 tree
+and no `Node/@Text`. Two independent static fixtures with disjoint ID sets are
+exercised (not transitions): State A lists one object in the Folder and the Channel
+and carries an override-only reference absent from the authoritative tree only through
+a bare `ComObjectInstanceRef`; State B lists two objects in the Folder. The witness
+checks the explicit active-id set (schema >=21 tree
 membership, ADR-0014; an override-only id stays a warning, not a domain object),
 absence of tree unknown-diagnostics and import errors, verbatim retained bytes
 (exact source member plus `GroupObjectTree` element), then a real import into a

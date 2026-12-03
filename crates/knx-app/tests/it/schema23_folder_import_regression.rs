@@ -24,8 +24,8 @@ fn schema23_tree(folder_objects: &str, channel_objects: &str) -> String {
     )
 }
 
-/// State A represents the omitted inactive object O-2_R-2 through a legitimate
-/// bare `ComObjectInstanceRef` (RefId alone): the schema >=21 mapper keeps it
+/// State A represents the override-only reference O-2_R-2 through a bare
+/// `ComObjectInstanceRef` (RefId alone): the schema >=21 mapper keeps it
 /// out of the domain (tree membership is the object list, ADR-0014) and reports
 /// only a warning, while the raw member keeps its bytes.
 fn topology_xml(tree: &str, o2_ref: bool) -> String {
@@ -73,7 +73,10 @@ fn assert_import(tree: &str, o2_ref: bool, expected_active: &[(&str, bool)]) {
                 || u.xpath.contains("GroupObjectTree")
         })
         .collect();
-    assert!(unknown_tree.is_empty(), "unknown tree diagnostics: {unknown_tree:?}");
+    assert!(
+        unknown_tree.is_empty(),
+        "unknown tree diagnostics: {unknown_tree:?}"
+    );
     assert_eq!(
         outcome.report.error_count(),
         0,
@@ -105,7 +108,9 @@ fn assert_import(tree: &str, o2_ref: bool, expected_active: &[(&str, bool)]) {
         .opaque
         .iter()
         .find(|e| {
-            e.kind == OpaqueKind::ContainerEntry && e.source_path == SOURCE_PATH && e.xpath.is_empty()
+            e.kind == OpaqueKind::ContainerEntry
+                && e.source_path == SOURCE_PATH
+                && e.xpath.is_empty()
         })
         .expect("retained source member");
     assert_eq!(member.bytes, topology_xml(tree, o2_ref).as_bytes());
@@ -116,13 +121,17 @@ fn assert_import(tree: &str, o2_ref: bool, expected_active: &[(&str, bool)]) {
         .expect("retained GroupObjectTree");
     assert_eq!(tree_entry.source_path, SOURCE_PATH);
     assert!(
-        tree_entry
-            .xpath
-            .ends_with(&format!("/DeviceInstance[@Id='{DEVICE_ID}']/GroupObjectTree")),
+        tree_entry.xpath.ends_with(&format!(
+            "/DeviceInstance[@Id='{DEVICE_ID}']/GroupObjectTree"
+        )),
         "tree xpath: {}",
         tree_entry.xpath
     );
-    assert_eq!(tree_entry.bytes, tree.as_bytes(), "tree not retained verbatim");
+    assert_eq!(
+        tree_entry.bytes,
+        tree.as_bytes(),
+        "tree not retained verbatim"
+    );
     if o2_ref {
         let warnings: Vec<_> = outcome
             .report
@@ -178,24 +187,29 @@ fn assert_placement(tree: &str, o2_ref: bool, expected: &[(&str, SavedFolder)]) 
 }
 
 #[test]
-fn state_a_inactive_object_omitted_from_the_root_folder() {
-    // State A: O-1_R-1 unconditionally in the Folder, O-3_R-3 in the Channel.
-    // O-2_R-2 is absent from the saved tree and exists only as a bare
-    // ComObjectInstanceRef, so it gets no domain object (an unlisted id would
-    // be NotInSavedTree) and is not in the active set. Two saved membership
-    // states, not any parameter evaluation.
+fn state_a_override_only_reference_absent_from_the_root_folder() {
+    // State A is an independent static fixture (ID set disjoint from state B,
+    // not a transition): O-1_R-1 unconditionally in the Folder, O-3_R-3 in
+    // the Channel. O-2_R-2 is absent from the saved tree and exists only as a
+    // bare ComObjectInstanceRef, so it produces a warning and no domain object
+    // and is not in the active set.
     let tree = schema23_tree("O-1_R-1", "O-3_R-3");
     assert_import(&tree, true, &[("O-1_R-1", true), ("O-3_R-3", true)]);
     assert_placement(
         &tree,
         true,
-        &[("O-1_R-1", folder_pb1()), ("O-3_R-3", SavedFolder::NoFolder)],
+        &[
+            ("O-1_R-1", folder_pb1()),
+            ("O-3_R-3", SavedFolder::NoFolder),
+        ],
     );
 }
 
 #[test]
 fn state_b_active_objects_listed_in_the_root_folder() {
-    // State B: O-4_R-4 and O-5_R-5 both listed in the Folder, O-6_R-6 in the Channel.
+    // State B is an independent static fixture with a different ID set, not a
+    // transition from state A: O-4_R-4 and O-5_R-5 both listed in the Folder,
+    // O-6_R-6 in the Channel.
     let tree = schema23_tree("O-4_R-4 O-5_R-5", "O-6_R-6");
     assert_import(
         &tree,

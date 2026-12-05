@@ -2,7 +2,7 @@
 
 **Release:** the delivered parts of this package ship in Alpha 23 ([release notes](../releases/alpha23.md)).
 
-**Status:** In progress, paused at evidence wall (21 November 2026, N15). Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is the [ledger](../status/LEDGER.md).
+**Status:** In progress; 4 December planning continuation at the N5 evidence wall. Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is the [ledger](../status/LEDGER.md).
 
 **Owner:** programming-correctness track; see the restart snapshot
 [`.ai/CURRENT_STATE.md`](../../.ai/CURRENT_STATE.md) before touching shared
@@ -13,6 +13,20 @@ commissioning code.
 The owner authorised (25 October 2026) closing existing non-Secure gaps in the
 regular download/restore path, one bounded increment at a time, without live
 bus or device operations.
+
+## Confirmed owner direction — 4 December 2026
+
+Q1–Q12 (including corrected Q4) and the first documentation package are recorded
+in the [investigation matrix and experiment runbook](../research/2026-12-04-prg01-download-invisible-investigation-plan.md).
+The goal is functional reconstruction of ETS programming/download behaviour for
+the long-term non-Secure scope, including currently refused cases, with independent
+KNXBench architecture. Delivered N1–N14 software remains accepted only within its
+recorded bounds; PRG-01 is not finished. N5 is the next investigation, starting
+with `DownloadInvisibleParameters` None/DefaultValue/absence and Background as
+comparator. General source searches are not repeated. The package is documentation
+for independent review/coordinator gate, not authority to execute experiments,
+start a VM, touch hardware/bus or implement rules. Transfer omission and physical
+retention remain separate proof axes; N4/N5/N6/N14 remain open.
 
 ## Software-accepted bounded increment — descriptor-qualified exact 0700 property state
 
@@ -348,13 +362,15 @@ class cannot supply ([research](../research/2026-11-21-prg01-n14-recovery-axis.m
 PRG-01-N1..N14 are merged. Every remaining Open axis was scoped and ended at
 the same wall: nothing left can be decided from simulator, loopback, offline
 fixtures or public primary sources without inventing ETS or device semantics.
-PRG-01 pauses until the owner supplies new evidence or decides otherwise. No
+This describes the November pause. On 4 December the owner authorised the
+planning continuation above; runtime expansion still waits for scope-matched
+evidence and separate admission. No
 code, KL row or hardware claim changes in N15 (KNX-compatible, hardware-untested).
 
 | Open axis | Scoping slice | What would unblock it | Consent needed |
 | --- | --- | --- | --- |
 | Run-state beyond the bounded properties (other masks, object layouts, memory encoding, physical function) | N4 — [ADR-0182](../adr/0182-unadmitted-run-state-masks-stay-refused.md) | A primary-source rule per mask (property/object layout and value meaning) to admit it; physical function needs device observation | Rule: none beyond owner admission of the source. Observation: explicit hardware authorisation naming device and operation |
-| Parameter policies (physical inactive-byte survival, inactive/default semantics, editable Dynamic, `Union`, customer-write rules) | N5 — [ADR-0183](../adr/0183-prg01-remaining-parameter-policies-need-evidence.md) | Public primary-source rules for each policy item; survival through Unload/allocation/Restart is device observation only | Rule: owner admission. Observation: authorised test hardware |
+| Parameter policies (physical inactive-byte survival, inactive/default semantics, editable Dynamic, `Union`, customer-write rules) | N5 — [ADR-0183](../adr/0183-prg01-remaining-parameter-policies-need-evidence.md) | Scope-matched primary-source rules or controlled ETS differential observations per item; physical survival through Unload/allocation/Restart needs separate device observation | Rule: owner admission. ETS observation: bounded session-specific approval; physical observation: operation-specific dedicated test-hardware approval |
 | Mutation-effects observation (post-restart memory comparison, further declared forms, other layouts) | N6 — [ADR-0184](../adr/0184-prg01-mutation-effects-observation-scope.md) | Device observation that a restart does or does not rewrite octets; a primary-source rule would be needed to read memory post-restart at all | Authorised test hardware (read access to the device after restart) |
 | Whole-mutation recovery (replayed fixed property writes, non-memory state, post-restore function) | N14 — [ADR-0188](../adr/0188-prg01-whole-mutation-recovery-scope.md) | Primary-source rule for idempotent/replayable property writes; non-memory state and post-restore function need device observation | Writes: dedicated test hardware with explicit authorisation naming device and operation |
 

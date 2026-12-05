@@ -16,7 +16,8 @@
 ## Stored device-profile consumer (PAUSED; owner WebUI profile integration; observed 2026-11-30 08:41)
 - The stored-profile export is merged. Owner boundary: pause BEFORE the offline firmware-simulator consumer; it has not started and needs explicit owner Go.
 - No device, bus, USB, VM, flash or physical-download authority; concurrent writer/path-swap races remain unproven. Evidence `<profile-scratch>/smartsensor-e2e-20261122/`.
-## PRG-01 (PARKED at evidence wall; N1–N14 on origin/main; observed 2026-11-30 08:41)
+## PRG-01 (PARKED at evidence wall; N1–N14 on origin/main; observed 2026-12-05)
+- Docs-only plan delivered 2026-12-05: DownloadInvisibleParameters investigation matrix, counter-probes and test plan (`docs/research/2026-12-04-prg01-download-invisible-investigation-plan.md`), owner decisions Q1–Q12 recorded. Independently reviewed APPROVE. No experiment, VM, bus or implementation authorized; original payloads still unverified.
 - All four open axes (run-state N4, parameter policies N5, mutation effects N6, recovery N14) end at the evidence wall recorded in `docs/open-work/PRG-01-programming-gaps.md`. Simulator/loopback only; KNX-compatible, hardware-untested.
 - Next step needs owner evidence (primary-source rules or authorised device observation) or a decision; no further increment authorised.
 ## Retained boundaries (STANDING; observed 2026-11-30 08:41)

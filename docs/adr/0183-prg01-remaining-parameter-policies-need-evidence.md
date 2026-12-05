@@ -25,3 +25,16 @@ semantic RED.
 PRG-01 stays In progress; no runtime or hardware claim changes. Existing
 refusals and fallbacks stay. The cost is that the Open list does not shrink; the
 benefit is that no invented ETS behaviour reaches a device write path.
+
+## Planning continuation — 4 December 2026
+
+The owner confirmed Q1–Q12, including corrected Q4, as recorded in the
+[investigation matrix and runbook](../research/2026-12-04-prg01-download-invisible-investigation-plan.md).
+The long-term objective is functional reconstruction of ETS programming/download
+behaviour across PRG-01's non-Secure scope, including currently refused cases,
+with independent architecture. “Implement none of them now” records the November
+evidence boundary, not a permanent refusal-only objective. That boundary still
+holds for runtime changes. The first authorised package is documentation for
+None/DefaultValue/absence and a Background comparator; it grants no experiment,
+VM, bus, hardware or implementation approval. Bounded software selection and
+physical retention are separate acceptance axes. No N4/N5/N6/N14 closure follows.

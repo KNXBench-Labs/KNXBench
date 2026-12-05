@@ -44,7 +44,10 @@ Clean-room observation is admitted (OWN-01, 8 November); each step still
 needs its own primary source or authorised observation.
 
 - [PRG-01](open-work/PRG-01-programming-gaps.md) — non-Secure programming gaps.
-  Paused at the evidence wall since 21 November.
+  Functional reconstruction of ETS programming/download behaviour across the
+  long-term non-Secure scope, including current refusals, with independent
+  architecture. The 4 December N5 matrix/runbook is a documentation continuation
+  for review; N4/N5/N6/N14 still need evidence. No experiment or implementation go.
 - [WP-06](open-work/WP-06-communication-object-organisation.md) — broader
   captions, module placement and folder recomputation.
 - [WP-07](open-work/WP-07-module-instance-authority.md) — per-instance image

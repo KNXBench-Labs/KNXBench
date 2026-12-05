@@ -35,7 +35,7 @@ Behaviour boundaries are in [known limitations](KNOWN_LIMITATIONS.md).
 
 | ID | Status | Still open |
 | --- | --- | --- |
-| [PRG-01](open-work/PRG-01-programming-gaps.md) | In progress, paused at evidence wall | Remaining non-Secure programming gaps need primary-source rules or authorised device observation (KNX-compatible, hardware-untested) |
+| [PRG-01](open-work/PRG-01-programming-gaps.md) | In progress; N5 planning continuation | 4 December investigation matrix/runbook drafted for review; delivered software stays bounded, N4/N5/N6/N14 open. No new runtime or hardware acceptance (KNX-compatible, hardware-untested) |
 | [S2-05](open-work/S2-05-result-and-settlement.md) | Done with boundaries | Software-complete (1 December 2026); the `Download_Flag` clear time is parked as [WP-55](open-work/WP-55-download-flag-clear-time.md); general source equivalence is not a goal ([limits](KNOWN_LIMITATIONS.md#catalogue-system2-download-limits)) |
 | [WP-09](open-work/WP-09-offline-image-evidence.md) | Evidence-gated | Offline image evidence gates |
 | [WP-14](open-work/WP-14-offline-family-outcomes.md) | Evidence-gated | Complete offline family outcomes (System 1/B/300) |

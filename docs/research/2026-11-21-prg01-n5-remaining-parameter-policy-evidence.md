@@ -5,6 +5,15 @@ document inspection only; no bus, device, ETS VM or manufacturer contact, and
 KNX Secure is excluded. Decision: [ADR-0183](../adr/0183-prg01-remaining-parameter-policies-need-evidence.md);
 binding scope: [contract](../contracts/prg01-remaining-parameter-policy-scope.md).
 
+## Dated successor — 4 December 2026
+
+The [source/current-code-checked investigation plan and experiment runbook](2026-12-04-prg01-download-invisible-investigation-plan.md)
+records confirmed Q1–Q12, including corrected Q4, and supersedes this note's
+planning/status context. This inventory remains historical: queued 0702 is not
+current status, and “writes no invisible parameter” describes missing parameter
+overlays, not necessarily omitted template transfers. No historical evidence is
+upgraded by the successor.
+
 ## Question
 
 Which entry of the PRG-01 Open list can be implemented now with simulator or

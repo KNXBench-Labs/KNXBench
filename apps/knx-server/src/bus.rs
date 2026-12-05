@@ -1544,6 +1544,10 @@ impl TelegramBuffer {
             | ApplicationService::UserMemoryRead { .. }
             | ApplicationService::UserMemoryResponse { .. }
             | ApplicationService::UserMemoryWrite { .. }
+            | ApplicationService::MemoryExtendedRead { .. }
+            | ApplicationService::MemoryExtendedReadResponse { .. }
+            | ApplicationService::MemoryExtendedWrite { .. }
+            | ApplicationService::MemoryExtendedWriteResponse { .. }
             | ApplicationService::Restart { .. }
             | ApplicationService::AuthorizeRequest { .. }
             | ApplicationService::AuthorizeResponse { .. }

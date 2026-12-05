@@ -19,10 +19,17 @@ use tokio::net::UdpSocket;
 
 const USAGE: &str = "usage: simulator_gateway --advertise IP[:PORT] --device A.L.D [--mask HEX] \
 [--serial 12HEX] [--manufacturer HEX] [--hardware-type 12HEX] [--program-version 10HEX] \
-[--max-apdu N] [--gateway-property OBJTYPE:INSTANCE:PID=HEX]... \
+[--max-apdu N] [--memory-fill HEX] [--gateway-property OBJTYPE:INSTANCE:PID=HEX]... \
 [--device-property OBJIDX:PID=HEX]... [--device-property-description OBJIDX:PID:INDEX=8HEX]... \
 [--device-element-property OBJIDX:PID:WIDTH:MAX=HEX]... \
-[--capture FILE] [--datagrams]";
+[--capture FILE] [--datagrams] [--help]";
+/// What `--help` adds to [`USAGE`]: the flags whose default is not obvious.
+const HELP: &str =
+    "  --memory-fill HEX  one hex octet every memory read returns for a never-written
+                     address (A_Memory, A_UserMemory, A_MemoryExtended); default 00
+  --max-apdu N       PID_MAX_APDU_LENGTH of the Device Object; default 15
+  --mask HEX         mask version the Device Descriptor answers; default 07B0
+Simulator only: nothing here reaches a KNX bus.";
 const MULTICAST: Ipv4Addr = Ipv4Addr::new(224, 0, 23, 12);
 
 fn hex(text: &str, octets: usize) -> Result<Vec<u8>, String> {
@@ -103,6 +110,15 @@ fn element_property(spec: &str) -> Result<(u8, u8, usize, u16, Vec<u8>), String>
     Ok((object, pid, width, max, octets))
 }
 
+/// `--memory-fill HEX`: exactly one octet, written as one or two hex digits.
+fn memory_fill_octet(text: &str) -> Result<u8, String> {
+    let digits = text.strip_prefix("0x").unwrap_or(text);
+    if digits.is_empty() || digits.len() > 2 || !digits.is_ascii() {
+        return Err(format!("--memory-fill: {text:?} is not one hex octet"));
+    }
+    u8::from_str_radix(digits, 16).map_err(|e| format!("--memory-fill: {e}"))
+}
+
 fn dump(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -116,10 +132,15 @@ fn run() -> Result<(), String> {
     let (mut device_properties, mut descriptions) = (Vec::new(), Vec::new());
     let mut element_properties = Vec::new();
     let mut max_apdu = SimulatorConfig::default().max_apdu_length;
+    let mut memory_fill = SimulatorConfig::default().memory_fill;
     while let Some(flag) = args.next() {
         if flag == "--datagrams" {
             datagrams = true;
             continue;
+        }
+        if flag == "--help" || flag == "-h" {
+            println!("{USAGE}\n{HELP}");
+            return Ok(());
         }
         let value = args
             .next()
@@ -140,6 +161,7 @@ fn run() -> Result<(), String> {
             "--device-element-property" => element_properties.push(element_property(&value)?),
             "--program-version" => program = Some(hex(&value, 5)?),
             "--max-apdu" => max_apdu = Some(value.parse().map_err(|_| USAGE)?),
+            "--memory-fill" => memory_fill = memory_fill_octet(&value)?,
             _ => return Err(USAGE.into()),
         }
     }
@@ -164,6 +186,7 @@ fn run() -> Result<(), String> {
             mask_version: mask,
             serial_number: serial.map(|s| s.try_into().expect("six octets")),
             max_apdu_length: max_apdu,
+            memory_fill,
             ..Default::default()
         },
     );
@@ -244,7 +267,10 @@ fn run() -> Result<(), String> {
         );
         config.properties = gateway_properties;
         config.observer = Some(observer);
-        eprintln!("serving {address} on {advertised}; mask {mask:04x}; max APDU {max_apdu:?}");
+        eprintln!(
+            "serving {address} on {advertised}; mask {mask:04x}; max APDU {max_apdu:?}; \
+             memory fill {memory_fill:02x}"
+        );
         serve(device, socket, config)
             .await
             .map_err(|e| e.to_string())
@@ -261,7 +287,17 @@ fn direction(from_tool: bool) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::gateway_property;
+    use super::{gateway_property, memory_fill_octet};
+
+    #[test]
+    fn memory_fill_takes_exactly_one_hex_octet() {
+        assert_eq!(memory_fill_octet("ff"), Ok(0xFF));
+        assert_eq!(memory_fill_octet("0x00"), Ok(0x00));
+        assert_eq!(memory_fill_octet("A"), Ok(0x0A));
+        for bad in ["", "100", "zz", "-1", "é"] {
+            assert!(memory_fill_octet(bad).is_err(), "{bad:?}");
+        }
+    }
 
     #[test]
     fn a_gateway_property_parses_into_key_and_octets() {

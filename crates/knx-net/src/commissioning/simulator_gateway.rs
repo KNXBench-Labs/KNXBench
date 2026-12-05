@@ -548,7 +548,7 @@ impl Gateway<'_> {
     }
 
     async fn on_tool_frame(&mut self, cemi: &[u8]) {
-        let frame = match decode_l_data(cemi) {
+        let mut frame = match decode_l_data(cemi) {
             Ok(frame) => frame,
             Err(error) => {
                 self.observe(GatewayEvent::Undecodable {
@@ -569,15 +569,23 @@ impl Gateway<'_> {
         // The simulator confirms a T_Connect itself; every other request is
         // confirmed here, before the device's answer can be queued behind it.
         if frame.transport != Tpci::Connect {
-            let confirmation = LDataFrame {
-                kind: LDataMessageKind::Confirmation { error: false },
-                source: ManagementTransport::assigned_address(self.device),
-                destination: frame.destination,
-                transport: frame.transport,
-                service: frame.service.clone(),
-                control: frame.control,
-            };
-            self.enqueue(Kind::Tunnel, &confirmation).await;
+            // Confirm the received bytes, not a re-encoded application request: a
+            // decodable request may fail outgoing admission (e.g. a zero count).
+            // Decoding above has already checked these cEMI header offsets.
+            let mut confirmation = cemi.to_vec();
+            let fixed_part_start = 2 + usize::from(cemi[1]);
+            confirmation[0] = crate::cemi::L_DATA_CON;
+            confirmation[fixed_part_start] &= !0x01; // positive confirmation
+            frame.kind = LDataMessageKind::Confirmation { error: false };
+            frame.source = ManagementTransport::assigned_address(self.device);
+            confirmation[fixed_part_start + 2..fixed_part_start + 4]
+                .copy_from_slice(&frame.source.raw().to_be_bytes());
+            self.observe(GatewayEvent::Frame {
+                from_tool: false,
+                cemi: &confirmation,
+                frame: &frame,
+            });
+            self.enqueue_raw(Kind::Tunnel, confirmation).await;
         }
         if let Err(error) = self
             .device

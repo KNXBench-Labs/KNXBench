@@ -18,6 +18,8 @@ pub use knx_core::GroupValue;
 mod property_description;
 pub use property_description::PropertyDescription;
 #[cfg(test)]
+mod memory_extended_tests;
+#[cfg(test)]
 mod property_description_tests;
 
 pub const L_DATA_REQ: u8 = 0x11;
@@ -79,6 +81,32 @@ pub const APCI_USER_MEMORY_READ: u16 = 0x2C0;
 pub const APCI_USER_MEMORY_RESPONSE: u16 = 0x2C1;
 /// `A_UserMemory_Write-PDU` (`1011000010`).
 pub const APCI_USER_MEMORY_WRITE: u16 = 0x2C2;
+/// `A_MemoryExtended_Write-PDU` (`0111111011`), AL v02.01.01 §3.4.9.2,
+/// Figure 69: number of data octets, 24-bit address, data.
+pub const APCI_MEMORY_EXTENDED_WRITE: u16 = 0x1FB;
+/// `A_MemoryExtended_WriteResponse-PDU` (`0111111100`), Figure 71: Return
+/// Code, 24-bit address, confirmation data (only with Return Code 01h).
+pub const APCI_MEMORY_EXTENDED_WRITE_RESPONSE: u16 = 0x1FC;
+/// `A_MemoryExtended_Read-PDU` (`0111111101`), §3.4.9.1, Figure 66: number
+/// of data octets, 24-bit address.
+pub const APCI_MEMORY_EXTENDED_READ: u16 = 0x1FD;
+/// `A_MemoryExtended_ReadResponse-PDU` (`0111111110`), Figure 68: Return
+/// Code, 24-bit address, data (only with Return Code 00h).
+pub const APCI_MEMORY_EXTENDED_READ_RESPONSE: u16 = 0x1FE;
+/// `A_MemoryExtended_*` move *"between 1 octet and 250 octets"* (§3.4.9.2).
+pub const MEMORY_EXTENDED_MAX_OCTETS: u8 = 250;
+/// The top of the 24-bit space `A_MemoryExtended_*` can address.
+pub const MEMORY_EXTENDED_ADDRESS_LIMIT: u32 = 1 << 24;
+/// `E_SUCCESS`, AL §3.4.9.1.1 Table 3 and §3.4.9.2.1 Table 4.
+pub const MEMORY_EXTENDED_SUCCESS: u8 = 0x00;
+/// `E_LENGTH_EXCEEDS_MAX_APDU_LENGTH` (Tables 3 and 4).
+pub const MEMORY_EXTENDED_LENGTH_EXCEEDS_MAX_APDU_LENGTH: u8 = 0xF4;
+/// `E_ACCESS_DENIED` (Tables 3 and 4).
+pub const MEMORY_EXTENDED_ACCESS_DENIED: u8 = 0xFC;
+/// `E_ADDRESS_VOID`, *"The address does not exist"* (Tables 3 and 4).
+pub const MEMORY_EXTENDED_ADDRESS_VOID: u8 = 0xFD;
+/// `E_ERROR`, failure *"without a closer indication"* (Tables 3 and 4).
+pub const MEMORY_EXTENDED_ERROR: u8 = 0xFF;
 /// `A_Restart-PDU` (`1110000000`), low six bits per spec §8.
 pub const APCI_RESTART: u16 = 0x380;
 /// `A_Authorize_Request-PDU` (`1111010001`).
@@ -390,6 +418,33 @@ pub enum ApplicationService {
         address: u32,
         data: Vec<u8>,
     },
+    /// `A_MemoryExtended_Read-PDU` (AL §3.4.9.1 Figure 66): `number`
+    /// octets from a 24-bit `address`. Decoded with any `number`, so a
+    /// device can answer an illegal count with a Return Code.
+    MemoryExtendedRead {
+        number: u8,
+        address: u32,
+    },
+    /// `A_MemoryExtended_ReadResponse-PDU` (Figure 68): `data` follows the
+    /// address only with `E_SUCCESS`; an error Return Code ends the APDU
+    /// with the address.
+    MemoryExtendedReadResponse {
+        return_code: u8,
+        address: u32,
+        data: Vec<u8>,
+    },
+    /// `A_MemoryExtended_Write-PDU` (Figure 69); `number` is `data.len()`.
+    MemoryExtendedWrite {
+        address: u32,
+        data: Vec<u8>,
+    },
+    /// `A_MemoryExtended_WriteResponse-PDU` (Figure 71); `confirmation` is
+    /// the CRC16-CCITT of Return Code 01h and empty for every other code.
+    MemoryExtendedWriteResponse {
+        return_code: u8,
+        address: u32,
+        confirmation: Vec<u8>,
+    },
     /// `A_Restart-PDU` (spec §8): `restart_type` 0 is the unconfirmed
     /// Basic Restart, 1 the confirmed Master Reset. `data` carries what
     /// the type dictates — Erase Code and Channel Number on a Master
@@ -690,6 +745,8 @@ pub enum CemiError {
     /// it (4-bit extension + 16-bit address). Masking would write to a
     /// real but different address.
     UserMemoryAddressOutOfRange(u32),
+    /// An `A_MemoryExtended_*` address above its 24 bits (AL §3.4.9).
+    MemoryExtendedAddressOutOfRange(u32),
     /// An `A_PropertyValue_*` PDU whose `nr_of_elem` exceeds four bits or
     /// whose `start_index` exceeds twelve — the two share two octets, so
     /// an overflow in either corrupts the other.
@@ -759,6 +816,12 @@ impl std::fmt::Display for CemiError {
                 write!(
                     f,
                     "memory service octet count {number} does not fit its number field (1-{max})"
+                )
+            }
+            CemiError::MemoryExtendedAddressOutOfRange(address) => {
+                write!(
+                    f,
+                    "extended-memory address {address:#08x} does not fit 24 bits (0-0xFFFFFF)"
                 )
             }
             CemiError::UserMemoryAddressOutOfRange(address) => {
@@ -1162,6 +1225,7 @@ fn decode_management(apci: u16, extra: &[u8]) -> Option<ApplicationService> {
         let address = ((extra[0] >> 4) as u32) << 16 | be16(extra[1], extra[2]) as u32;
         (number, address)
     };
+    let be24 = |octets: &[u8]| u32::from_be_bytes([0, octets[0], octets[1], octets[2]]);
     match apci {
         APCI_INDIVIDUAL_ADDRESS_WRITE if extra.len() == 2 => {
             Some(ApplicationService::IndividualAddressWrite {
@@ -1233,6 +1297,35 @@ fn decode_management(apci: u16, extra: &[u8]) -> Option<ApplicationService> {
                 ApplicationService::UserMemoryResponse { address, data }
             } else {
                 ApplicationService::UserMemoryWrite { address, data }
+            })
+        }
+        // `A_MemoryExtended_*`: octet 8 is the number of data octets (a
+        // request) or the Return Code (a response), octets 9-11 the 24-bit
+        // address (Figures 66-71).
+        APCI_MEMORY_EXTENDED_READ if extra.len() == 4 => {
+            Some(ApplicationService::MemoryExtendedRead {
+                number: extra[0],
+                address: be24(&extra[1..4]),
+            })
+        }
+        APCI_MEMORY_EXTENDED_WRITE if extra.len() >= 4 && extra[0] as usize == extra.len() - 4 => {
+            Some(ApplicationService::MemoryExtendedWrite {
+                address: be24(&extra[1..4]),
+                data: extra[4..].to_vec(),
+            })
+        }
+        APCI_MEMORY_EXTENDED_READ_RESPONSE if extra.len() >= 4 => {
+            Some(ApplicationService::MemoryExtendedReadResponse {
+                return_code: extra[0],
+                address: be24(&extra[1..4]),
+                data: extra[4..].to_vec(),
+            })
+        }
+        APCI_MEMORY_EXTENDED_WRITE_RESPONSE if extra.len() >= 4 => {
+            Some(ApplicationService::MemoryExtendedWriteResponse {
+                return_code: extra[0],
+                address: be24(&extra[1..4]),
+                confirmation: extra[4..].to_vec(),
             })
         }
         APCI_AUTHORIZE_REQUEST if extra.len() == 5 && extra[0] == 0 => {
@@ -1529,6 +1622,10 @@ pub fn encode_l_data(frame: &LDataFrame) -> Result<Vec<u8>, CemiError> {
         | ApplicationService::UserMemoryRead { .. }
         | ApplicationService::UserMemoryResponse { .. }
         | ApplicationService::UserMemoryWrite { .. }
+        | ApplicationService::MemoryExtendedRead { .. }
+        | ApplicationService::MemoryExtendedReadResponse { .. }
+        | ApplicationService::MemoryExtendedWrite { .. }
+        | ApplicationService::MemoryExtendedWriteResponse { .. }
         | ApplicationService::Restart { .. }
         | ApplicationService::AuthorizeRequest { .. }
         | ApplicationService::AuthorizeResponse { .. }
@@ -1572,6 +1669,13 @@ fn encode_management(service: &ApplicationService) -> Result<Option<(u16, Vec<u8
         let extension = ((address >> 16) as u8) & 0x0F;
         let [_, _, high, low] = address.to_be_bytes();
         Ok([(extension << 4) | number, high, low])
+    }
+    fn extended_head(first: u8, address: u32) -> Result<Vec<u8>, CemiError> {
+        if address >= MEMORY_EXTENDED_ADDRESS_LIMIT {
+            return Err(CemiError::MemoryExtendedAddressOutOfRange(address));
+        }
+        let [_, high, middle, low] = address.to_be_bytes();
+        Ok(vec![first, high, middle, low])
     }
     fn property_head(
         object_index: u8,
@@ -1733,6 +1837,40 @@ fn encode_management(service: &ApplicationService) -> Result<Option<(u16, Vec<u8
             let mut payload = user_memory_head(*address, number)?.to_vec();
             payload.extend_from_slice(data);
             (APCI_USER_MEMORY_WRITE, payload)
+        }
+        ApplicationService::MemoryExtendedRead { number, address } => {
+            if *number == 0 || *number > MEMORY_EXTENDED_MAX_OCTETS {
+                return Err(CemiError::MemoryOctetCountOutOfRange {
+                    number: *number as usize,
+                    max: MEMORY_EXTENDED_MAX_OCTETS,
+                });
+            }
+            (APCI_MEMORY_EXTENDED_READ, extended_head(*number, *address)?)
+        }
+        ApplicationService::MemoryExtendedWrite { address, data } => {
+            let number = counted(data, MEMORY_EXTENDED_MAX_OCTETS, false)?;
+            let mut payload = extended_head(number, *address)?;
+            payload.extend_from_slice(data);
+            (APCI_MEMORY_EXTENDED_WRITE, payload)
+        }
+        ApplicationService::MemoryExtendedReadResponse {
+            return_code,
+            address,
+            data,
+        } => {
+            counted(data, MEMORY_EXTENDED_MAX_OCTETS, true)?;
+            let mut payload = extended_head(*return_code, *address)?;
+            payload.extend_from_slice(data);
+            (APCI_MEMORY_EXTENDED_READ_RESPONSE, payload)
+        }
+        ApplicationService::MemoryExtendedWriteResponse {
+            return_code,
+            address,
+            confirmation,
+        } => {
+            let mut payload = extended_head(*return_code, *address)?;
+            payload.extend_from_slice(confirmation);
+            (APCI_MEMORY_EXTENDED_WRITE_RESPONSE, payload)
         }
         ApplicationService::Restart {
             response,
@@ -1916,6 +2054,25 @@ impl ApplicationService {
                 "{} octets at {address:#07x} = {data:02x?}",
                 data.len()
             )),
+            ApplicationService::MemoryExtendedRead { number, address } => {
+                Some(format!("{number} octets at {address:#08x}"))
+            }
+            ApplicationService::MemoryExtendedWrite { address, data } => Some(format!(
+                "{} octets at {address:#08x} = {data:02x?}",
+                data.len()
+            )),
+            ApplicationService::MemoryExtendedReadResponse {
+                return_code,
+                address,
+                data,
+            }
+            | ApplicationService::MemoryExtendedWriteResponse {
+                return_code,
+                address,
+                confirmation: data,
+            } => Some(format!(
+                "rc {return_code:#04x} at {address:#08x} = {data:02x?}"
+            )),
             ApplicationService::Restart {
                 response,
                 restart_type,
@@ -2023,6 +2180,10 @@ fn application_service_variant_name(service: &ApplicationService) -> &'static st
         ApplicationService::UserMemoryRead { .. } => "UserMemoryRead",
         ApplicationService::UserMemoryResponse { .. } => "UserMemoryResponse",
         ApplicationService::UserMemoryWrite { .. } => "UserMemoryWrite",
+        ApplicationService::MemoryExtendedRead { .. } => "MemoryExtendedRead",
+        ApplicationService::MemoryExtendedReadResponse { .. } => "MemoryExtendedReadResponse",
+        ApplicationService::MemoryExtendedWrite { .. } => "MemoryExtendedWrite",
+        ApplicationService::MemoryExtendedWriteResponse { .. } => "MemoryExtendedWriteResponse",
         ApplicationService::Restart { .. } => "Restart",
         ApplicationService::AuthorizeRequest { .. } => "AuthorizeRequest",
         ApplicationService::AuthorizeResponse { .. } => "AuthorizeResponse",

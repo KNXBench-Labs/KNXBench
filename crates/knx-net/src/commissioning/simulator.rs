@@ -46,6 +46,9 @@ use tokio::sync::broadcast;
 use super::ERASE_CODE_CONFIRMED_RESTART;
 use crate::cemi::{
     ApplicationService, Destination, LDataFrame, LDataMessageKind, Tpci, BROADCAST_DESTINATION,
+    MEMORY_EXTENDED_ACCESS_DENIED, MEMORY_EXTENDED_ADDRESS_LIMIT, MEMORY_EXTENDED_ADDRESS_VOID,
+    MEMORY_EXTENDED_ERROR, MEMORY_EXTENDED_LENGTH_EXCEEDS_MAX_APDU_LENGTH,
+    MEMORY_EXTENDED_MAX_OCTETS, MEMORY_EXTENDED_SUCCESS,
 };
 use crate::client::{BusError, TunnelEvent};
 use crate::management::ManagementTransport;
@@ -285,6 +288,11 @@ pub struct SimulatorConfig {
     /// one: it proves that a reader refuses a short answer instead of
     /// comparing or classifying fewer octets than it asked for.
     pub short_memory_answers: bool,
+    /// What a read returns for an octet never written, by every memory
+    /// service. 00h by default, as before this option existed; a physical
+    /// device's erased memory is a property of that device, not of the
+    /// Standard, so this is a test knob and not a claim.
+    pub memory_fill: u8,
     /// Overwrite memory at this address with these octets whenever an object
     /// completes loading (Loading → Loaded), through the property or the
     /// memory-mapped load control alike. Not a documented device behaviour
@@ -732,6 +740,7 @@ impl Default for SimulatorConfig {
             protected_memory: None,
             corrupt_memory_writes: false,
             short_memory_answers: false,
+            memory_fill: 0x00,
             memory_after_load_completed: None,
             experimental_destroy_allocation_memory_on_unload: false,
             programming_mode: false,
@@ -844,6 +853,20 @@ pub enum Seen {
         object_index: u8,
         property_id: u8,
         property_index: u8,
+    },
+    /// An `A_MemoryExtended_Read` (AL §3.4.9.1), with its count as sent.
+    MemoryExtendedRead {
+        /// Where.
+        address: u32,
+        /// How many octets.
+        number: u8,
+    },
+    /// An `A_MemoryExtended_Write` (AL §3.4.9.2), refused or not.
+    MemoryExtendedWrite {
+        /// Where.
+        address: u32,
+        /// The octets.
+        data: Vec<u8>,
     },
     /// Anything else, by name.
     Other(&'static str),
@@ -1481,10 +1504,12 @@ impl SimulatedDevice {
 
     /// Whether anything at all reached the device's memory.
     pub fn memory_was_written(&self) -> bool {
-        self.lock()
-            .seen
-            .iter()
-            .any(|entry| matches!(entry, Seen::MemoryWrite { .. }))
+        self.lock().seen.iter().any(|entry| {
+            matches!(
+                entry,
+                Seen::MemoryWrite { .. } | Seen::MemoryExtendedWrite { .. }
+            )
+        })
     }
 
     /// How many `A_Authorize_Request` frames arrived.
@@ -2515,6 +2540,18 @@ impl SimulatedDevice {
                 property_id: *property_id,
                 property_index: *property_index,
             },
+            ApplicationService::MemoryExtendedRead { number, address } => {
+                Seen::MemoryExtendedRead {
+                    address: *address,
+                    number: *number,
+                }
+            }
+            ApplicationService::MemoryExtendedWrite { address, data } => {
+                Seen::MemoryExtendedWrite {
+                    address: *address,
+                    data: data.clone(),
+                }
+            }
             ApplicationService::NoApplicationPdu => return,
             other => Seen::Other(other.variant_name()),
         };
@@ -2746,6 +2783,37 @@ impl SimulatedDevice {
                         data: read_back,
                     });
                 }
+            }
+            // AL §3.4.9.1: a read answers with a Return Code, the request's
+            // address and, only on `E_SUCCESS`, the octets (Figure 68).
+            ApplicationService::MemoryExtendedRead { number, address } => {
+                let return_code = self.memory_extended_refusal(address, number);
+                let data = match return_code {
+                    MEMORY_EXTENDED_SUCCESS => self.memory_read(address, number),
+                    _ => Vec::new(),
+                };
+                self.emit_answer(ApplicationService::MemoryExtendedReadResponse {
+                    return_code,
+                    address,
+                    data,
+                });
+            }
+            // AL §3.4.9.2: a confirmed service whose answer does not depend
+            // on Verify Mode; `E_SUCCESS` carries no confirmation data.
+            ApplicationService::MemoryExtendedWrite { address, data } => {
+                let number = u8::try_from(data.len()).unwrap_or(u8::MAX);
+                let mut return_code = self.memory_extended_refusal(address, number);
+                if return_code == MEMORY_EXTENDED_SUCCESS && !self.may_write() {
+                    return_code = MEMORY_EXTENDED_ACCESS_DENIED;
+                }
+                if return_code == MEMORY_EXTENDED_SUCCESS {
+                    let _ = self.memory_write(address, &data);
+                }
+                self.emit_answer(ApplicationService::MemoryExtendedWriteResponse {
+                    return_code,
+                    address,
+                    confirmation: Vec::new(),
+                });
             }
             // MP §3.7.1.1.1, p. 80: *"To perform a Basic Restart the
             // Management Server shall - switch off Programming Mode"*. Still
@@ -3067,8 +3135,43 @@ impl SimulatedDevice {
             number
         };
         (0..u32::from(answered))
-            .map(|offset| state.memory.get(&(address + offset)).copied().unwrap_or(0))
+            .map(|offset| {
+                let octet = state.memory.get(&(address + offset)).copied();
+                octet.unwrap_or(self.config.memory_fill)
+            })
             .collect()
+    }
+
+    /// The `A_MemoryExtended_*` Return Code (AL §3.4.9.1.1 Table 3,
+    /// §3.4.9.2.1 Table 4) that refuses `number` octets at `address`, or
+    /// `E_SUCCESS`. The tables name the codes but not which applies to a
+    /// count of zero, so that one is the generic `E_ERROR`.
+    fn memory_extended_refusal(&self, address: u32, number: u8) -> u8 {
+        // §3.4.9.1 Error handling and Tables 3/4: frame-capability refusals.
+        let apdu_limit = self
+            .config
+            .max_apdu_length
+            .map_or(u16::from(MEMORY_EXTENDED_MAX_OCTETS), |length| {
+                length.saturating_sub(4)
+            });
+        if number == 0 {
+            return MEMORY_EXTENDED_ERROR;
+        }
+        if number > MEMORY_EXTENDED_MAX_OCTETS || u16::from(number) > apdu_limit {
+            return MEMORY_EXTENDED_LENGTH_EXCEEDS_MAX_APDU_LENGTH;
+        }
+        // Validate before addition, including calls through the typed test transport.
+        if address >= MEMORY_EXTENDED_ADDRESS_LIMIT
+            || u32::from(number) > MEMORY_EXTENDED_ADDRESS_LIMIT - address
+        {
+            return MEMORY_EXTENDED_ADDRESS_VOID;
+        }
+        let end = address + u32::from(number);
+        if (address..end).any(|octet| self.is_protected(octet)) {
+            MEMORY_EXTENDED_ACCESS_DENIED
+        } else {
+            MEMORY_EXTENDED_SUCCESS
+        }
     }
 
     fn memory_write(&self, address: u32, data: &[u8]) -> Option<Vec<u8>> {
@@ -3146,6 +3249,9 @@ impl Default for SimulatedDevice {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod memory_extended_tests;
 
 impl ManagementTransport for SimulatedDevice {
     fn assigned_address(&self) -> IndividualAddress {

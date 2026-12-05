@@ -12,7 +12,7 @@ use tokio::time::timeout;
 
 use super::*;
 use crate::cemi::{ApplicationService, Destination};
-use crate::commissioning::simulator::Seen;
+use crate::commissioning::simulator::{Seen, SimulatorConfig};
 use crate::core::dib::{decode_device_info, decode_service_families, SERVICE_FAMILY_TUNNELLING};
 use crate::core::services::{
     decode_connect_response, decode_connectionstate_response, decode_disconnect_response,
@@ -41,12 +41,19 @@ async fn start_with(properties: BTreeMap<(u16, u8, u8), Vec<u8>>) -> Harness {
 }
 
 async fn start_configured(configure: impl FnOnce(&mut GatewayConfig)) -> Harness {
+    start_device(SimulatedDevice::new(), configure).await
+}
+
+async fn start_device(
+    device: SimulatedDevice,
+    configure: impl FnOnce(&mut GatewayConfig),
+) -> Harness {
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let gateway = socket.local_addr().unwrap();
     let SocketAddr::V4(advertised) = gateway else {
         unreachable!("bound to an IPv4 address")
     };
-    let device = Arc::new(SimulatedDevice::new());
+    let device = Arc::new(device);
     let from_tool = Arc::new(AtomicUsize::new(0));
     let undecodable = Arc::new(Mutex::new(Vec::new()));
     let (counter, bad) = (from_tool.clone(), undecodable.clone());
@@ -775,4 +782,169 @@ async fn a_huge_heartbeat_timeout_never_expires_and_never_panics() {
     let mut tool = Tool::new(&harness, "127.0.0.1:0").await;
     assert_eq!(tool.connect().await, E_NO_ERROR);
     assert_eq!(heartbeat(&tool, tool.channel).await, E_NO_ERROR);
+}
+
+/// Sends one connectionless request and returns the device's answer after the `.con`.
+async fn ask(tool: &mut Tool, harness: &Harness, service: ApplicationService) -> LDataFrame {
+    let frame = request(harness, Tpci::UnnumberedData, service);
+    let mut expected = encode_l_data(&frame).unwrap();
+    expected[0] = crate::cemi::L_DATA_CON;
+    expected[4..6].copy_from_slice(&harness.device.assigned_address().raw().to_be_bytes());
+    assert_eq!(tool.request(&frame).await, E_NO_ERROR);
+    let cemi = tool.next_cemi().await.expect("the request confirmation");
+    assert_eq!(cemi, expected, "confirmation preserves the request payload");
+    let confirmation = decode_l_data(&cemi).unwrap();
+    assert_eq!(
+        confirmation.kind,
+        LDataMessageKind::Confirmation { error: false }
+    );
+    tool.next_frame().await.expect("the device answer")
+}
+
+#[tokio::test]
+async fn memory_extended_confirmation_preserves_additional_info_and_zero_count_payload() {
+    let harness = start().await;
+    let mut tool = Tool::new(&harness, "127.0.0.1:0").await;
+    assert_eq!(tool.connect().await, E_NO_ERROR);
+    for apci in [0x1FD, 0x1FB] {
+        let frame = request(
+            &harness,
+            Tpci::UnnumberedData,
+            ApplicationService::Other {
+                apci,
+                data: vec![0, 0x01, 0, 0],
+            },
+        );
+        let mut cemi = encode_l_data(&frame).unwrap();
+        // A manufacturer-specific additional-info block shifts the fixed header.
+        cemi[1] = 3;
+        cemi.splice(2..2, [0xFE, 1, 0xA5]);
+        cemi[5] |= 0x01; // a request's reserved C bit must not become a negative .con
+        let parsed = decode_l_data(&cemi).unwrap();
+        assert!(
+            encode_l_data(&parsed).is_err(),
+            "outgoing admission stays strict"
+        );
+        tool.send_cemi(&cemi).await;
+        let (service, body) = tool.receive().await.expect("the tunnelling ACK");
+        assert_eq!(service, TUNNELLING_ACK);
+        assert_eq!(decode_tunnelling_ack(&body).unwrap().status, E_NO_ERROR);
+        tool.sequence = tool.sequence.wrapping_add(1);
+        cemi[0] = crate::cemi::L_DATA_CON;
+        cemi[5] &= !0x01;
+        cemi[7..9].copy_from_slice(&harness.device.assigned_address().raw().to_be_bytes());
+        let confirmation = tool
+            .next_cemi()
+            .await
+            .expect("the confirmation before the reply");
+        assert_eq!(confirmation, cemi);
+        assert_eq!(
+            decode_l_data(&confirmation).unwrap().kind,
+            LDataMessageKind::Confirmation { error: false }
+        );
+        assert_eq!(
+            tool.next_frame().await.unwrap().kind,
+            LDataMessageKind::Indication
+        );
+    }
+}
+
+#[tokio::test]
+async fn extended_memory_writes_and_reads_cross_the_socket_as_encoded_frames() {
+    let device = SimulatedDevice::with_config(SimulatorConfig {
+        memory_fill: 0xFF,
+        max_apdu_length: Some(254),
+        ..SimulatorConfig::default()
+    });
+    let harness = start_device(device, |_| {}).await;
+    let mut tool = Tool::new(&harness, "127.0.0.1:0").await;
+    assert_eq!(tool.connect().await, E_NO_ERROR);
+
+    let data: Vec<u8> = (0..248).collect();
+    let answer = ask(
+        &mut tool,
+        &harness,
+        ApplicationService::MemoryExtendedWrite {
+            address: 0x01_0000,
+            data: data.clone(),
+        },
+    )
+    .await;
+    assert_eq!(answer.source, harness.device.address());
+    assert_eq!(
+        answer.service,
+        ApplicationService::MemoryExtendedWriteResponse {
+            return_code: 0x00,
+            address: 0x01_0000,
+            confirmation: vec![],
+        }
+    );
+
+    let answer = ask(
+        &mut tool,
+        &harness,
+        ApplicationService::MemoryExtendedRead {
+            number: 250,
+            address: 0x01_0000,
+        },
+    )
+    .await;
+    let mut expected = data;
+    expected.extend([0xFF, 0xFF]);
+    assert_eq!(
+        answer.service,
+        ApplicationService::MemoryExtendedReadResponse {
+            return_code: 0x00,
+            address: 0x01_0000,
+            data: expected,
+        }
+    );
+
+    let answer = ask(
+        &mut tool,
+        &harness,
+        ApplicationService::MemoryExtendedRead {
+            number: 2,
+            address: 0xFF_FFFF,
+        },
+    )
+    .await;
+    assert_eq!(
+        answer.service,
+        ApplicationService::MemoryExtendedReadResponse {
+            return_code: 0xFD,
+            address: 0xFF_FFFF,
+            data: vec![],
+        }
+    );
+    // A raw zero-count request exercises device refusal, not encoder admission.
+    for (apci, data, write, code) in [
+        (0x1FD, vec![0, 0x01, 0, 0], false, 0xFF),
+        (0x1FB, vec![0, 0x01, 0, 0], true, 0xFF),
+        (0x1FB, vec![2, 0xFF, 0xFF, 0xFF, 1, 2], true, 0xFD),
+    ] {
+        let address = if code == 0xFD { 0xFF_FFFF } else { 0x01_0000 };
+        let answer = ask(
+            &mut tool,
+            &harness,
+            ApplicationService::Other { apci, data },
+        )
+        .await;
+        let expected = if write {
+            ApplicationService::MemoryExtendedWriteResponse {
+                return_code: code,
+                address,
+                confirmation: vec![],
+            }
+        } else {
+            ApplicationService::MemoryExtendedReadResponse {
+                return_code: code,
+                address,
+                data: vec![],
+            }
+        };
+        assert_eq!(answer.service, expected);
+    }
+    assert_eq!(harness.device.memory(0x01_0000, 2), vec![Some(0), Some(1)]);
+    assert!(harness.undecodable.lock().unwrap().is_empty());
 }

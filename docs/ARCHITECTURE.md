@@ -293,7 +293,8 @@ Simulator limitations, kept on purpose:
 
 A test double: it is not bus access, it proves nothing about real devices, and it
 changes no admission. The `simulator_gateway` example wires it to a configurable
-device identity.
+device identity. Its [extended-memory services and fill-byte option](research/2026-12-05-simulator-extended-memory.md)
+are simulator-only, verified by unit and UDP loopback tests, not by bus access.
 
 ## Offline System-2 source images (15 October 2026 source)
 

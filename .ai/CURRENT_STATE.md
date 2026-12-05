@@ -16,9 +16,9 @@
 ## Stored device-profile consumer (PAUSED; owner WebUI profile integration; observed 2026-11-30 08:41)
 - The stored-profile export is merged. Owner boundary: pause BEFORE the offline firmware-simulator consumer; it has not started and needs explicit owner Go.
 - No device, bus, USB, VM, flash or physical-download authority; concurrent writer/path-swap races remain unproven. Evidence `<profile-scratch>/smartsensor-e2e-20261122/`.
-## PRG-01 (PARKED at evidence wall; N1–N14 on origin/main; observed 2026-12-05)
-- Docs-only plan delivered 2026-12-05: DownloadInvisibleParameters investigation matrix, counter-probes and test plan (`docs/research/2026-12-04-prg01-download-invisible-investigation-plan.md`), owner decisions Q1–Q12 recorded. Independently reviewed APPROVE. No experiment, VM, bus or implementation authorized; original payloads still unverified.
-- All four open axes (run-state N4, parameter policies N5, mutation effects N6, recovery N14) end at the evidence wall recorded in `docs/open-work/PRG-01-programming-gaps.md`. Simulator/loopback only; KNX-compatible, hardware-untested.
-- Next step needs owner evidence (primary-source rules or authorised device observation) or a decision; no further increment authorised.
+## PRG-01 (ACTIVE; bounded simulator prerequisite; observed 2026-12-05 10:45)
+- Owner authorised bounded ETS differential observation against KNXBench's own simulator, then an Extended-Memory codec/simulator package with configurable memory fill, tests, independent review and package gate. Investigation plan: `docs/research/2026-12-04-prg01-download-invisible-investigation-plan.md`; original payloads and parameter-policy conclusions remain unverified.
+- Candidate `feat/sim-memory-extended` is uncommitted on `28d2aa267`. Independent review found a dropped cEMI confirmation for zero-count requests; correction preserves received wire bytes, with focused tests passing and independent re-review pending. Previous package gate was interrupted, not green (`target/package-gates/1796463032203970486/receipt.json`); no commit, merge or verified artifact yet.
+- Next: resolve review findings, finish source-bound gate, build/exercise simulator and deliver this prerequisite. No real bus/hardware, release or deployment authority. N4/N5/N6/N14 remain open; simulator evidence cannot establish physical retention or full compatibility. Preserve foreign tracks and private evidence.
 ## Retained boundaries (STANDING; observed 2026-11-30 08:41)
 - Long-standing STANDING acceptance/reference sections and finished tracks live in `.ai/archive/` per `.ai/archive/README.md`; root intentionally stale/dirty, foreign tracks preserved, private bytes stay private.

@@ -9,6 +9,7 @@ including the delivered WP-37 and WP-49, are in the
 
 | ID | Task | Status | Details |
 | --- | --- | --- | --- |
+| WP-56 | Home Assistant: export of group addresses, names and DPTs, plus a possible add-on (#156) | Planned: research note first (what Home Assistant and xknx accept); no code yet | [WP-56](open-work/WP-56-home-assistant-export.md) |
 | WP-53 | KNX USB HID transport (research only) | Open, evidence-gated: primary-source research only; no code and no support claim. No HID adapter is available. | [WP-53](open-work/WP-53-knx-usb-hid-transport.md) |
 | WP-55 | Download_Flag octet clear time | Parked, hardware-gated (owner decision 1 December 2026): read-only observation only; nothing is built until the owner names device and operation. S2-05 closed software-side; limits in [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md#catalogue-system2-download-limits). | [WP-55](open-work/WP-55-download-flag-clear-time.md) |
 | WP-54 | FT1.2 serial transport (research only) | Open, evidence-gated: primary-source research only; no code and no support claim. | [WP-54](open-work/WP-54-ft12-serial-transport.md) |
@@ -24,7 +25,7 @@ including the delivered WP-37 and WP-49, are in the
 | WP-09 | Offline image evidence gates | Evidence-gated; clean-room observation admitted 8 Nov (OWN-01) | [WP-09](open-work/WP-09-offline-image-evidence.md) |
 | WP-10 | Import and model evidence (incl. issue #7) | Input-gated; IMPORT-02 first real run 8 Nov (own fictional ETS6 export set, schema 23); MODEL-05 explicitly deferred | [WP-10](open-work/WP-10-import-and-model-evidence.md) |
 | WP-11 | Native Linux acceptance | In progress: Slice 1 (binding 2026-12-01, Q1–Q15) retracted 2026-12-02 — published 9-cell/Q12/pure-`wtype` claims withdrawn (no executable result files); parent-verified re-check measured 0/9 cells, Q12 untested; only a narrow single-cell Notes probe is measured (no physical-key attribution). Slice 1 unverified/blocked pending a fresh 9-cell + focus run; Slice 2 withdrawn and blocked. Slices 3–6 pending. Orca, Firefox and the newer-Mesa AppImage stay untested boundaries. | [WP-11](open-work/WP-11-native-linux-acceptance.md) |
-| WP-12 | Field evidence and owner acceptance (incl. issue #22) | Blocked: consent; owner 29 Nov (Q8): no consent now, stays Blocked | [WP-12](open-work/WP-12-field-evidence-and-owner-acceptance.md) |
+| WP-12 | Field evidence and owner acceptance (incl. issue #22) | Open: tester-owned, writable hardware is welcome (owner 8 Dec); the maintainer's own installation stays consent-gated (Q8) | [WP-12](open-work/WP-12-field-evidence-and-owner-acceptance.md) |
 | WP-14 | Complete offline family outcomes (System 1/B/300) | Evidence-gated; clean-room observation admitted 8 Nov (OWN-01) | [WP-14](open-work/WP-14-offline-family-outcomes.md) |
 | REL-01 | Beta exit criteria: what has to hold before KNXBench leaves alpha | Paused until explicit owner release: 19 criteria accepted (ADR-0178, amended by ADR-0193); Must cells not met. | [REL-01](open-work/REL-01-beta-exit-criteria.md) |
 | GATE-01 | Test-gate speed and stability follow-ups | Parked until release preparation (owner 29 Nov, Q9: first beta-preparation package). The scheduler and three historical timeouts are unresolved. | [GATE-01](open-work/GATE-01-test-gate-follow-ups.md) |

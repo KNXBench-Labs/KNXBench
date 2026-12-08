@@ -18,7 +18,7 @@ Beta start or a deployment. REL-01/Beta stays paused until explicit owner releas
 | Q5 | B-18 Docker channel | Prerelease channel `next`; `latest` follows only the newest verified Stable from the first Stable on; during Beta the Alpha rule applies. No workflow change made. | New owner decision |
 | Q6 | Docker signing | Design of 27 October accepted; implementation only at Stable preparation. No keys, logins or publication now. | Stable preparation starts |
 | Q7 | Website / Evolution Story privacy | A review copy is prepared as its own package; Should, no Beta blocker. No publication approval. | Review copy exists and is reviewed |
-| Q8 | WP-12 / KL-186 consent | No consent now; WP-12 stays Blocked; B-08 is handled via Q4. | New named consent (device + operation) |
+| Q8 | WP-12 / KL-186 consent | No consent now for the maintainer's own installation (B-08 via Q4). **Amended 8 Dec:** WP-12 is open for tester-owned writable hardware, taken in by report or offer. | New named consent (device + operation) |
 | Q9 | GATE-01 | Stays parked; first package of Beta preparation (B-16: two green `--full` runs). | Owner releases Beta preparation |
 | Q10 | LS-02 Reko | Owner approves finishing branch `work/reko-catalogue-20261115` and merging to main (review + package gate). Release and deployment stay separate approvals. Repo check on 29 November: `c079ec8d6` (merged from that branch) is already an ancestor of main and no branch remains on the remote. Owner confirmed the same day that the catalogue is implemented and works: closed, nothing open; see [LS-02](LS-02-online-catalogue.md). | Release or deployment is requested |
 
@@ -384,3 +384,14 @@ from this reconciliation.
 [parked-work triage](../status/2026-10-12-parked-work-triage.md) ·
 [ledger](../status/LEDGER.md) ·
 [history](../history/OPEN_WORK_2026-10-25.md#3-deferred-by-a-recorded-user-decision)
+
+## Decision recorded — 8 December 2026
+
+- **WP-12 reopens for tester-owned hardware.** New, writable devices that a
+  tester owns and does not have installed are welcome, offered beforehand or
+  reported afterwards with the exact device and operation. The tester's own
+  consent covers their hardware; the maintainer's own installation stays
+  behind the earlier rule (no further consents; new named device and operation
+  only). Read-only first, no vendor contact.
+- **Home Assistant export is a good idea** and is recorded as
+  [WP-56](WP-56-home-assistant-export.md) (issue #156): research note first.

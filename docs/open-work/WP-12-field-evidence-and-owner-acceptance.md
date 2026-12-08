@@ -1,9 +1,10 @@
 # WP-12 — Field evidence and owner acceptance (incl. issue #22)
 
-**Status:** Blocked: consent — **owner decision 20 November 2026 (third round):
-no further consents will be granted**; reopens only on a new, specifically
-named consent (device + operation). Re-confirmed 29 November 2026 (round 1, Q8): no consent now; B-08 is handled through the declared family list (Q4). Listed in [OPEN_WORK](../OPEN_WORK.md);
-per-ID status of record is the [ledger](../status/LEDGER.md).
+**Status:** Open: external field evidence — **owner decision 8 December 2026:**
+WP-12 is reopened for tester-owned hardware. The earlier owner-consent block
+(20 and 29 November 2026, Q8) covers the maintainer's own installation and is
+unchanged. Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is
+the [ledger](../status/LEDGER.md).
 
 ## Task
 
@@ -27,8 +28,18 @@ Separate cases, not one generic hardware test:
 
 ## Prerequisite
 
-Operation-specific owner consent naming device and operation, or outside
-input. No vendor or KNX Association contact.
+- **Tester-owned hardware is welcome.** Any new device that is writable and
+  not installed anywhere can be taken in: a tester offers it, or reports it
+  after the fact, with the exact device (manufacturer, article number,
+  firmware/application version), the KNXBench build and what was run.
+  Read-only runs (`knx device diagnostics … --confirm-read`) come first.
+- Writes happen only on the tester's own table hardware, and only for the
+  device and operation the tester names and consents to. Reports come through
+  the *Device support report*, *Download report* and *Debug report* flows;
+  synthetic projects only.
+- Devices of the maintainer's own installation stay behind an operation-specific
+  owner consent naming device and operation.
+- No vendor or KNX Association contact.
 
 ## Done when (per case)
 

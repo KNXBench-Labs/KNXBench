@@ -84,7 +84,10 @@ needs its own primary source or authorised observation.
 ### Blocked or later items
 
 - [WP-12](open-work/WP-12-field-evidence-and-owner-acceptance.md) — field
-  evidence and owner acceptance. Blocked: no consent (owner, 29 November, Q8).
+  evidence and owner acceptance. Open for tester-owned writable hardware
+  (owner, 8 December); the maintainer's own installation stays consent-gated.
+- [WP-56](open-work/WP-56-home-assistant-export.md) — Home Assistant export
+  (#156). Planned: research note first, no code.
 - [WP-42](open-work/WP-42-device-configuration-modules.md) — pixel-accurate
   device preview (owner Q15). Downloading a configuration to a device needs
   its own qualification and authorisation and is not planned.

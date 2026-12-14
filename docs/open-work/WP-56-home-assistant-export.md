@@ -4,6 +4,8 @@ Source: GitHub issue #156 (8 December 2026); owner accepted the idea on
 8 December 2026.
 Status: Planned: research note first; no code, no ADR yet.
 
+[Research note](../research/2026-12-14-home-assistant-knx-export.md) recorded; exporter scope undecided.
+
 ## Task
 
 Let KNXBench hand group addresses, names and DPTs to Home Assistant.

@@ -2,7 +2,7 @@
 
 Source: GitHub issue #156 (8 December 2026); owner accepted the idea on
 8 December 2026.
-Status: Planned: research note first; no code, no ADR yet.
+Status: Scope decided in [ADR-0194](../adr/0194-home-assistant-export-scope.md) (YAML entity snippets first, allowlisted DPT mapping); no code yet.
 
 [Research note](../research/2026-12-14-home-assistant-knx-export.md) recorded; exporter scope undecided.
 

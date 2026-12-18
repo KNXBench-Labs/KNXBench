@@ -36,7 +36,9 @@ The two owner-named cells of the 4 December matrix were observed against
 KNXBench's own simulator (ETS 6.4.1, independent cells I-N `None` and I-B
 `Background`); the
 [record](../research/2026-12-17-prg01-invisible-parameter-differential-observations.md)
-has the targets, transfers and hashes. In both cells the hidden parameter's
+has the targets, transfers and hashes; it was independently reviewed docs-only:
+[diff observations review](../research/2026-12-18-prg01-diff-observations-review.md)
+(APPROVE WITH COMMENTS). In both cells the hidden parameter's
 slot stayed in the written image and received the template byte T instead of
 the stored current value C, the project export kept C, and a repeat download
 was byte-identical. This supports only "ETS does not transfer hidden C" for

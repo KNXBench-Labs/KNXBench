@@ -13,6 +13,8 @@ use std::sync::atomic::Ordering as O;
 const START_TCP: &str = "/api/device-download/batch/start/tcp";
 
 type Selections = Arc<std::sync::Mutex<Vec<TunnelTransport>>>;
+type DialFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + 'a>>;
 
 /// The batch connector, additionally recording which transport each connect
 /// asked for. A TCP ask is served like the legacy connect (a UDP tunnel), so
@@ -24,11 +26,7 @@ struct RecordingConnector {
 }
 
 impl GatewayConnector for RecordingConnector {
-    fn connect_tunnel(
-        &self,
-        gateway: SocketAddrV4,
-    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + '_>>
-    {
+    fn connect_tunnel(&self, gateway: SocketAddrV4) -> DialFuture<'_> {
         self.selections.lock().unwrap().push(TunnelTransport::Udp);
         self.dial(gateway, TunnelTransport::Udp)
     }
@@ -37,8 +35,7 @@ impl GatewayConnector for RecordingConnector {
         &self,
         gateway: SocketAddrV4,
         transport: TunnelTransport,
-    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + '_>>
-    {
+    ) -> DialFuture<'_> {
         self.selections.lock().unwrap().push(transport);
         self.dial(gateway, transport)
     }
@@ -55,12 +52,7 @@ impl RecordingConnector {
     /// The one connect body, serving a TCP ask with a tunnel that reports
     /// TCP, so the batch run itself is unchanged; only the request is
     /// observed.
-    fn dial(
-        &self,
-        _gateway: SocketAddrV4,
-        transport: TunnelTransport,
-    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + '_>>
-    {
+    fn dial(&self, _gateway: SocketAddrV4, transport: TunnelTransport) -> DialFuture<'_> {
         self.calls.fetch_add(1, O::SeqCst);
         let next = self.plan.lock().unwrap().pop_front().unwrap_or_default();
         Box::pin(async move {

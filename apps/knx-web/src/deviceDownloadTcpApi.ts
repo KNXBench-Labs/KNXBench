@@ -1,4 +1,4 @@
-/** Strict explicit-TCP single and batch download starts and their `connection` metadata admission. */
+/** Strict explicit-TCP single and batch download starts with connection metadata checks. */
 import { noteRefusal } from "./api";
 import { validTcpConnection, type TcpConnectionFacts } from "./tcpConnectionFacts";
 

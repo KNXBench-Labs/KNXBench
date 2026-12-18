@@ -207,6 +207,17 @@ fn launch_facts(skipped: u64) -> Value {
         "assignedAddress":"1.1.250","skippedFramesBeforeDisconnect":skipped})
 }
 
+fn capture(name: &str, status: StatusCode, value: &Value) {
+    // Producer-to-browser contract: the Web fixture replays these exact bodies when asked.
+    if let Some(dir) = std::env::var_os("KNX_DEVICE_DOWNLOAD_HTTP_CAPTURE_DIR") {
+        std::fs::write(
+            std::path::Path::new(&dir).join(format!("{name}.json")),
+            json!({"status":status.as_u16(),"body":value}).to_string(),
+        )
+        .unwrap();
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires the gitignored OriginalData/ corpus (product file and the saved K3 project); run with --ignored"]
 async fn tcp_start_succeeds_over_one_tcp_tunnel_and_answers_the_launch_facts_while_status_carries_the_disconnect_sample() {
@@ -224,6 +235,7 @@ async fn tcp_start_succeeds_over_one_tcp_tunnel_and_answers_the_launch_facts_whi
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["downloadId"], shown["planId"], "{body}");
     assert_eq!(body["connection"], launch_facts(0), "{body}");
+    capture("start-ok", status, &body);
     let wire = worker.join().unwrap();
     peer::no_retry(&trap);
     assert!(
@@ -236,6 +248,7 @@ async fn tcp_start_succeeds_over_one_tcp_tunnel_and_answers_the_launch_facts_whi
     // The status view carries the disconnect-time sample: all four facts,
     // and a clean run skipped no frames by the time it disconnected.
     let view = status_view(&h).await;
+    capture("status-disconnect", StatusCode::OK, &view);
     assert_eq!(view["status"]["state"], "finished", "{view}");
     assert_eq!(view["connection"], launch_facts(0), "{view}");
     assert!(h.device.memory_was_written(), "the download really wrote");
@@ -262,11 +275,13 @@ async fn tcp_start_answers_skipped_zero_and_the_status_view_carries_the_disconne
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["downloadId"], shown["planId"], "{body}");
     assert_eq!(body["connection"], launch_facts(0), "{body}");
+    capture("start-ok", status, &body);
     worker.join().unwrap();
     peer::no_retry(&trap);
     let end = join_worker(&h).await;
     assert_eq!(end["state"], "finished", "{end}");
     let view = status_view(&h).await;
+    capture("status-disconnect", StatusCode::OK, &view);
     assert_eq!(view["status"]["state"], "finished", "{view}");
     assert_eq!(view["connection"], launch_facts(2), "{view}");
 }
@@ -328,6 +343,7 @@ async fn refused_tcp_connect_answers_legacy_error_fields_plus_unopened_facts() {
     assert!(body.get("kind").is_some(), "{body}");
     // ... and the facts say unavailable, not zero.
     assert_eq!(body["connection"], UNOPENED(), "{body}");
+    capture("start-connect-failure", status, &body);
     // Exactly one TCP attempt: no UDP retry, no reconnect.
     assert_eq!(
         *selections.lock().unwrap(),
@@ -363,6 +379,7 @@ async fn stale_binding_is_refused_409_before_any_connect() {
             "{answer}"
         );
         assert!(answer.get("connection").is_none(), "no I/O, no facts: {answer}");
+        capture("start-refused-preconnect", status, &answer);
     }
     assert!(
         selections.lock().unwrap().is_empty(),
@@ -447,6 +464,7 @@ async fn legacy_start_success_answer_has_no_connection_key() {
     assert_eq!(end["state"], "finished", "{end}");
     // The legacy UDP status view never gains the `connection` key.
     let view = status_view(&h).await;
+    capture("status-udp", StatusCode::OK, &view);
     assert_eq!(view["status"]["state"], "finished", "{view}");
     assert!(
         view.get("connection").is_none(),
@@ -469,6 +487,7 @@ async fn stop_in_progress_refuses_a_tcp_start_before_any_connect() {
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(body["kind"], "serverStopping", "{body}");
+    capture("start-refused-preconnect", status, &body);
     // The pre-connect gate carries no `connection` facts, like the legacy one.
     assert!(body.get("connection").is_none(), "no facts before any connect: {body}");
     // The refusing connector saw zero connects, and nothing reached the device.

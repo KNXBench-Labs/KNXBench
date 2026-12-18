@@ -1,6 +1,6 @@
 # WP-54 — FT1.2 serial transport (research only)
 
-Origin: owner decision 30 November 2026 (WP-26 remainder). Status: open, evidence-gated. **Research only: no code and no support claim until the owner gives a Go.**
+Origin: owner decision 30 November 2026 (WP-26 remainder). Status: research exit satisfied by [2026-12-18-ft12-findings.md](../research/2026-12-18-ft12-findings.md) (verified facts plus what needs hardware); awaiting owner Go for an implementation WP. UI still shows FT1.2 as unsupported. **Research only: no code and no support claim until the owner gives a Go.**
 
 ## Question
 

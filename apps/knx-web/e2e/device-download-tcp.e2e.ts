@@ -83,7 +83,9 @@ async function open(page: Page, language: "en" | "de", mode: Mode) {
   const m = language === "en" ? en : de;
   const state = { mode, requests: [] as Call[], unexpected: [] as string[] };
   let projectOpen = false;
-  await page.route(/^(?!http:\/\/127\.0\.0\.1:4833).+/, (route) => {
+  // Only the served app origin may be reached; its port differs per lane config.
+  const origin = new URL(test.info().project.use.baseURL ?? "http://127.0.0.1:4173").origin;
+  await page.route((url) => url.origin !== origin, (route) => {
     state.unexpected.push(route.request().url());
     return route.abort();
   });

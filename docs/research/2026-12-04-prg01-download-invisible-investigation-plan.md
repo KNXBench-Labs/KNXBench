@@ -6,6 +6,12 @@ experiment executed, implementation authorised or new software/hardware acceptan
 Successor to the [21 November N5 inventory](2026-11-21-prg01-n5-remaining-parameter-policy-evidence.md).
 Binding [scope contract](../contracts/prg01-remaining-parameter-policy-scope.md).
 
+Dated successor — 17 December 2026: cells I-N and I-B were observed against
+the simulator; see the
+[observation record](2026-12-17-prg01-invisible-parameter-differential-observations.md).
+The matrix and runbook here remain the protocol; `DefaultValue`, absent and
+the physical axis are not covered by that record.
+
 ## Confirmed owner decisions and delivery boundary
 
 The owner confirmed Q1–Q12 on 4 December, including the corrected Q4. These are

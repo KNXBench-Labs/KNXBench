@@ -2,7 +2,7 @@
 
 **Release:** the delivered parts of this package ship in Alpha 23 ([release notes](../releases/alpha23.md)).
 
-**Status:** In progress; 4 December planning continuation at the N5 evidence wall. Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is the [ledger](../status/LEDGER.md).
+**Status:** In progress; 17 December N5 simulator observation recorded for cells I-N and I-B, `DefaultValue`/absent and the physical axis remain open. Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is the [ledger](../status/LEDGER.md).
 
 **Owner:** programming-correctness track; see the restart snapshot
 [`.ai/CURRENT_STATE.md`](../../.ai/CURRENT_STATE.md) before touching shared
@@ -27,6 +27,22 @@ comparator. General source searches are not repeated. The package is documentati
 for independent review/coordinator gate, not authority to execute experiments,
 start a VM, touch hardware/bus or implement rules. Transfer omission and physical
 retention remain separate proof axes; N4/N5/N6/N14 remain open.
+
+### N5 simulator observation — 17 December 2026
+
+The 4 December N5 matrix/runbook package was independently reviewed docs-only:
+[N5 review](../research/2026-12-18-prg01-n5-review.md) (APPROVE WITH COMMENTS).
+The two owner-named cells of the 4 December matrix were observed against
+KNXBench's own simulator (ETS 6.4.1, independent cells I-N `None` and I-B
+`Background`); the
+[record](../research/2026-12-17-prg01-invisible-parameter-differential-observations.md)
+has the targets, transfers and hashes. In both cells the hidden parameter's
+slot stayed in the written image and received the template byte T instead of
+the stored current value C, the project export kept C, and a repeat download
+was byte-identical. This supports only "ETS does not transfer hidden C" for
+these programs and placements (not "omits the address"); `DefaultValue`,
+absent, other placements and the physical axis remain open, and no KNXBench
+behaviour change or implementation approval follows.
 
 ## Software-accepted bounded increment — descriptor-qualified exact 0700 property state
 

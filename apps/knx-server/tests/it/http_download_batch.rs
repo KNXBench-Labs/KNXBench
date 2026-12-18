@@ -79,7 +79,12 @@ impl Program {
 }
 
 /// Flags with the given parts pending; the medium configuration loaded.
-pub(crate) fn flags(address: bool, application: bool, parameters: bool, tables: bool) -> CommissioningState {
+pub(crate) fn flags(
+    address: bool,
+    application: bool,
+    parameters: bool,
+    tables: bool,
+) -> CommissioningState {
     CommissioningState {
         individual_address_loaded: !address,
         application_program_loaded: !application,
@@ -337,7 +342,11 @@ impl Harness {
         self.device_with(address, SimulatorConfig::default())
     }
 
-    pub(crate) fn device_with(&self, address: &str, config: SimulatorConfig) -> Arc<SimulatedDevice> {
+    pub(crate) fn device_with(
+        &self,
+        address: &str,
+        config: SimulatorConfig,
+    ) -> Arc<SimulatedDevice> {
         let device = simulated(address, &self.plan, config);
         self.queue(Connect {
             device: Some(Arc::clone(&device)),

@@ -202,31 +202,34 @@ async fn one_device(
         Err(error) => {
             // A TCP connect failure is the device's ordinary failure, with
             // all-null facts rather than an omitted one.
-            let connection =
-                (transport == crate::device_download_batch::BatchTransport::Tcp)
-                    .then(crate::device_compare_routes::ComparisonConnection::unopened);
+            let connection = (transport == crate::device_download_batch::BatchTransport::Tcp)
+                .then(crate::device_compare_routes::ComparisonConnection::unopened);
             return (refused(id, &error, connection), false);
         }
     };
     let (status, backup_file) = wait_for_end(state, id).await;
     let connection = launch_connection.or_else(|| {
-        state
-            .device_download
-            .try_lock()
-            .ok()
-            .and_then(|guard| {
-                guard
-                    .as_ref()
-                    .filter(|session| session.id() == id)
-                    .and_then(|session| session.connection())
-            })
+        state.device_download.try_lock().ok().and_then(|guard| {
+            guard
+                .as_ref()
+                .filter(|session| session.id() == id)
+                .and_then(|session| session.connection())
+        })
     });
     let (mut state_out, go_on) = judge(id, status, backup_file);
     match &mut state_out {
-        DeviceState::Done { connection: slot, .. }
-        | DeviceState::Unconfirmed { connection: slot, .. }
-        | DeviceState::Failed { connection: slot, .. }
-        | DeviceState::Stopped { connection: slot, .. } => *slot = connection,
+        DeviceState::Done {
+            connection: slot, ..
+        }
+        | DeviceState::Unconfirmed {
+            connection: slot, ..
+        }
+        | DeviceState::Failed {
+            connection: slot, ..
+        }
+        | DeviceState::Stopped {
+            connection: slot, ..
+        } => *slot = connection,
         DeviceState::Waiting { .. }
         | DeviceState::NotStarted { .. }
         | DeviceState::NotInBatch { .. }

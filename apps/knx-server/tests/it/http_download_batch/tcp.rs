@@ -59,7 +59,8 @@ impl RecordingConnector {
         &self,
         _gateway: SocketAddrV4,
         transport: TunnelTransport,
-    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + '_>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + '_>>
+    {
         self.calls.fetch_add(1, O::SeqCst);
         let next = self.plan.lock().unwrap().pop_front().unwrap_or_default();
         Box::pin(async move {
@@ -245,7 +246,8 @@ async fn tcp_batch_runs_every_device_over_tcp_and_the_status_carries_transport_a
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn tcp_batch_with_a_refused_connect_fails_that_device_with_unopened_facts_and_stops_the_rest() {
+async fn tcp_batch_with_a_refused_connect_fails_that_device_with_unopened_facts_and_stops_the_rest()
+{
     let (h, selections) = tcp_harness(&three_regular());
     // The first connect is refused; the rest never happen.
     h.queue(Connect::default());
@@ -350,5 +352,8 @@ async fn tcp_start_while_stopping_answers_503_before_any_tunnel() {
     let (status, body) = start_tcp(&h, &review, entries(&review)).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(body["kind"], "serverStopping", "{body}");
-    assert!(selections.lock().unwrap().is_empty(), "no tunnel was opened");
+    assert!(
+        selections.lock().unwrap().is_empty(),
+        "no tunnel was opened"
+    );
 }

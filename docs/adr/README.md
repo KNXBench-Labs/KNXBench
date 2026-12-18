@@ -199,3 +199,4 @@ the old one gets `Status: Superseded by ADR-NNNN`.
 | [0191](0191-ui-sdk-beta-headless-dependency-for-web-ui-behaviours.md) | A beta headless dependency (ui-sdk) for web UI behaviours: spike evaluation; fallback accepted, no dependency | Accepted | 2026-11-23 |
 | [0192](0192-productdb-windows-file-security.md) | Windows file-security requirements for ProductDB | Proposed | 2026-11-26 |
 | [0193](0193-beta-exit-catalogue-accepted-with-q2-q5-amendments.md) | Beta exit catalogue accepted again; Q2-Q5 recorded as dated amendments | Accepted | 2026-11-29 |
+| [0194](0194-home-assistant-export-scope.md) | WP-56 Home Assistant export scope: YAML entity snippets first, allowlisted DPTs, never a `.knxproj` | Proposed | 2026-12-18 |

@@ -72,6 +72,52 @@ impl GatewayConnector for Selected {
     }
 }
 
+/// Dials real TCP for the first recorded-TCP connect, then refuses: the
+/// second TCP start's connect fails while the first run's finished session
+/// is still installed.
+struct RealThenRefused {
+    real: knx_server::RealConnector,
+    refused: AtomicBool,
+    selections: Selections,
+}
+impl GatewayConnector for RealThenRefused {
+    fn connect_tunnel(
+        &self,
+        gateway: SocketAddrV4,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + '_>>
+    {
+        self.selections.lock().unwrap().push(TunnelTransport::Udp);
+        self.real.connect_tunnel(gateway)
+    }
+    fn connect_tunnel_recorded_with_transport(
+        &self,
+        gateway: SocketAddrV4,
+        wait: TunnelAckWait,
+        tap: Option<knx_net::wire_tap::WireTap>,
+        transport: TunnelTransport,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + '_>>
+    {
+        self.selections.lock().unwrap().push(transport);
+        if transport == TunnelTransport::Tcp
+            && self.refused.swap(true, O::SeqCst)
+        {
+            return Box::pin(async {
+                Err(BusSessionError::Transport(BusError::Protocol(
+                    "synthetic connect refusal".into(),
+                )))
+            });
+        }
+        self.real
+            .connect_tunnel_recorded_with_transport(gateway, wait, tap, transport)
+    }
+    fn discover(
+        &self,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<DiscoveredGateway>, BusSessionError>> + Send + '_>>
+    {
+        self.real.discover()
+    }
+}
+
 /// A harness like the parent's, but its connector is replaceable so a test
 /// can dial a real loopback TCP peer or record/refuse the selected transport.
 async fn harness_with_connector(
@@ -405,5 +451,82 @@ async fn legacy_start_success_answer_has_no_connection_key() {
     assert!(
         view.get("connection").is_none(),
         "legacy UDP status JSON stays byte-shaped: {view}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires the gitignored OriginalData/ corpus (product file and the saved K3 project); run with --ignored"]
+async fn stop_in_progress_refuses_a_tcp_start_before_any_connect() {
+    let selections: Selections = Default::default();
+    let h = selected_harness(selections.clone()).await;
+    let shown = plan(&h).await;
+    // A stop has begun: admission is closed before the request is sent.
+    h.state.stop_admission.close();
+    let (status, body) = send(
+        &h.app,
+        post(START_TCP, start_tcp_body(&h, &shown["planId"], GATEWAY)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert_eq!(body["kind"], "serverStopping", "{body}");
+    // The pre-connect gate carries no `connection` facts, like the legacy one.
+    assert!(body.get("connection").is_none(), "no facts before any connect: {body}");
+    // The refusing connector saw zero connects, and nothing reached the device.
+    assert!(
+        selections.lock().unwrap().is_empty(),
+        "a closed admission answers before any connect"
+    );
+    assert!(h.device.seen().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires the gitignored OriginalData/ corpus (product file and the saved K3 project); run with --ignored"]
+async fn refused_second_tcp_start_after_a_finished_session_keeps_its_own_unopened_facts() {
+    let selections: Selections = Default::default();
+    let h = harness_with_connector(
+        mdt(SimulatorConfig::default()),
+        Box::new(RealThenRefused {
+            real: knx_server::RealConnector::default(),
+            refused: AtomicBool::new(false),
+            selections: selections.clone(),
+        }),
+    )
+    .await;
+    let device = h.device.clone();
+    // First run: a real TCP download against the loopback peer, which ends
+    // finished and stays installed in the download slot.
+    let (gateway, worker, trap) = peer::gateway(250, move |p| {
+        p.simulate(&device, false, |_| false);
+    });
+    let shown = plan(&h).await;
+    let (status, body) = send(
+        &h.app,
+        post(START_TCP, start_tcp_body(&h, &shown["planId"], &gateway.to_string())),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["connection"], launch_facts(0), "{body}");
+    worker.join().unwrap();
+    peer::no_retry(&trap);
+    let end = join_worker(&h).await;
+    assert_eq!(end["state"], "finished", "{end}");
+    // The finished session is still installed; a new plan is shown for it.
+    let shown = plan(&h).await;
+    // Second start: the connector now refuses the TCP connect.
+    let (status, body) = send(
+        &h.app,
+        post(START_TCP, start_tcp_body(&h, &shown["planId"], &gateway.to_string())),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+    assert!(body.get("error").is_some(), "{body}");
+    assert!(body.get("kind").is_some(), "{body}");
+    // Regression: the error carries the refused connect's own `unopened`
+    // facts, not the finished first session's assigned address and counts.
+    assert_eq!(body["connection"], UNOPENED(), "{body}");
+    assert_eq!(
+        *selections.lock().unwrap(),
+        [TunnelTransport::Tcp, TunnelTransport::Tcp],
+        "exactly two TCP attempts, no UDP fallback"
     );
 }

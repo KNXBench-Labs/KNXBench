@@ -98,9 +98,7 @@ impl GatewayConnector for RealThenRefused {
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn BusTunnel>, BusSessionError>> + Send + '_>>
     {
         self.selections.lock().unwrap().push(transport);
-        if transport == TunnelTransport::Tcp
-            && self.refused.swap(true, O::SeqCst)
-        {
+        if transport == TunnelTransport::Tcp && self.refused.swap(true, O::SeqCst) {
             return Box::pin(async {
                 Err(BusSessionError::Transport(BusError::Protocol(
                     "synthetic connect refusal".into(),
@@ -172,12 +170,20 @@ async fn harness_with_connector(
 
 /// The parent's harness with the production connector: tunnels dial real TCP.
 async fn tcp_harness() -> Harness {
-    harness_with_connector(mdt(SimulatorConfig::default()), Box::new(knx_server::RealConnector::default())).await
+    harness_with_connector(
+        mdt(SimulatorConfig::default()),
+        Box::new(knx_server::RealConnector::default()),
+    )
+    .await
 }
 
 /// Same harness, but the connector refuses and records the selected transport.
 async fn selected_harness(selections: Selections) -> Harness {
-    harness_with_connector(mdt(SimulatorConfig::default()), Box::new(Selected(selections))).await
+    harness_with_connector(
+        mdt(SimulatorConfig::default()),
+        Box::new(Selected(selections)),
+    )
+    .await
 }
 
 /// Waits for the installed session's worker to end, then returns its status.
@@ -220,7 +226,8 @@ fn capture(name: &str, status: StatusCode, value: &Value) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires the gitignored OriginalData/ corpus (product file and the saved K3 project); run with --ignored"]
-async fn tcp_start_succeeds_over_one_tcp_tunnel_and_answers_the_launch_facts_while_status_carries_the_disconnect_sample() {
+async fn tcp_start_succeeds_over_one_tcp_tunnel_and_answers_the_launch_facts_while_status_carries_the_disconnect_sample(
+) {
     let h = tcp_harness().await;
     let shown = plan(&h).await;
     let device = h.device.clone();
@@ -229,7 +236,10 @@ async fn tcp_start_succeeds_over_one_tcp_tunnel_and_answers_the_launch_facts_whi
     });
     let (status, body) = send(
         &h.app,
-        post(START_TCP, start_tcp_body(&h, &shown["planId"], &gateway.to_string())),
+        post(
+            START_TCP,
+            start_tcp_body(&h, &shown["planId"], &gateway.to_string()),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -269,7 +279,10 @@ async fn tcp_start_answers_skipped_zero_and_the_status_view_carries_the_disconne
     });
     let (status, body) = send(
         &h.app,
-        post(START_TCP, start_tcp_body(&h, &shown["planId"], &gateway.to_string())),
+        post(
+            START_TCP,
+            start_tcp_body(&h, &shown["planId"], &gateway.to_string()),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -288,7 +301,8 @@ async fn tcp_start_answers_skipped_zero_and_the_status_view_carries_the_disconne
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires the gitignored OriginalData/ corpus (product file and the saved K3 project); run with --ignored"]
-async fn peer_eof_mid_download_still_answers_200_with_launch_facts_and_the_status_view_carries_the_disconnect_sample() {
+async fn peer_eof_mid_download_still_answers_200_with_launch_facts_and_the_status_view_carries_the_disconnect_sample(
+) {
     let h = tcp_harness().await;
     let shown = plan(&h).await;
     let device = h.device.clone();
@@ -303,10 +317,17 @@ async fn peer_eof_mid_download_still_answers_200_with_launch_facts_and_the_statu
     });
     let (status, body) = send(
         &h.app,
-        post(START_TCP, start_tcp_body(&h, &shown["planId"], &gateway.to_string())),
+        post(
+            START_TCP,
+            start_tcp_body(&h, &shown["planId"], &gateway.to_string()),
+        ),
     )
     .await;
-    assert_eq!(status, StatusCode::OK, "the start answered before the peer died: {body}");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "the start answered before the peer died: {body}"
+    );
     assert_eq!(body["downloadId"], shown["planId"], "{body}");
     assert_eq!(body["connection"], launch_facts(0), "{body}");
     worker.join().unwrap();
@@ -320,7 +341,10 @@ async fn peer_eof_mid_download_still_answers_200_with_launch_facts_and_the_statu
     let view = status_view(&h).await;
     assert_eq!(view["status"]["state"], "failed", "{view}");
     assert!(
-        view["status"]["error"].as_str().unwrap_or("").contains("broken down"),
+        view["status"]["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("broken down"),
         "{view}"
     );
     assert_eq!(view["connection"], launch_facts(4), "{view}");
@@ -378,7 +402,10 @@ async fn stale_binding_is_refused_409_before_any_connect() {
             answer["error"], "the project changed since this review; ask for the plan again",
             "{answer}"
         );
-        assert!(answer.get("connection").is_none(), "no I/O, no facts: {answer}");
+        assert!(
+            answer.get("connection").is_none(),
+            "no I/O, no facts: {answer}"
+        );
         capture("start-refused-preconnect", status, &answer);
     }
     assert!(
@@ -413,7 +440,10 @@ async fn unknown_fields_are_rejected_before_any_io() {
         status == StatusCode::UNPROCESSABLE_ENTITY || status == StatusCode::BAD_REQUEST,
         "{status}"
     );
-    assert!(selections.lock().unwrap().is_empty(), "rejections do no I/O");
+    assert!(
+        selections.lock().unwrap().is_empty(),
+        "rejections do no I/O"
+    );
     assert!(h.device.seen().is_empty());
 }
 
@@ -426,7 +456,10 @@ async fn legacy_start_selects_udp_only_and_its_answer_has_no_connection_key() {
     // Legacy start against the refusing connector: refused over UDP only.
     let (status, legacy) = start(&h, &shown["planId"], "I confirm download to 1.1.67").await;
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{legacy}");
-    assert!(legacy.get("connection").is_none(), "legacy answer unchanged: {legacy}");
+    assert!(
+        legacy.get("connection").is_none(),
+        "legacy answer unchanged: {legacy}"
+    );
     assert_eq!(
         *selections.lock().unwrap(),
         [TunnelTransport::Udp],
@@ -453,7 +486,12 @@ async fn legacy_start_selects_udp_only_and_its_answer_has_no_connection_key() {
 async fn legacy_start_success_answer_has_no_connection_key() {
     let h = harness(SimulatorConfig::default()).await;
     let shown = plan(&h).await;
-    let (status, body) = start(&h, &shown["planId"], shown["confirmationPhrase"].as_str().unwrap()).await;
+    let (status, body) = start(
+        &h,
+        &shown["planId"],
+        shown["confirmationPhrase"].as_str().unwrap(),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["downloadId"], shown["planId"], "{body}");
     assert!(
@@ -489,7 +527,10 @@ async fn stop_in_progress_refuses_a_tcp_start_before_any_connect() {
     assert_eq!(body["kind"], "serverStopping", "{body}");
     capture("start-refused-preconnect", status, &body);
     // The pre-connect gate carries no `connection` facts, like the legacy one.
-    assert!(body.get("connection").is_none(), "no facts before any connect: {body}");
+    assert!(
+        body.get("connection").is_none(),
+        "no facts before any connect: {body}"
+    );
     // The refusing connector saw zero connects, and nothing reached the device.
     assert!(
         selections.lock().unwrap().is_empty(),
@@ -520,7 +561,10 @@ async fn refused_second_tcp_start_after_a_finished_session_keeps_its_own_unopene
     let shown = plan(&h).await;
     let (status, body) = send(
         &h.app,
-        post(START_TCP, start_tcp_body(&h, &shown["planId"], &gateway.to_string())),
+        post(
+            START_TCP,
+            start_tcp_body(&h, &shown["planId"], &gateway.to_string()),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -534,7 +578,10 @@ async fn refused_second_tcp_start_after_a_finished_session_keeps_its_own_unopene
     // Second start: the connector now refuses the TCP connect.
     let (status, body) = send(
         &h.app,
-        post(START_TCP, start_tcp_body(&h, &shown["planId"], &gateway.to_string())),
+        post(
+            START_TCP,
+            start_tcp_body(&h, &shown["planId"], &gateway.to_string()),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");

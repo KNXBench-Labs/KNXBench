@@ -932,13 +932,8 @@ pub(crate) async fn launch(
     );
     let tunnel = match match transport {
         knx_net::TunnelTransport::Udp => {
-            crate::operation_recordings::connect(
-                state,
-                gateway,
-                TunnelAckWait::Standard,
-                &recorder,
-            )
-            .await
+            crate::operation_recordings::connect(state, gateway, TunnelAckWait::Standard, &recorder)
+                .await
         }
         transport => {
             crate::operation_recordings::connect_with_transport(
@@ -973,10 +968,7 @@ pub(crate) async fn launch(
     // deterministically 0 here). The worker re-samples at disconnect time for
     // the job's status view.
     let launch_connection = (transport == knx_net::TunnelTransport::Tcp).then(|| {
-        crate::device_compare_routes::ComparisonConnection::sampled(
-            transport,
-            tunnel.as_ref(),
-        )
+        crate::device_compare_routes::ComparisonConnection::sampled(transport, tunnel.as_ref())
     });
     *download = Some(DeviceDownloadSession::start_with_stop_receipted(
         id,
@@ -1107,16 +1099,15 @@ async fn start_tcp(
             .lock()
             .expect("state mutex poisoned");
         match slot.as_ref() {
-            Some(ShownDownload::Single(shown)) if shown.id == body.plan_id => Some((
-                shown.target,
-                shown.partial,
-                shown.changes,
-            )),
+            Some(ShownDownload::Single(shown)) if shown.id == body.plan_id => {
+                Some((shown.target, shown.partial, shown.changes))
+            }
             _ => None,
         }
     };
     let Some((target, partial, changes)) = shown else {
-        return conflict("that plan is no longer the one shown; ask for the plan again").into_response();
+        return conflict("that plan is no longer the one shown; ask for the plan again")
+            .into_response();
     };
     let authorisation = match authorise(target, &body.confirmation) {
         Ok(authorisation) => authorisation,

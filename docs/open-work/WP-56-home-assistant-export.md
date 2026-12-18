@@ -2,9 +2,9 @@
 
 Source: GitHub issue #156 (8 December 2026); owner accepted the idea on
 8 December 2026.
-Status: Scope decided in [ADR-0194](../adr/0194-home-assistant-export-scope.md) (YAML entity snippets first, allowlisted DPT mapping); no code yet.
+Status: Scope proposed in [ADR-0194](../adr/0194-home-assistant-export-scope.md) (Proposed; YAML entity snippets first, allowlisted DPT mapping); no code yet.
 
-[Research note](../research/2026-12-14-home-assistant-knx-export.md) recorded; exporter scope undecided.
+[Research note](../research/2026-12-14-home-assistant-knx-export.md) recorded; scope decision and research independently reviewed docs-only (APPROVE WITH COMMENTS): [inputs review](../research/2026-12-18-wp53-wp54-wp56-inputs-review.md). ADR-0194 awaits owner acceptance.
 
 ## Task
 

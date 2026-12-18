@@ -31,8 +31,9 @@ pub(crate) fn spawn(
     batch: Arc<DownloadBatch>,
     gateway: SocketAddrV4,
     devices: Vec<RunDevice>,
+    transport: crate::device_download_batch::BatchTransport,
 ) {
-    tokio::spawn(run(state, batch, gateway, devices));
+    tokio::spawn(run(state, batch, gateway, devices, transport));
 }
 
 /// Marks the batch ended however the run leaves, a panic included: a batch
@@ -52,6 +53,7 @@ async fn run(
     batch: Arc<DownloadBatch>,
     gateway: SocketAddrV4,
     devices: Vec<RunDevice>,
+    transport: crate::device_download_batch::BatchTransport,
 ) {
     let _end = EndOnDrop(Arc::clone(&batch));
     for device in &devices {
@@ -59,7 +61,7 @@ async fn run(
             batch.end(reason);
             return;
         }
-        let (result, go_on) = one_device(&state, &batch, gateway, device).await;
+        let (result, go_on) = one_device(&state, &batch, gateway, device, transport).await;
         let reason = after_doubt(&state, &batch, &result);
         batch.set(device.plan.id, result);
         if !go_on {
@@ -98,7 +100,11 @@ fn after_doubt(
 }
 
 /// A start that ended before the device's download ran: nothing was written.
-fn refused(download_id: u64, error: &ApiError) -> DeviceState {
+fn refused(
+    download_id: u64,
+    error: &ApiError,
+    connection: Option<crate::device_compare_routes::ComparisonConnection>,
+) -> DeviceState {
     DeviceState::Failed {
         download_id,
         written: Written::No,
@@ -107,6 +113,7 @@ fn refused(download_id: u64, error: &ApiError) -> DeviceState {
         hint: None,
         kind: error.kind(),
         backup_file: None,
+        connection,
     }
 }
 
@@ -116,11 +123,12 @@ async fn one_device(
     batch: &DownloadBatch,
     gateway: SocketAddrV4,
     device: &RunDevice,
+    transport: crate::device_download_batch::BatchTransport,
 ) -> (DeviceState, bool) {
     let id = device.plan.id;
     let locks = match lock_tunnel(state, Some(batch.id)).await {
         Ok(locks) => locks,
-        Err(error) => return (refused(id, &error), false),
+        Err(error) => return (refused(id, &error, None), false),
     };
     // As the single start: registered under the reservation, before any
     // history, tunnel or spawn (ADR-0153 §5).
@@ -150,9 +158,16 @@ async fn one_device(
     // Checked before the batch started; checked again as the single start does.
     let authorisation = match authorise(device.plan.target, &device.confirmation) {
         Ok(authorisation) => authorisation,
-        Err(error) => return (refused(id, &error), false),
+        Err(error) => return (refused(id, &error, None), false),
     };
-    batch.set(id, DeviceState::Running { download_id: id });
+    batch.set(
+        id,
+        DeviceState::Running {
+            download_id: id,
+            connection: None,
+        },
+    );
+    let knx_transport = transport.knx_net();
     let started = launch(
         state,
         locks,
@@ -168,15 +183,57 @@ async fn one_device(
             expected: Expected::Reviewed(&device.plan.plan),
             batch: Some(batch.id),
         },
-        knx_net::TunnelTransport::Udp,
+        knx_transport,
     )
     .await;
-    // Batch devices run over UDP: the launch facts are TCP-only.
-    if let Err(error) = started {
-        return (refused(id, &error), false);
-    }
+    // The launch facts of a TCP device; a UDP device carries none.
+    let launch_connection = match started {
+        Ok(connection) if transport == crate::device_download_batch::BatchTransport::Tcp => {
+            batch.set(
+                id,
+                DeviceState::Running {
+                    download_id: id,
+                    connection: connection.clone(),
+                },
+            );
+            connection
+        }
+        Ok(_) => None,
+        Err(error) => {
+            // A TCP connect failure is the device's ordinary failure, with
+            // all-null facts rather than an omitted one.
+            let connection =
+                (transport == crate::device_download_batch::BatchTransport::Tcp)
+                    .then(crate::device_compare_routes::ComparisonConnection::unopened);
+            return (refused(id, &error, connection), false);
+        }
+    };
     let (status, backup_file) = wait_for_end(state, id).await;
-    judge(id, status, backup_file)
+    let connection = launch_connection.or_else(|| {
+        state
+            .device_download
+            .try_lock()
+            .ok()
+            .and_then(|guard| {
+                guard
+                    .as_ref()
+                    .filter(|session| session.id() == id)
+                    .and_then(|session| session.connection())
+            })
+    });
+    let (mut state_out, go_on) = judge(id, status, backup_file);
+    match &mut state_out {
+        DeviceState::Done { connection: slot, .. }
+        | DeviceState::Unconfirmed { connection: slot, .. }
+        | DeviceState::Failed { connection: slot, .. }
+        | DeviceState::Stopped { connection: slot, .. } => *slot = connection,
+        DeviceState::Waiting { .. }
+        | DeviceState::NotStarted { .. }
+        | DeviceState::NotInBatch { .. }
+        | DeviceState::Deselected
+        | DeviceState::Running { .. } => {}
+    }
+    (state_out, go_on)
 }
 
 /// Waits until the download `id` has ended, cleanup included, and returns

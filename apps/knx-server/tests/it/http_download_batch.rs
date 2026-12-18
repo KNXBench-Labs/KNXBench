@@ -34,7 +34,7 @@ use knx_core::{
 use knx_net::commissioning::simulator::{Seen, SimulatedDevice, SimulatorConfig};
 use knx_net::{
     ApplicationService, BusError, Destination, DiscoveredGateway, ManagementTransport,
-    SessionTiming, Tpci, TunnelEvent,
+    SessionTiming, Tpci, TunnelEvent, TunnelTransport,
 };
 use knx_server::{BusSessionError, BusTunnel, GatewayConnector};
 use knx_testsupport::vendor_plugin::{program_xml, PROGRAM_ID};
@@ -42,12 +42,14 @@ use serde_json::{json, Value};
 use tokio::sync::{broadcast, Notify};
 use tower::ServiceExt;
 
-const GATEWAY: &str = "192.0.2.10:3671";
-/// The regular synthetic program, a System-2 copy and one without a task segment.
-const SYSTEM2_PROGRAM: &str = "M-FFF6_A-0002-01-0000";
-const NO_CHECK_PROGRAM: &str = "M-FFF6_A-0003-01-0000";
+mod tcp;
 
-const HARDWARE: &str = r#"<KNX xmlns="http://knx.org/xml/project/20"><ManufacturerData><Manufacturer RefId="M-FFF6"><Hardware>
+pub(crate) const GATEWAY: &str = "192.0.2.10:3671";
+/// The regular synthetic program, a System-2 copy and one without a task segment.
+pub(crate) const SYSTEM2_PROGRAM: &str = "M-FFF6_A-0002-01-0000";
+pub(crate) const NO_CHECK_PROGRAM: &str = "M-FFF6_A-0003-01-0000";
+
+pub(crate) const HARDWARE: &str = r#"<KNX xmlns="http://knx.org/xml/project/20"><ManufacturerData><Manufacturer RefId="M-FFF6"><Hardware>
 <Hardware Id="M-FFF6_H-1" Name="Synthetic" SerialNumber="synthetic" VersionNumber="1"><Products><Product Id="M-FFF6_H-1_P-1" /></Products>
 <Hardware2Programs><Hardware2Program Id="M-FFF6_H-1_HP-1" MediumTypes="MT-0"><ApplicationProgramRef RefId="M-FFF6_A-0001-01-0000" /></Hardware2Program></Hardware2Programs></Hardware>
 <Hardware Id="M-FFF6_H-2" Name="Synthetic S2" SerialNumber="synthetic2" VersionNumber="1"><Products><Product Id="M-FFF6_H-2_P-1" /></Products>
@@ -58,7 +60,7 @@ const HARDWARE: &str = r#"<KNX xmlns="http://knx.org/xml/project/20"><Manufactur
 
 /// Which synthetic product a project device references.
 #[derive(Clone, Copy)]
-enum Program {
+pub(crate) enum Program {
     Regular,
     System2,
     NoCheck,
@@ -77,7 +79,7 @@ impl Program {
 }
 
 /// Flags with the given parts pending; the medium configuration loaded.
-fn flags(address: bool, application: bool, parameters: bool, tables: bool) -> CommissioningState {
+pub(crate) fn flags(address: bool, application: bool, parameters: bool, tables: bool) -> CommissioningState {
     CommissioningState {
         individual_address_loaded: !address,
         application_program_loaded: !application,
@@ -88,18 +90,18 @@ fn flags(address: bool, application: bool, parameters: bool, tables: bool) -> Co
     }
 }
 
-fn app_pending() -> CommissioningState {
+pub(crate) fn app_pending() -> CommissioningState {
     flags(false, true, false, false)
 }
 
-struct Device {
-    id: u32,
-    address: Option<&'static str>,
-    program: Program,
-    flags: CommissioningState,
+pub(crate) struct Device {
+    pub(crate) id: u32,
+    pub(crate) address: Option<&'static str>,
+    pub(crate) program: Program,
+    pub(crate) flags: CommissioningState,
 }
 
-fn project(devices: &[Device]) -> Project {
+pub(crate) fn project(devices: &[Device]) -> Project {
     let mut project = Project::new(Language("en".into()));
     project.installations.push(Installation {
         id: InstallationId(0),
@@ -139,7 +141,7 @@ fn project(devices: &[Device]) -> Project {
     project
 }
 
-fn fast() -> SessionTiming {
+pub(crate) fn fast() -> SessionTiming {
     SessionTiming {
         connection_timeout: Duration::from_millis(50),
         response_timeout: Duration::from_millis(50),
@@ -202,23 +204,28 @@ type Hook = Box<dyn FnOnce() + Send>;
 
 /// What one connect does: optional hook and pause, then a device or a refusal.
 #[derive(Default)]
-struct Connect {
-    device: Option<Arc<SimulatedDevice>>,
-    before: Option<Hook>,
+pub(crate) struct Connect {
+    pub(crate) device: Option<Arc<SimulatedDevice>>,
+    pub(crate) before: Option<Hook>,
     /// Notified on arrival; the connect waits for the second.
     pause: Option<(Arc<Notify>, Arc<Notify>)>,
     /// Runs once, right after the first memory write went to the device.
     after_first_write: Option<Hook>,
 }
 
-struct Tunnel {
-    device: Arc<SimulatedDevice>,
-    after_first_write: Mutex<Option<Hook>>,
+pub(crate) struct Tunnel {
+    pub(crate) device: Arc<SimulatedDevice>,
+    pub(crate) after_first_write: Mutex<Option<Hook>>,
+    pub(crate) transport: TunnelTransport,
 }
 
 impl BusTunnel for Tunnel {
     fn assigned_address(&self) -> IndividualAddress {
         ManagementTransport::assigned_address(self.device.as_ref())
+    }
+
+    fn transport(&self) -> TunnelTransport {
+        self.transport
     }
 
     fn subscribe(&self) -> broadcast::Receiver<TunnelEvent> {
@@ -294,6 +301,7 @@ impl GatewayConnector for Connector {
                     let tunnel: Box<dyn BusTunnel> = Box::new(Tunnel {
                         device,
                         after_first_write: Mutex::new(next.after_first_write),
+                        transport: TunnelTransport::Udp,
                     });
                     Ok(tunnel)
                 }
@@ -310,13 +318,13 @@ impl GatewayConnector for Connector {
     }
 }
 
-struct Harness {
-    _dir: tempfile::TempDir,
-    state: Arc<knx_server::AppState>,
-    app: axum::Router,
-    plan: MemoryDownloadPlan,
-    connects: Arc<Mutex<VecDeque<Connect>>>,
-    calls: Arc<AtomicUsize>,
+pub(crate) struct Harness {
+    pub(crate) _dir: tempfile::TempDir,
+    pub(crate) state: Arc<knx_server::AppState>,
+    pub(crate) app: axum::Router,
+    pub(crate) plan: MemoryDownloadPlan,
+    pub(crate) connects: Arc<Mutex<VecDeque<Connect>>>,
+    pub(crate) calls: Arc<AtomicUsize>,
 }
 
 impl Harness {
@@ -325,11 +333,11 @@ impl Harness {
     }
 
     /// Queues one connect that hands out a fresh simulator at `address`.
-    fn device(&self, address: &str) -> Arc<SimulatedDevice> {
+    pub(crate) fn device(&self, address: &str) -> Arc<SimulatedDevice> {
         self.device_with(address, SimulatorConfig::default())
     }
 
-    fn device_with(&self, address: &str, config: SimulatorConfig) -> Arc<SimulatedDevice> {
+    pub(crate) fn device_with(&self, address: &str, config: SimulatorConfig) -> Arc<SimulatedDevice> {
         let device = simulated(address, &self.plan, config);
         self.queue(Connect {
             device: Some(Arc::clone(&device)),
@@ -338,7 +346,7 @@ impl Harness {
         device
     }
 
-    fn queue(&self, connect: Connect) {
+    pub(crate) fn queue(&self, connect: Connect) {
         self.connects.lock().unwrap().push_back(connect);
     }
 
@@ -357,7 +365,7 @@ impl Harness {
     }
 }
 
-fn harness(devices: &[Device]) -> Harness {
+pub(crate) fn harness(devices: &[Device]) -> Harness {
     let dir = tempfile::tempdir().unwrap();
     let products = knx_productdb::open_and_migrate(&dir.path().join("products.sqlite")).unwrap();
     let regular = program_xml("");
@@ -420,7 +428,7 @@ async fn send(app: &axum::Router, request: Request<Body>) -> (StatusCode, Value)
     )
 }
 
-fn post(uri: &str, body: Value) -> Request<Body> {
+pub(crate) fn post(uri: &str, body: Value) -> Request<Body> {
     Request::builder()
         .method("POST")
         .uri(uri)
@@ -429,11 +437,11 @@ fn post(uri: &str, body: Value) -> Request<Body> {
         .unwrap()
 }
 
-fn get(uri: &str) -> Request<Body> {
+pub(crate) fn get(uri: &str) -> Request<Body> {
     Request::builder().uri(uri).body(Body::empty()).unwrap()
 }
 
-async fn review(h: &Harness) -> Value {
+pub(crate) async fn review(h: &Harness) -> Value {
     let (status, body) = send(&h.app, post("/api/device-download/batch/plan", json!({}))).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     body
@@ -441,7 +449,7 @@ async fn review(h: &Harness) -> Value {
 
 /// The start entry of every reviewed device in the batch, phrase and
 /// acknowledgement as the review names them.
-fn entries(review: &Value) -> Vec<Value> {
+pub(crate) fn entries(review: &Value) -> Vec<Value> {
     review["devices"]
         .as_array()
         .unwrap()
@@ -457,7 +465,7 @@ fn entries(review: &Value) -> Vec<Value> {
         .collect()
 }
 
-async fn start(h: &Harness, review: &Value, devices: Vec<Value>) -> (StatusCode, Value) {
+pub(crate) async fn start(h: &Harness, review: &Value, devices: Vec<Value>) -> (StatusCode, Value) {
     send(
         &h.app,
         post(
@@ -481,7 +489,7 @@ async fn finish(h: &Harness) -> Value {
     panic!("the batch did not end");
 }
 
-fn states(status: &Value) -> Vec<(String, String)> {
+pub(crate) fn states(status: &Value) -> Vec<(String, String)> {
     status["devices"]
         .as_array()
         .unwrap()
@@ -495,7 +503,7 @@ fn states(status: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-fn pair(address: &str, state: &str) -> (String, String) {
+pub(crate) fn pair(address: &str, state: &str) -> (String, String) {
     (address.to_string(), state.to_string())
 }
 
@@ -519,7 +527,7 @@ async fn history_downloads(h: &Harness) -> Vec<Value> {
         .collect()
 }
 
-fn three_regular() -> Vec<Device> {
+pub(crate) fn three_regular() -> Vec<Device> {
     ["1.1.8", "1.1.9", "1.1.10"]
         .into_iter()
         .enumerate()

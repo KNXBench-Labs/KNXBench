@@ -48,10 +48,61 @@ use crate::SharedState;
 /// The mask whose devices keep their own panel and phrase (ADR-0152).
 const SYSTEM2_MASK: &str = "MV-0025";
 
+/// How a batch run reaches its gateway. Legacy batches are UDP only; a batch
+/// started at `/batch/start/tcp` is TCP only and never falls back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum BatchTransport {
+    Udp,
+    Tcp,
+}
+
+impl BatchTransport {
+    fn as_str(self) -> &'static str {
+        match self {
+            BatchTransport::Udp => "udp",
+            BatchTransport::Tcp => "tcp",
+        }
+    }
+
+    pub(crate) fn knx_net(self) -> knx_net::TunnelTransport {
+        match self {
+            BatchTransport::Udp => knx_net::TunnelTransport::Udp,
+            BatchTransport::Tcp => knx_net::TunnelTransport::Tcp,
+        }
+    }
+}
+
+impl DeviceState {
+    /// The serde tag of this state, for test diagnostics.
+    fn tag(&self) -> &'static str {
+        match self {
+            DeviceState::Waiting { .. } => "waiting",
+            DeviceState::Running { .. } => "running",
+            DeviceState::Done { .. } => "done",
+            DeviceState::Unconfirmed { .. } => "unconfirmed",
+            DeviceState::Failed { .. } => "failed",
+            DeviceState::Stopped { .. } => "stopped",
+            DeviceState::NotStarted { .. } => "notStarted",
+            DeviceState::NotInBatch { .. } => "notInBatch",
+            DeviceState::Deselected => "deselected",
+        }
+    }
+}
+
+// `ComparisonConnection` is `Serialize`-only (its Debug would print the
+// session's internals); the state is debugged in tests by its tag alone.
+impl std::fmt::Debug for DeviceState {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.tag())
+    }
+}
+
 pub fn device_download_batch_routes() -> Router<SharedState> {
     Router::new()
         .route("/api/device-download/batch/plan", post(plan))
         .route("/api/device-download/batch/start", post(start))
+        .route("/api/device-download/batch/start/tcp", post(start_tcp))
         .route("/api/device-download/batch/status", get(status))
         .route("/api/device-download/batch/stop", post(stop))
 }
@@ -388,10 +439,50 @@ struct StartRequest {
     devices: Vec<StartDevice>,
 }
 
+/// The strict explicit-TCP sibling of [`StartRequest`]: the legacy batch body
+/// plus the required project binding, nothing else.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TcpStartRequest {
+    batch_id: u64,
+    gateway: String,
+    /// Exactly the devices to write, in any order; the batch keeps its own.
+    devices: Vec<TcpStartDevice>,
+    binding: crate::device_download_routes::Binding,
+}
+
+/// [`StartDevice`] of a strict TCP request: unknown fields are rejected.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TcpStartDevice {
+    address: String,
+    confirmation: String,
+    #[serde(default)]
+    accept_untested: Option<String>,
+}
+
+impl From<TcpStartDevice> for StartDevice {
+    fn from(device: TcpStartDevice) -> Self {
+        StartDevice {
+            address: device.address,
+            confirmation: device.confirmation,
+            accept_untested: device.accept_untested,
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StartResponse {
     batch_id: u64,
+}
+
+/// The TCP start answer: the legacy body plus the transport it will run.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TcpStartResponse {
+    batch_id: u64,
+    transport: &'static str,
 }
 
 /// One device the run starts, with what its start needs.
@@ -506,7 +597,7 @@ async fn start(
     let run = check_devices(&shown, &body.devices)?;
     // Every phrase is right; now the reservation, as a single start takes it.
     let locks = crate::device_download_routes::lock_tunnel(&state, None).await?;
-    let batch = Arc::new(DownloadBatch::new(&shown, &run));
+    let batch = Arc::new(DownloadBatch::new(&shown, &run, BatchTransport::Udp));
     {
         let mut slot = state
             .device_download_plan
@@ -526,9 +617,84 @@ async fn start(
         .lock()
         .expect("state mutex poisoned") = Some(Arc::clone(&batch));
     drop(locks);
-    crate::device_download_batch_run::spawn(Arc::clone(&state), batch, gateway, run);
+    crate::device_download_batch_run::spawn(
+        Arc::clone(&state),
+        batch,
+        gateway,
+        run,
+        BatchTransport::Udp,
+    );
     Ok(Json(StartResponse {
         batch_id: body.batch_id,
+    }))
+}
+
+/// Strict explicit-TCP batch start: the legacy [`start`] body plus a project
+/// binding, and the batch runs over TCP only — one tunnel per device, never a
+/// UDP fallback. Validation order and the reservation semantics are exactly
+/// the legacy ones.
+async fn start_tcp(
+    State(state): State<SharedState>,
+    Json(body): Json<TcpStartRequest>,
+) -> Result<Json<TcpStartResponse>, ApiError> {
+    state.stop_admission.admit()?;
+    crate::device_download_routes::check_binding(&state, &body.binding)?;
+    let gateway: SocketAddrV4 = parse_gateway(&body.gateway)?;
+    let shown = {
+        let slot = state
+            .device_download_plan
+            .lock()
+            .expect("state mutex poisoned");
+        match slot.as_ref() {
+            Some(ShownDownload::Batch(shown)) if shown.id == body.batch_id => shown.clone(),
+            _ => {
+                return Err(conflict(
+                    "that batch is no longer the one shown; ask for the review again",
+                ))
+            }
+        }
+    };
+    let run = check_devices(
+        &shown,
+        &body
+            .devices
+            .iter()
+            .cloned()
+            .map(StartDevice::from)
+            .collect::<Vec<_>>(),
+    )?;
+    // Every phrase is right; now the reservation, as a single start takes it.
+    let locks = crate::device_download_routes::lock_tunnel(&state, None).await?;
+    let batch = Arc::new(DownloadBatch::new(&shown, &run, BatchTransport::Tcp));
+    {
+        let mut slot = state
+            .device_download_plan
+            .lock()
+            .expect("state mutex poisoned");
+        // The review is the one checked above, or nothing starts.
+        if !matches!(slot.as_ref(), Some(ShownDownload::Batch(now)) if now.id == shown.id) {
+            return Err(conflict(
+                "that batch is no longer the one shown; ask for the review again",
+            ));
+        }
+        // The plans move into the run: a later `/plan` cannot change them.
+        *slot = None;
+    }
+    *state
+        .device_download_batch
+        .lock()
+        .expect("state mutex poisoned") = Some(Arc::clone(&batch));
+    drop(locks);
+    crate::device_download_batch_run::spawn(
+        Arc::clone(&state),
+        batch,
+        gateway,
+        run,
+        BatchTransport::Tcp,
+    );
+    Ok(Json(TcpStartResponse {
+        batch_id: body.batch_id,
+        transport: "tcp",
     }))
 }
 
@@ -547,7 +713,7 @@ pub enum NotStartedReason {
 }
 
 /// Where one reviewed device of the batch stands (ADR-0172 §7 and amendment).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(
     tag = "state",
     rename_all = "camelCase",
@@ -559,12 +725,18 @@ pub enum DeviceState {
     },
     Running {
         download_id: u64,
+        /// Connection facts, present only for a launched TCP device.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        connection: Option<crate::device_compare_routes::ComparisonConnection>,
     },
     Done {
         download_id: u64,
         written: Written,
         restart: Restart,
         post_download_check: PostDownloadCheck,
+        /// Connection facts, present only for a launched TCP device.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        connection: Option<crate::device_compare_routes::ComparisonConnection>,
     },
     Unconfirmed {
         download_id: u64,
@@ -574,6 +746,9 @@ pub enum DeviceState {
         restart: Restart,
         restart_note: Option<String>,
         post_download_check: PostDownloadCheck,
+        /// Connection facts, present only for a launched TCP device.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        connection: Option<crate::device_compare_routes::ComparisonConnection>,
     },
     Failed {
         download_id: u64,
@@ -584,10 +759,16 @@ pub enum DeviceState {
         /// The refusal's kind when the start ended before the download ran.
         kind: Option<&'static str>,
         backup_file: Option<String>,
+        /// Connection facts, present only for a launched TCP device.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        connection: Option<crate::device_compare_routes::ComparisonConnection>,
     },
     Stopped {
         download_id: u64,
         backup_file: Option<String>,
+        /// Connection facts, present only for a launched TCP device.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        connection: Option<crate::device_compare_routes::ComparisonConnection>,
     },
     NotStarted {
         download_id: u64,
@@ -669,6 +850,7 @@ pub fn judge(
                     written,
                     restart,
                     post_download_check,
+                    connection: None,
                 },
                 true,
             ),
@@ -680,6 +862,7 @@ pub fn judge(
                     restart,
                     restart_note,
                     post_download_check,
+                    connection: None,
                 },
                 false,
             ),
@@ -688,6 +871,7 @@ pub fn judge(
             DeviceState::Stopped {
                 download_id,
                 backup_file,
+                connection: None,
             },
             false,
         ),
@@ -706,6 +890,7 @@ pub fn judge(
                 hint,
                 kind: None,
                 backup_file,
+                connection: None,
             },
             false,
         ),
@@ -722,6 +907,7 @@ pub fn judge(
                 hint: None,
                 kind: None,
                 backup_file,
+                connection: None,
             },
             false,
         ),
@@ -739,13 +925,14 @@ struct BatchRow {
 /// next batch replaces it (ADR-0172 §7: server memory, not a durable record).
 pub struct DownloadBatch {
     pub(crate) id: u64,
+    pub(crate) transport: BatchTransport,
     rows: Mutex<Vec<BatchRow>>,
     stop_requested: AtomicBool,
     ended: AtomicBool,
 }
 
 impl DownloadBatch {
-    fn new(shown: &ShownBatch, run: &[RunDevice]) -> Self {
+    fn new(shown: &ShownBatch, run: &[RunDevice], transport: BatchTransport) -> Self {
         let rows = shown
             .devices
             .iter()
@@ -768,6 +955,7 @@ impl DownloadBatch {
             .collect();
         Self {
             id: shown.id,
+            transport,
             rows: Mutex::new(rows),
             stop_requested: AtomicBool::new(false),
             ended: AtomicBool::new(false),
@@ -830,6 +1018,7 @@ impl DownloadBatch {
     pub(crate) fn running_for_test(id: u64, address: IndividualAddress) -> Self {
         Self {
             id,
+            transport: BatchTransport::Udp,
             rows: Mutex::new(vec![BatchRow {
                 device_id: 1,
                 address: Some(address),
@@ -847,7 +1036,7 @@ impl DownloadBatch {
 fn row_download_id(state: &DeviceState) -> Option<u64> {
     match state {
         DeviceState::Waiting { download_id }
-        | DeviceState::Running { download_id }
+        | DeviceState::Running { download_id, .. }
         | DeviceState::Done { download_id, .. }
         | DeviceState::Unconfirmed { download_id, .. }
         | DeviceState::Failed { download_id, .. }
@@ -918,6 +1107,8 @@ struct StatusResponse {
     batch_id: u64,
     /// `running` or `ended`.
     state: &'static str,
+    /// The transport this batch runs over: `udp` or `tcp`.
+    transport: &'static str,
     stop_requested: bool,
     devices: Vec<StatusRow>,
 }
@@ -952,6 +1143,7 @@ async fn status(
     Ok(Json(StatusResponse {
         batch_id: batch.id,
         state: if running { "running" } else { "ended" },
+        transport: batch.transport.as_str(),
         stop_requested: batch.stop_requested(),
         devices: rows
             .iter()

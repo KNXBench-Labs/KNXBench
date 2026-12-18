@@ -608,14 +608,14 @@ struct StartResponse {
 /// The project snapshot an explicit-TCP start is bound to, checked before any I/O.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Binding {
+pub(crate) struct Binding {
     server_incarnation: String,
     project_incarnation: u64,
     revision: u64,
 }
 
 /// Refuses a stale or foreign snapshot before any I/O, as 409.
-fn check_binding(state: &SharedState, binding: &Binding) -> Result<(), ApiError> {
+pub(crate) fn check_binding(state: &SharedState, binding: &Binding) -> Result<(), ApiError> {
     if binding.server_incarnation != state.server_incarnation
         || binding.project_incarnation != state.project_incarnation.load(Ordering::SeqCst)
         || binding.revision != state.project_revision.load(Ordering::SeqCst)

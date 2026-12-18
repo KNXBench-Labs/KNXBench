@@ -2,7 +2,7 @@
 
 **Release:** the delivered parts of this package ship in Alpha 23 ([release notes](../releases/alpha23.md)).
 
-**Status:** In progress; 17 December N5 simulator observation recorded for cells I-N and I-B, `DefaultValue`/absent and the physical axis remain open. Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is the [ledger](../status/LEDGER.md).
+**Status:** In progress; 17 December N5 simulator observation recorded for cells I-N and I-B, 18 December public-source token census recorded (docs only), `DefaultValue`/absent and the physical axis remain open. Listed in [OPEN_WORK](../OPEN_WORK.md); per-ID status of record is the [ledger](../status/LEDGER.md).
 
 **Owner:** programming-correctness track; see the restart snapshot
 [`.ai/CURRENT_STATE.md`](../../.ai/CURRENT_STATE.md) before touching shared
@@ -45,6 +45,18 @@ was byte-identical. This supports only "ETS does not transfer hidden C" for
 these programs and placements (not "omits the address"); `DefaultValue`,
 absent, other placements and the physical axis remain open, and no KNXBench
 behaviour change or implementation approval follows.
+
+### N5 public-source token census — 18 December 2026
+
+The [census](../research/2026-12-18-prg01-invisible-parameter-token-census.md)
+answers the N5 review's open question 2 to the extent public sources allow: real
+public product XMLs from code search carry explicit `Background`; four public
+OpenKNX open-source releases omit the attribute (schema default
+`DefaultValue`, one omits `<Options>` altogether); explicit `None` and
+`DefaultValue` occur only in synthetic fixtures. Independently reviewed
+docs-only (APPROVE WITH COMMENTS): [census review](../research/2026-12-18-prg01-token-census-review.md).
+It is not lawful-access proof and grants no approval; the `None`/`DefaultValue`/absent
+cells stay open until an owner Go names cell, product, ETS build and scope.
 
 ## Software-accepted bounded increment — descriptor-qualified exact 0700 property state
 

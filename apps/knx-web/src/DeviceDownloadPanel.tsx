@@ -688,7 +688,7 @@ export default function DeviceDownloadPanel({
 
       {project !== null && <DeviceDownloadBatch project={project} gateway={gateway} disabled={singleBusy || system2Busy}
         openRequest={batchRequest} onOpenHandled={onBatchRequestHandled} onBusyChange={setBatchBusy}
-        onProjectChanged={onProjectChanged} />}
+        onProjectChanged={onProjectChanged} binding={binding} />}
 
       {selectedDevice && <p><DeviceLink deviceId={selectedDevice.id}>{t("devices.openEditor")}</DeviceLink></p>}
       {error && <p className="form-error" role="alert">{error}</p>}

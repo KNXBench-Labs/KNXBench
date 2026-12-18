@@ -1,6 +1,6 @@
 /** Tests the strict TCP device-download start client and its status-connection classifier. */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DeviceDownloadTcpRefusal, startDeviceDownloadTcp, tcpStatusConnection } from "./deviceDownloadTcpApi";
+import { DeviceDownloadTcpRefusal, startDeviceDownloadBatchTcp, startDeviceDownloadTcp, tcpStatusConnection } from "./deviceDownloadTcpApi";
 
 vi.mock("./api", () => ({ noteRefusal: vi.fn() }));
 const binding = { serverIncarnation: "fixture", projectIncarnation: 3, revision: 1 };
@@ -54,6 +54,48 @@ describe("explicit TCP device-download start client", () => {
   ])("refuses a 2xx with %s as a status-0 refusal", async (_name, body) => {
     vi.stubGlobal("fetch", reply(body));
     const failure = await refused(startDeviceDownloadTcp({ planId: 1, gateway: "g", confirmation: "p", binding }));
+    expect([failure.status, failure.detail, failure.connection]).toEqual([0, null, null]);
+  });
+});
+
+describe("explicit TCP batch-download start client", () => {
+  const devices = [{ address: "1.1.8", confirmation: "p8" }, { address: "1.1.9", confirmation: "p9", acceptUntested: "yes" }];
+
+  it("posts only the strict batch route with the binding and per-device acceptUntested only when defined", async () => {
+    const fetch = reply({ batchId: 40, transport: "tcp" }); vi.stubGlobal("fetch", fetch);
+    const result = await startDeviceDownloadBatchTcp({ batchId: 39, gateway: "192.0.2.10:3671", devices, binding });
+    expect(result).toEqual({ batchId: 40 });
+    expect(fetch.mock.calls[0][0]).toBe("/api/device-download/batch/start/tcp");
+    expect(fetch.mock.calls[0][1].method).toBe("POST");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      batchId: 39, gateway: "192.0.2.10:3671", binding,
+      devices: [
+        { address: "1.1.8", confirmation: "p8" },
+        { address: "1.1.9", confirmation: "p9", acceptUntested: "yes" },
+      ],
+    });
+  });
+
+  it("keeps valid failure facts and drops malformed ones; 404/405 stay refusals with their status", async () => {
+    vi.stubGlobal("fetch", reply({ error: "broken", connection: { ...opened, skippedFramesBeforeDisconnect: 4 } }, 502));
+    const failure = await refused(startDeviceDownloadBatchTcp({ batchId: 1, gateway: "g", devices, binding }));
+    expect([failure.status, failure.detail, failure.connection?.skippedFramesBeforeDisconnect]).toEqual([502, "broken", 4]);
+    vi.stubGlobal("fetch", reply({ error: "unsupported" }, 404));
+    expect((await refused(startDeviceDownloadBatchTcp({ batchId: 1, gateway: "g", devices, binding }))).status).toBe(404);
+    vi.stubGlobal("fetch", reply({ error: "unsupported" }, 405));
+    expect((await refused(startDeviceDownloadBatchTcp({ batchId: 1, gateway: "g", devices, binding }))).status).toBe(405);
+  });
+
+  it.each([
+    ["missing transport", { batchId: 40 }],
+    ["udp transport claim", { batchId: 40, transport: "udp" }],
+    ["non-numeric batchId", { batchId: "40", transport: "tcp" }],
+    ["negative batchId", { batchId: -1, transport: "tcp" }],
+    ["array body", []],
+    ["null body", null],
+  ])("refuses a 2xx with %s as a status-0 refusal (no UDP fallback)", async (_name, body) => {
+    vi.stubGlobal("fetch", reply(body));
+    const failure = await refused(startDeviceDownloadBatchTcp({ batchId: 1, gateway: "g", devices, binding }));
     expect([failure.status, failure.detail, failure.connection]).toEqual([0, null, null]);
   });
 });

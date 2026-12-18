@@ -2508,17 +2508,24 @@ export type DeviceDownloadBatchDoubt =
   | "checkInterrupted" | "checkNotReached" | "checkReachUnknown" | "identityUnavailable" | "identityMismatch"
   | "loadStateDiffers" | "loadStateUnknown";
 
+/**
+ * Connection facts of a launched explicit-TCP batch device, sampled at disconnect; present only on
+ * launched states of a TCP batch. Read through `tcpStatusConnection` in `deviceDownloadTcpApi.ts`.
+ */
+export type DeviceDownloadBatchConnection = unknown;
+
 /** Where one device of a batch stands (ADR-0172 §7 and its amendment). */
 export type DeviceDownloadBatchDeviceState =
-  | { state: "waiting" | "running"; downloadId: number }
+  | { state: "waiting" | "running"; downloadId: number; connection?: DeviceDownloadBatchConnection }
   | { state: "done"; downloadId: number; written: DeviceDownloadWritten; restart: DeviceDownloadBatchRestart;
       /** The single download's check record; read through `postDownloadCheck.ts` where shown. */
-      postDownloadCheck?: unknown }
+      postDownloadCheck?: unknown; connection?: DeviceDownloadBatchConnection }
   | { state: "unconfirmed"; downloadId: number; doubt: DeviceDownloadBatchDoubt; written: DeviceDownloadWritten;
-      restart: DeviceDownloadBatchRestart; restartNote: string | null; postDownloadCheck?: unknown }
+      restart: DeviceDownloadBatchRestart; restartNote: string | null; postDownloadCheck?: unknown;
+      connection?: DeviceDownloadBatchConnection }
   | { state: "failed"; downloadId: number; written: DeviceDownloadWritten; stoppedInStep: number | null; error: string;
-      hint: string | null; kind: string | null; backupFile: string | null }
-  | { state: "stopped"; downloadId: number; backupFile: string | null }
+      hint: string | null; kind: string | null; backupFile: string | null; connection?: DeviceDownloadBatchConnection }
+  | { state: "stopped"; downloadId: number; backupFile: string | null; connection?: DeviceDownloadBatchConnection }
   | { state: "notStarted"; downloadId: number; reason: DeviceDownloadBatchNotStarted }
   | { state: "notInBatch"; reason: DeviceDownloadBatchExclusion }
   | { state: "deselected" };
@@ -2528,6 +2535,8 @@ export type DeviceDownloadBatchStatusRow = { deviceId: number; address: string |
 export interface DeviceDownloadBatchStatus {
   batchId: number;
   state: "running" | "ended";
+  /** The transport this batch runs over; always present, `"udp"` for legacy batches. */
+  transport: "udp" | "tcp";
   stopRequested: boolean;
   devices: DeviceDownloadBatchStatusRow[];
 }

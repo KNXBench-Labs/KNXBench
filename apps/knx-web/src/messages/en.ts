@@ -4857,6 +4857,7 @@ export const messages = {
   "deviceDownload.batch.blocked.gateway": "Choose a gateway above.",
   "deviceDownload.batch.blocked.none": "Select at least one device.",
   "deviceDownload.batch.blocked.acknowledgement": "Acknowledge every untested device, or deselect it.",
+  "deviceDownload.batch.blocked.tcpNeedsProject": "TCP needs an open project snapshot; choose UDP or open a project. Nothing was contacted.",
   "deviceDownload.batch.start.one": "Download {count} device…",
   "deviceDownload.batch.start.other": "Download {count} devices…",
   "deviceDownload.batch.close": "Close review",

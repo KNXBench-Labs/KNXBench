@@ -4683,6 +4683,7 @@ export const messages: Record<MessageKey, string> = {
   "deviceDownload.batch.blocked.gateway": "Oben ein Gateway wählen.",
   "deviceDownload.batch.blocked.none": "Mindestens ein Gerät auswählen.",
   "deviceDownload.batch.blocked.acknowledgement": "Jedes ungetestete Gerät bestätigen oder abwählen.",
+  "deviceDownload.batch.blocked.tcpNeedsProject": "TCP braucht einen offenen Projektstand; UDP wählen oder ein Projekt öffnen. Es wurde nichts kontaktiert.",
   "deviceDownload.batch.start.one": "{count} Gerät programmieren…",
   "deviceDownload.batch.start.other": "{count} Geräte programmieren…",
   "deviceDownload.batch.close": "Übersicht schließen",

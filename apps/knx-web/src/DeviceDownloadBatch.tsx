@@ -7,10 +7,15 @@
 // goes through `useProgrammingConsent().requestBatch`, which asks even when the
 // stage's answer is remembered. The server runs the batch and stops it at the
 // first doubt; this panel only polls and shows a result per device.
+// The transport is chosen per review: UDP by default, explicit strict TCP only
+// via `startDeviceDownloadBatchTcp` — never a UDP fallback, and TCP without a
+// project binding is refused locally with zero requests.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as api from "./api";
+import { DeviceDownloadTcpRefusal, startDeviceDownloadBatchTcp, type DeviceDownloadBinding } from "./deviceDownloadTcpApi";
 import { gatewayRefusalMessage } from "./gatewayRefusal";
+import { validTcpConnection } from "./tcpConnectionFacts";
 import { planWarnings } from "./downloadVerification";
 import { useTranslate, type MessageKey, type Translate } from "./i18n";
 import { deviceLabel } from "./devicePresentation";
@@ -106,7 +111,18 @@ function errorKind(reason: unknown): string | undefined {
     ? (body as { kind: string }).kind : undefined;
 }
 
-export default function DeviceDownloadBatch({ project, gateway, disabled, openRequest, onOpenHandled, onBusyChange, onProjectChanged }: {
+/** One TCP connection line for a launched status row; `null` when the row carries none. */
+function batchConnectionLine(t: ReturnType<typeof useTranslate>, row: api.DeviceDownloadBatchStatusRow): ReactNode {
+  if (!("connection" in row) || row.connection === undefined) return null;
+  const connection = row.connection;
+  if (!validTcpConnection(connection, false)) return t("deviceDownload.connectionInvalid");
+  return connection.actualTransport === null
+    ? t("deviceDownload.connectionUnavailable")
+    : t("deviceDownload.actualConnection", { transport: connection.actualTransport.toUpperCase(),
+      address: connection.assignedAddress ?? "—", skipped: connection.skippedFramesBeforeDisconnect ?? "—" });
+}
+
+export default function DeviceDownloadBatch({ project, gateway, disabled, openRequest, onOpenHandled, onBusyChange, onProjectChanged, binding }: {
   project: ProjectTree;
   /** The download tab's gateway; the batch uses the same one for every device. */
   gateway: string;
@@ -119,11 +135,14 @@ export default function DeviceDownloadBatch({ project, gateway, disabled, openRe
   onBusyChange?: (busy: boolean) => void;
   /** The project as reloaded after a batch ended (ADR-0129 settlement). */
   onProjectChanged?: (tree: ProjectTree) => void;
+  /** The project snapshot the strict TCP route is bound to; TCP needs it. */
+  binding?: DeviceDownloadBinding;
 }) {
   const t = useTranslate();
   const consent = useProgrammingConsent();
   const [review, setReview] = useState<api.DeviceDownloadBatchReview | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [transport, setTransport] = useState<"udp" | "tcp">("udp");
   const [excluded, setExcluded] = useState<Set<number>>(new Set());
   const [acknowledged, setAcknowledged] = useState<Record<number, string>>({});
   const [starting, setStarting] = useState(false);
@@ -238,17 +257,26 @@ export default function DeviceDownloadBatch({ project, gateway, disabled, openRe
     row.untestedAcknowledgement !== null && acknowledged[row.planId] !== row.untestedAcknowledgement);
   const blocker: MessageKey | null = gateway.trim() === "" ? "deviceDownload.batch.blocked.gateway"
     : selected.length === 0 ? "deviceDownload.batch.blocked.none"
-      : missingAcknowledgement.length > 0 ? "deviceDownload.batch.blocked.acknowledgement" : null;
+      : missingAcknowledgement.length > 0 ? "deviceDownload.batch.blocked.acknowledgement"
+        : transport === "tcp" && binding === undefined ? "deviceDownload.batch.blocked.tcpNeedsProject" : null;
 
   async function start() {
     if (review === null || blocker !== null || busy || disabled) return;
     const shown = review;
     const devices = selected;
+    const chosen = transport;
+    const activeBinding = binding;
     const mine = request.current;
     setError(null);
     if (!(await consent.requestBatch(devices.map((row) => label(t, row))))) return;
     // The review was dropped (project edit, close) while the question was open.
     if (mine !== request.current) return;
+    if (chosen === "tcp" && activeBinding === undefined) {
+      // TCP needs the project snapshot binding; refuse locally, contact nothing.
+      setError(t("deviceDownload.tcpNeedsProject"));
+      setTransport("udp");
+      return;
+    }
     setStarting(true);
     try {
       // The phrases are built only now, after the batch request said yes.
@@ -257,7 +285,9 @@ export default function DeviceDownloadBatch({ project, gateway, disabled, openRe
         if (row.untestedAcknowledgement !== null) entry.acceptUntested = acknowledged[row.planId];
         return entry;
       });
-      const { batchId } = await api.startDeviceDownloadBatch(shown.batchId, gateway.trim(), entries);
+      const batchId = chosen === "tcp"
+        ? (await startDeviceDownloadBatchTcp({ batchId: shown.batchId, gateway: gateway.trim(), devices: entries, binding: activeBinding as DeviceDownloadBinding })).batchId
+        : (await api.startDeviceDownloadBatch(shown.batchId, gateway.trim(), entries)).batchId;
       setReview(null);
       await poll(batchId);
     } catch (reason) {
@@ -267,9 +297,22 @@ export default function DeviceDownloadBatch({ project, gateway, disabled, openRe
         setError(t("deviceDownload.batch.reviewReplaced"));
         return;
       }
+      if (reason instanceof DeviceDownloadTcpRefusal) {
+        // A refused TCP start: show its mapped error, keep the reviewed plan,
+        // and never run the legacy UDP path as a fallback.
+        setError(reason.status === 404 || reason.status === 405
+          ? t("deviceDownload.tcpUnsupported")
+          : reason.status === 0
+            ? t("deviceDownload.tcpMetadata")
+            : reason.detail ?? t("deviceDownload.tcpFailed"));
+        setTransport("udp");
+        return;
+      }
       setError(gatewayRefusalMessage(reason) ?? api.errorMessage(reason));
     } finally {
       setStarting(false);
+      // The transport choice returns to the UDP default after every outcome.
+      setTransport("udp");
     }
   }
 
@@ -300,6 +343,15 @@ export default function DeviceDownloadBatch({ project, gateway, disabled, openRe
       {review !== null && (
         <div className="device-download-batch-review" data-batch-review>
           <p>{t("deviceDownload.batch.nothingSent")}</p>
+          <label className="device-download-batch-transport">
+            {t("deviceDownload.transport")}
+            <select name="device-download-batch-transport" value={transport} data-batch-transport disabled={busy}
+              onChange={(event) => setTransport(event.target.value === "tcp" ? "tcp" : "udp")}>
+              <option value="udp">UDP</option>
+              <option value="tcp" disabled={binding === undefined}>{t("deviceDownload.transport.tcp")}</option>
+            </select>
+          </label>
+          <p className="device-download-transport-hint">{t("deviceDownload.transportHint")}</p>
           {review.devices.length === 0 && <p data-batch-empty>{t("deviceDownload.batch.empty")}</p>}
           <ul className="device-download-batch-list" aria-label={t("deviceDownload.batch.listLabel")}>
             {review.devices.map((row) => (
@@ -364,7 +416,7 @@ export default function DeviceDownloadBatch({ project, gateway, disabled, openRe
         </div>
       )}
       {status !== null && (
-        <div className="device-download-batch-status" data-batch-run={status.state}>
+        <div className="device-download-batch-status" data-batch-run={status.state} data-batch-transport={status.transport}>
           <p role="status">{status.state === "running"
             ? t("deviceDownload.batch.running", { position: Math.max(position, 1), total })
             : t("deviceDownload.batch.ended")}
@@ -377,6 +429,8 @@ export default function DeviceDownloadBatch({ project, gateway, disabled, openRe
                 <span className="device-download-batch-result">{stateText(t, row)}</span>
                 {stateDetails(t, row).map((detail, index) => (
                   <span key={index} className="device-download-batch-result" data-batch-detail>{detail}</span>))}
+                {batchConnectionLine(t, row) !== null && (
+                  <span className="device-download-batch-result device-download-connection" data-batch-connection>{batchConnectionLine(t, row)}</span>)}
               </li>
             ))}
           </ul>

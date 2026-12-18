@@ -1,4 +1,4 @@
-/** Strict explicit-TCP single-device download start and its `connection` metadata admission. */
+/** Strict explicit-TCP single and batch download starts and their `connection` metadata admission. */
 import { noteRefusal } from "./api";
 import { validTcpConnection, type TcpConnectionFacts } from "./tcpConnectionFacts";
 
@@ -56,4 +56,43 @@ export function tcpStatusConnection(view: unknown): TcpStatusConnection {
   if (!view || typeof view !== "object" || Array.isArray(view) || !("connection" in view)) return { kind: "absent" };
   const connection = (view as { connection: unknown }).connection;
   return validTcpConnection(connection, true) ? { kind: "facts", facts: connection } : { kind: "invalid" };
+}
+
+export type DeviceDownloadBatchTcpDevice = { address: string; confirmation: string; acceptUntested?: string };
+
+/**
+ * Calls only the strict sibling: an older server answers 404/405, never a UDP batch. The 2xx answer
+ * must name the batch and claim `transport: "tcp"`; anything else is a metadata refusal (status 0).
+ */
+export async function startDeviceDownloadBatchTcp(input: {
+  batchId: number; gateway: string; devices: DeviceDownloadBatchTcpDevice[]; binding: DeviceDownloadBinding;
+}): Promise<{ batchId: number }> {
+  const body: Record<string, unknown> = {
+    batchId: input.batchId, gateway: input.gateway, binding: input.binding,
+    devices: input.devices.map((device) => (device.acceptUntested === undefined
+      ? { address: device.address, confirmation: device.confirmation }
+      : { address: device.address, confirmation: device.confirmation, acceptUntested: device.acceptUntested })),
+  };
+  const response = await fetch("/api/device-download/batch/start/tcp", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store",
+  });
+  if (!response.ok) {
+    noteRefusal("/api/device-download/batch/start/tcp", response.status);
+    const parsed: unknown = await response.json().catch(() => null);
+    const object = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as { error?: unknown; connection?: unknown } : {};
+    // Failure facts must be well formed, opened or not; anything else is dropped, never trusted.
+    const connection = validTcpConnection(object.connection, false) ? object.connection : null;
+    throw new DeviceDownloadTcpRefusal(response.status, typeof object.error === "string" ? object.error.slice(0, 512) : null, connection);
+  }
+  const value: unknown = await response.json().catch(() => null);
+  // A 2xx claiming a start must carry a numeric batch id and the tcp transport; no UDP fallback.
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new DeviceDownloadTcpRefusal(0, null, null);
+  }
+  const object = value as { batchId?: unknown; transport?: unknown };
+  if (typeof object.batchId !== "number" || !Number.isSafeInteger(object.batchId) || object.batchId < 0 || object.transport !== "tcp") {
+    throw new DeviceDownloadTcpRefusal(0, null, null);
+  }
+  return { batchId: object.batchId };
 }

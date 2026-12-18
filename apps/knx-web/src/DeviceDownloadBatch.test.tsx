@@ -26,8 +26,14 @@ const apiMock = vi.hoisted(() => ({
   errorMessage: (error: unknown) => (error as Error).message,
 }));
 vi.mock("./api", () => apiMock);
+const tcpApiMock = vi.hoisted(() => ({ startDeviceDownloadBatchTcp: vi.fn() }));
+vi.mock("./deviceDownloadTcpApi", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./deviceDownloadTcpApi")>();
+  return { ...original, startDeviceDownloadBatchTcp: tcpApiMock.startDeviceDownloadBatchTcp };
+});
 
 import DeviceDownloadBatch from "./DeviceDownloadBatch";
+import { DeviceDownloadTcpRefusal, type DeviceDownloadBinding } from "./deviceDownloadTcpApi";
 import { messages as en } from "./messages/en";
 import { messages as de } from "./messages/de";
 
@@ -50,6 +56,7 @@ const REVIEW: Api.DeviceDownloadBatchReview = {
 };
 
 const notFound = Object.assign(new Error("no batch download yet"), { status: 404 });
+const BINDING: DeviceDownloadBinding = { serverIncarnation: "batch-test", projectIncarnation: 1, revision: 1 };
 
 let host: HTMLDivElement; let root: Root;
 beforeEach(() => {
@@ -67,7 +74,7 @@ afterEach(async () => {
 
 async function render(props: Partial<Parameters<typeof DeviceDownloadBatch>[0]> = {}) {
   await act(async () => root.render(<DeviceDownloadBatch project={PROJECT} gateway="192.0.2.10:3671" disabled={false}
-    openRequest={null} {...props} />));
+    openRequest={null} binding={BINDING} {...props} />));
 }
 const q = <T extends Element = HTMLElement>(selector: string) => host.querySelector<T>(selector);
 const startButton = () => q<HTMLButtonElement>("[data-batch-start]")!;
@@ -143,7 +150,7 @@ it("starts exactly the selected devices with their phrases and polls a result pe
   const onBusyChange = vi.fn();
   const onProjectChanged = vi.fn();
   apiMock.startDeviceDownloadBatch.mockResolvedValue({ batchId: 40 });
-  const running: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "running", stopRequested: false, devices: [
+  const running: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "running", transport: "udp", stopRequested: false, devices: [
     { deviceId: 3, address: "1.1.8", name: "Dimmer", state: "running", downloadId: 41 },
     { deviceId: 4, address: "1.1.9", name: "Blind", state: "waiting", downloadId: 42 },
     { deviceId: 2, address: "1.1.4", name: "Address pending", state: "notInBatch", reason: { code: "addressPending" } },
@@ -179,7 +186,7 @@ it("starts exactly the selected devices with their phrases and polls a result pe
 });
 
 it("stop after this device asks the server once", async () => {
-  const running: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "running", stopRequested: false, devices: [
+  const running: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "running", transport: "udp", stopRequested: false, devices: [
     { deviceId: 3, address: "1.1.8", name: "Dimmer", state: "running", downloadId: 41 },
   ] };
   apiMock.pollDeviceDownloadBatch.mockResolvedValueOnce(running).mockResolvedValue({ ...running, stopRequested: true });
@@ -281,7 +288,7 @@ it("shows each device's size, warnings and assumptions before the confirmation",
 });
 
 it("a failed row says what was written and where the backup is, in both languages", async () => {
-  const ended: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "ended", stopRequested: false, devices: [
+  const ended: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "ended", transport: "udp", stopRequested: false, devices: [
     { deviceId: 3, address: "1.1.8", name: "Dimmer", state: "failed", downloadId: 41, written: "partially", stoppedInStep: 7,
       error: "write to 0x4000 not confirmed", hint: "check the line", kind: null, backupFile: "backups/1.1.8.json" },
     { deviceId: 5, address: "1.1.10", name: "Blind", state: "done", downloadId: 43, written: "yes", restart: "notInPlan" },
@@ -307,7 +314,7 @@ it("a failed row says what was written and where the backup is, in both language
 });
 
 it("a batch replaced elsewhere does not leave the panel running forever", async () => {
-  const running: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "running", stopRequested: false, devices: [
+  const running: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "running", transport: "udp", stopRequested: false, devices: [
     { deviceId: 3, address: "1.1.8", name: "Dimmer", state: "running", downloadId: 41 },
   ] };
   const onBusyChange = vi.fn();
@@ -331,7 +338,7 @@ it("links the reason start is disabled to the start button", async () => {
 });
 
 it("a gateway kind does not hide a partial write, and a stopped row names its backup", async () => {
-  apiMock.pollDeviceDownloadBatch.mockResolvedValue({ batchId: 40, state: "ended", stopRequested: false, devices: [
+  apiMock.pollDeviceDownloadBatch.mockResolvedValue({ batchId: 40, state: "ended", transport: "udp", stopRequested: false, devices: [
     { deviceId: 3, address: "1.1.8", name: "Dimmer", state: "failed", downloadId: 41, written: "partially", stoppedInStep: 4,
       error: "the gateway closed the connection.", hint: null, kind: "gatewayTimeout", backupFile: null },
     { deviceId: 4, address: "1.1.9", name: "Blind", state: "stopped", downloadId: 42, backupFile: "backups/1.1.9.json" },
@@ -342,4 +349,111 @@ it("a gateway kind does not hide a partial write, and a stopped row names its ba
   expect(failed).toContain("Failed: the gateway closed the connection. " + en["deviceDownload.batch.written.partially"]);
   expect(q("[data-batch-run] [data-batch-device='1.1.9']")!.textContent)
     .toContain(en["deviceDownload.backupKept"].replace("{file}", "backups/1.1.9.json"));
+});
+
+it("offers UDP by default and choosing TCP contacts nothing, then starts on the strict route only", async () => {
+  apiMock.pollDeviceDownloadBatch.mockRejectedValue(notFound);
+  tcpApiMock.startDeviceDownloadBatchTcp.mockResolvedValue({ batchId: 40 });
+  const running: Api.DeviceDownloadBatchStatus = { batchId: 40, state: "running", transport: "tcp", stopRequested: false, devices: [
+    { deviceId: 3, address: "1.1.8", name: "Dimmer", state: "running", downloadId: 41,
+      connection: { requestedTransport: "tcp", actualTransport: "tcp", assignedAddress: "15.15.255", skippedFramesBeforeDisconnect: 3 } },
+  ] };
+  await render();
+  // No select and no status before the review opens; opening the review is the only request so far.
+  expect(q("[data-batch-transport]")).toBeNull();
+  expect(q("[data-batch-run]")).toBeNull();
+  await openReview();
+  expect(apiMock.planDeviceDownloadBatch).toHaveBeenCalledTimes(1);
+  const select = q<HTMLSelectElement>("[data-batch-transport]")!;
+  expect(select.value).toBe("udp");
+  await act(async () => {
+    select.value = "tcp"; select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  // Choosing TCP is a local decision: still no download request of any kind.
+  expect(apiMock.planDeviceDownloadBatch).toHaveBeenCalledTimes(1);
+  expect(apiMock.startDeviceDownloadBatch).not.toHaveBeenCalled();
+  expect(tcpApiMock.startDeviceDownloadBatchTcp).not.toHaveBeenCalled();
+  await type(q<HTMLInputElement>("[data-batch-ack]")!, "I accept an untested download to 1.1.9");
+  apiMock.pollDeviceDownloadBatch.mockResolvedValue(running);
+  await act(async () => startButton().click());
+  expect(tcpApiMock.startDeviceDownloadBatchTcp).toHaveBeenCalledWith({ batchId: 40, gateway: "192.0.2.10:3671",
+    devices: [
+      { address: "1.1.8", confirmation: "I confirm download to 1.1.8" },
+      { address: "1.1.9", confirmation: "I confirm download to 1.1.9", acceptUntested: "I accept an untested download to 1.1.9" },
+    ], binding: BINDING });
+  expect(apiMock.startDeviceDownloadBatch).not.toHaveBeenCalled();
+  // A successful start leaves the review and shows the TCP batch's transport.
+  expect(q("[data-batch-review]")).toBeNull();
+  expect(q("[data-batch-run]")!.dataset.batchTransport).toBe("tcp");
+  const facts = q("[data-batch-run] [data-batch-device='1.1.8'] [data-batch-connection]")!.textContent!;
+  expect(facts).toContain(en["deviceDownload.actualConnection"]
+    .replace("{transport}", "TCP").replace("{address}", "15.15.255").replace("{skipped}", "3"));
+  locale.value = "de";
+  await render();
+  expect(q("[data-batch-run] [data-batch-device='1.1.8'] [data-batch-connection]")!.textContent)
+    .toContain(de["deviceDownload.actualConnection"]
+      .replace("{transport}", "TCP").replace("{address}", "15.15.255").replace("{skipped}", "3"));
+  locale.value = "en";
+});
+
+it("renders unavailable and invalid connection samples distinctly, and hides absent ones", async () => {
+  const facts = (state: Api.DeviceDownloadBatchDeviceState["state"], extra: Partial<Api.DeviceDownloadBatchStatusRow>) =>
+    ({ deviceId: 3, address: "1.1.8", name: "Dimmer", state, downloadId: 41, ...extra }) as Api.DeviceDownloadBatchStatusRow;
+  apiMock.pollDeviceDownloadBatch.mockResolvedValue({ batchId: 40, state: "running", transport: "tcp", stopRequested: false, devices: [
+    facts("running", { connection: { requestedTransport: "tcp", actualTransport: null, assignedAddress: null, skippedFramesBeforeDisconnect: null } }),
+    facts("waiting", { connection: { requestedTransport: "tcp", actualTransport: "tcp" } }),
+    facts("waiting", {}),
+  ].map((row, index) => ({ ...row, deviceId: 3 + index, address: `1.1.${8 + index}` })) });
+  await render();
+  expect(q("[data-batch-device='1.1.8'] [data-batch-connection]")!.textContent).toBe(en["deviceDownload.connectionUnavailable"]);
+  expect(q("[data-batch-device='1.1.9'] [data-batch-connection]")!.textContent).toBe(en["deviceDownload.connectionInvalid"]);
+  expect(q("[data-batch-device='1.1.10'] [data-batch-connection]")).toBeNull();
+});
+
+it("TCP without a project binding is refused locally with zero requests and keeps the review", async () => {
+  await render({ binding: undefined });
+  await openReview();
+  expect(q<HTMLSelectElement>("[data-batch-transport] option[value=tcp]")!.disabled).toBe(true);
+  const select = q<HTMLSelectElement>("[data-batch-transport]")!;
+  await type(q<HTMLInputElement>("[data-batch-ack]")!, "I accept an untested download to 1.1.9");
+  await act(async () => { select.value = "tcp"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  // Blocked before any question and before any request.
+  expect(consentMock.requestBatch).not.toHaveBeenCalled();
+  expect(startButton().disabled).toBe(true);
+  expect(q("[data-batch-blocked]")!.textContent).toBe(en["deviceDownload.batch.blocked.tcpNeedsProject"]);
+  await act(async () => startButton().click());
+  expect(apiMock.startDeviceDownloadBatch).not.toHaveBeenCalled();
+  expect(tcpApiMock.startDeviceDownloadBatchTcp).not.toHaveBeenCalled();
+  expect(q("[data-batch-review]")).not.toBeNull();
+  // Switching back to UDP unblocks.
+  await act(async () => { select.value = "udp"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(startButton().disabled).toBe(false);
+});
+
+it("a refused TCP start maps 404/405, metadata refusals and other failures, keeps the review, and never falls back to UDP", async () => {
+  tcpApiMock.startDeviceDownloadBatchTcp.mockRejectedValue(new DeviceDownloadTcpRefusal(404, null, null));
+  await render();
+  await openReview();
+  await type(q<HTMLInputElement>("[data-batch-ack]")!, "I accept an untested download to 1.1.9");
+  const select = q<HTMLSelectElement>("[data-batch-transport]")!;
+  const chooseTcp = async () => act(async () => {
+    select.value = "tcp"; select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await chooseTcp();
+  await act(async () => startButton().click());
+  expect(q("[data-batch-error]")!.textContent).toBe(en["deviceDownload.tcpUnsupported"]);
+  expect(q("[data-batch-review]")).not.toBeNull();
+  expect(apiMock.startDeviceDownloadBatch).not.toHaveBeenCalled();
+  // The transport choice returned to the UDP default after the refusal.
+  expect(q<HTMLSelectElement>("[data-batch-transport]")!.value).toBe("udp");
+  tcpApiMock.startDeviceDownloadBatchTcp.mockRejectedValue(new DeviceDownloadTcpRefusal(0, null, null));
+  await chooseTcp();
+  await act(async () => startButton().click());
+  expect(q("[data-batch-error]")!.textContent).toBe(en["deviceDownload.tcpMetadata"]);
+  tcpApiMock.startDeviceDownloadBatchTcp.mockRejectedValue(new DeviceDownloadTcpRefusal(502, "broken tunnel", null));
+  await chooseTcp();
+  await act(async () => startButton().click());
+  expect(q("[data-batch-error]")!.textContent).toBe("broken tunnel");
+  expect(apiMock.startDeviceDownloadBatch).not.toHaveBeenCalled();
+  expect(tcpApiMock.startDeviceDownloadBatchTcp).toHaveBeenCalledTimes(3);
 });

@@ -258,6 +258,20 @@ per-operation UDP/TCP choice (UDP default, nothing contacted on choice, frozen i
 the review). Loopback/simulator evidence only.
 [Evidence and limits](../status/2026-11-15-server-web-tcp-service-control.md).
 
+## Server/Web device-download successor (18 December 2026; source candidate)
+
+The device download gains a strict explicit-TCP start,
+`POST /api/device-download/start/tcp` (`deny_unknown_fields`, project binding required,
+stop admission checked before any connect). The legacy start route and body are unchanged
+and stay UDP; an old server answers 404/405 for the sibling. A TCP start opens TCP only
+(no UDP retry, reconnect or replay) and its answer carries `connection` facts: launch
+sample on success, all-null on connect failure, no key on pre-connect refusals. TCP job
+status views gain an optional `connection` (disconnect-time sample before disconnect);
+UDP views, batch download and legacy recordings are unchanged. The download panel has a
+transport select (UDP default, nothing contacted on choice, frozen before consent), maps
+404/405 and inadmissible metadata to their own alerts and never falls back to UDP.
+Loopback/peer evidence only. [Evidence and limits](../status/2026-12-18-server-web-tcp-device-download.md).
+
 ## References
 
 [Open work](../OPEN_WORK.md) · [Architecture](../ARCHITECTURE.md) ·

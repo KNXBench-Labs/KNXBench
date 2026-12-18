@@ -73,6 +73,10 @@ export default function BusDiagnosticsPanel({
   const handoffHandled = useCallback((nonce: number) => {
     setPendingHandoff((current) => current?.nonce === nonce ? null : current);
   }, []);
+  // The project snapshot both the service-control and the download TCP route are
+  // bound to; undefined when the open project carries no incarnation facts.
+  const binding = project?.snapshot_revision === undefined || typeof project.project_incarnation !== "number" || typeof project.server_incarnation !== "string" ? undefined : { serverIncarnation: project.server_incarnation,
+    projectIncarnation: project.project_incarnation, revision: project.snapshot_revision };
   return (
     <section className="bus-diagnostics-panel">
       <nav className="bus-diagnostics-tabs" aria-label={t("lineScan.diagnosticsTabs")}>
@@ -89,11 +93,9 @@ export default function BusDiagnosticsPanel({
       {tab === "scan" && <LineScanPanel projectOpen={project !== null} projectRevision={project} onTreeUpdate={onTreeUpdate} />}
       {tab === "checks" && <DeviceInspectionPanel project={project} />}
       {tab === "download" && <DeviceDownloadPanel project={project} handoff={pendingHandoff} onHandoffHandled={handoffHandled} onProjectChanged={onTreeUpdate}
-        batchRequest={pendingAll} onBatchRequestHandled={allHandled} />}
+        batchRequest={pendingAll} onBatchRequestHandled={allHandled} binding={binding} />}
       {tab === "address" && <AddressProgrammingPanel project={project} onProjectChanged={onTreeUpdate} />}
-      {tab === "service" && <ServiceControlPanel projectOpen={project !== null} projectRevision={project}
-        binding={project?.snapshot_revision === undefined || typeof project.project_incarnation !== "number" || typeof project.server_incarnation !== "string" ? undefined : { serverIncarnation: project.server_incarnation,
-          projectIncarnation: project.project_incarnation, revision: project.snapshot_revision }} />}
+      {tab === "service" && <ServiceControlPanel projectOpen={project !== null} projectRevision={project} binding={binding} />}
       {tab === "live" && <BusActivityLive />}
       {tab === "history" && <BusActivityHistory />}
     </section>

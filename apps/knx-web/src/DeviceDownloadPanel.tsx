@@ -42,6 +42,11 @@ import { ReportProblemButton } from "./ReportProblemEntry";
 import type { ReportProblemRequest } from "./reportProblem";
 import { useProgrammingConsent } from "./useProgrammingConsent";
 import type { ProjectTree } from "./bindings/ProjectTree";
+import {
+  DeviceDownloadTcpRefusal, startDeviceDownloadTcp, tcpStatusConnection,
+  type DeviceDownloadBinding,
+} from "./deviceDownloadTcpApi";
+import type { TcpConnectionFacts } from "./tcpConnectionFacts";
 
 /** A failed run's status line from its diagnostic (DIAG-02), else from the last started step. */
 function failedLine(t: ReturnType<typeof useTranslate>, status: Extract<api.DeviceDownloadStatus, { state: "failed" }>): string {
@@ -126,10 +131,12 @@ interface DeviceDownloadPanelProps {
   /** A "Download all…" request (ADR-0172), answered once per nonce. */
   batchRequest?: number | null;
   onBatchRequestHandled?: (nonce: number) => void;
+  /** The project snapshot a TCP start is bound to; without it only UDP is offered. */
+  binding?: DeviceDownloadBinding;
 }
 
 export default function DeviceDownloadPanel({
-  project, handoff = null, onHandoffHandled, onProjectChanged, batchRequest = null, onBatchRequestHandled,
+  project, handoff = null, onHandoffHandled, onProjectChanged, batchRequest = null, onBatchRequestHandled, binding,
 }: DeviceDownloadPanelProps) {
   const t = useTranslate();
   const consent = useProgrammingConsent();
@@ -183,6 +190,10 @@ export default function DeviceDownloadPanel({
   // A `changes` answer that is not that request's plan (an older server, or a
   // malformed resolution): never shown.
   const [changesRefused, setChangesRefused] = useState<"unsupported" | "malformed" | null>(null);
+  // The start lane: UDP by default, explicit TCP only when a project binding
+  // exists. The plan is transport-independent; the select only picks the call.
+  const [transport, setTransport] = useState<"udp" | "tcp">("udp");
+  const [connection, setConnection] = useState<TcpConnectionFacts | null>(null);
 
   // A plan belongs to the project it was prepared from; any edit makes it
   // stale, and the server would refuse it anyway (ADR-0045 §3).
@@ -320,6 +331,14 @@ export default function DeviceDownloadPanel({
     setStatus(next);
     setStatusCheck("checked");
     if (next.events.length > 0) setEvents((current) => [...current, ...next.events]);
+    // The status view's `connection` sample is the run's transport facts: absent
+    // for a UDP job, valid facts for a TCP job, malformed never silently absent.
+    const statusConnection = tcpStatusConnection(next);
+    if (statusConnection.kind === "facts") setConnection(statusConnection.facts);
+    else if (statusConnection.kind === "invalid") {
+      setConnection(null);
+      setError(t("deviceDownload.connectionInvalid"));
+    } else setConnection(null);
   }
 
   async function poll() {
@@ -416,29 +435,64 @@ export default function DeviceDownloadPanel({
     if (latestContext.current.project !== context.project || latestContext.current.deviceId !== context.deviceId ||
       latestContext.current.scope !== context.scope) return;
     setStarting(true);
+    // Frozen before the async consent: the select may change while it asks.
+    const chosen = transport;
+    const activeBinding = binding;
     try {
-      const startArgs: [number, string, string, string?] = [
-        shown.planId,
-        gateway.trim(),
-        // Built from the plan's own address by the server: the phrase for
-        // exactly the device the user just confirmed.
-        shown.confirmationPhrase,
-      ];
-      if (shown.untestedAcknowledgement !== null) startArgs.push(untestedAcknowledgement);
-      const { downloadId } = await api.startDeviceDownload(...startArgs);
-      downloadIdRef.current = downloadId;
+      if (chosen === "tcp") {
+        if (!activeBinding) {
+          setError(t("deviceDownload.tcpNeedsProject"));
+          setTransport("udp");
+          return;
+        }
+        const result = await startDeviceDownloadTcp({
+          planId: shown.planId,
+          gateway: gateway.trim(),
+          confirmation: shown.confirmationPhrase,
+          acceptUntested: shown.untestedAcknowledgement ?? undefined,
+          binding: activeBinding,
+        });
+        downloadIdRef.current = result.downloadId;
+        setConnection(result.connection);
+      } else {
+        const startArgs: [number, string, string, string?] = [
+          shown.planId,
+          gateway.trim(),
+          // Built from the plan's own address by the server: the phrase for
+          // exactly the device the user just confirmed.
+          shown.confirmationPhrase,
+        ];
+        if (shown.untestedAcknowledgement !== null) startArgs.push(untestedAcknowledgement);
+        const { downloadId } = await api.startDeviceDownload(...startArgs);
+        downloadIdRef.current = downloadId;
+        setConnection(null);
+      }
       sinceRef.current = 0;
       setEvents([]);
       setStatus(null);
       setPlan(null);
+      setTransport("udp");
       await poll();
     } catch (reason) {
-      if (latestContext.current.project === context.project && latestContext.current.deviceId === context.deviceId) {
-        const guidance = guidanceForError(reason);
-        setRefusal({ ...context, guidance });
-        if (guidance.action === "prepareAgain") {
-          setPlan(null);
-          setUntestedAcknowledgement("");
+      if (reason instanceof DeviceDownloadTcpRefusal) {
+        // A refused TCP start: show its mapped error and any well-formed failure
+        // facts, keep the plan, and never run the legacy UDP path or drop it.
+        setConnection(reason.connection);
+        setError(reason.status === 404 || reason.status === 405
+          ? t("deviceDownload.tcpUnsupported")
+          : reason.status === 0
+            ? t("deviceDownload.tcpMetadata")
+            : reason.detail ?? t("deviceDownload.tcpFailed"));
+        setTransport("udp");
+      } else {
+        setTransport("udp");
+        if (latestContext.current.project === context.project && latestContext.current.deviceId === context.deviceId) {
+          const guidance = guidanceForError(reason);
+          setRefusal({ ...context, guidance });
+          if (guidance.action === "prepareAgain") {
+            setPlan(null);
+            setUntestedAcknowledgement("");
+          }
         }
       }
     } finally {
@@ -448,6 +502,14 @@ export default function DeviceDownloadPanel({
 
   const guide = downloadGuide({ deviceSelected: selectedDevice !== null, gateway, plan, acknowledgement: untestedAcknowledgement });
   const currentStep = currentGuideStep(guide);
+  // The run's transport facts, shown wherever the run is shown (and right after
+  // a start, before the first status arrives).
+  const connectionLine = connection && (
+    <p className="device-download-connection" role="status">{connection.actualTransport === null
+      ? t("deviceDownload.connectionUnavailable")
+      : t("deviceDownload.actualConnection", { transport: connection.actualTransport.toUpperCase(),
+        address: connection.assignedAddress ?? "—", skipped: connection.skippedFramesBeforeDisconnect ?? "—" })}</p>
+  );
   const note = gatewayNote(gatewayChoice, discovery);
 
   const stepsStarted = events.filter((event) => event.kind === "stepStarted").length;
@@ -630,6 +692,7 @@ export default function DeviceDownloadPanel({
 
       {selectedDevice && <p><DeviceLink deviceId={selectedDevice.id}>{t("devices.openEditor")}</DeviceLink></p>}
       {error && <p className="form-error" role="alert">{error}</p>}
+      {status === null && connectionLine}
       {programmingRefreshError && <p className="form-warning" role="alert" data-programming-refresh>
         {t("programming.refreshFailed", { reason: programmingRefreshError })}</p>}
 
@@ -749,6 +812,15 @@ export default function DeviceDownloadPanel({
                 onChange={(event) => setUntestedAcknowledgement(event.target.value)} disabled={locked} />
             </label>
           )}
+          <label className="device-download-transport">
+            {t("deviceDownload.transport")}
+            <select name="device-download-transport" value={transport} disabled={locked || starting}
+              onChange={(event) => setTransport(event.target.value === "tcp" ? "tcp" : "udp")}>
+              <option value="udp">UDP</option>
+              <option value="tcp" disabled={!binding}>{t("deviceDownload.transport.tcp")}</option>
+            </select>
+          </label>
+          <p className="device-download-transport-hint">{t("deviceDownload.transportHint")}</p>
           <button className="primary-action" disabled={locked || system2Busy || gateway.trim() === "" ||
             (plan.untestedAcknowledgement !== null && untestedAcknowledgement !== plan.untestedAcknowledgement)} onClick={() => void start()}>
             {t("deviceDownload.start", { address: plan.address })}
@@ -758,6 +830,7 @@ export default function DeviceDownloadPanel({
 
       {status && (
         <section className="device-download-progress" aria-live="polite">
+          {connectionLine}
           <h3>{t("deviceDownload.progressTitle", { address: status.address, device: serverDeviceLabel(t, status.deviceName, project === null ? [] : [...collectDevices(project).values()].filter((d) => d.address === status.address)) })}</h3>
           <p data-download-state={status.status.state}>
             <span className={status.status.state === "running" ? "task-status-text" : undefined}>{status.status.state === "running"

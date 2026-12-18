@@ -16,6 +16,17 @@
 //! programming flags ([`knx_app::download_scope`]) and shows the plan of that
 //! concrete scope. `start` reads the flags again in the project snapshot it
 //! prepares the plan from, and refuses once they advise another scope.
+//!
+//! `POST /api/device-download/start/tcp` is the strict explicit-TCP sibling of
+//! `start`: same legacy body plus a required project binding
+//! (`serverIncarnation`/`projectIncarnation`/`revision`, checked before any I/O),
+//! `deny_unknown_fields`, and a job that opens TCP only — never a UDP retry,
+//! reconnect or replay. Its start answer carries the launch-time `connection`
+//! facts ([`crate::device_compare_routes::ComparisonConnection`]); the job's
+//! `status` view carries the disconnect-time sample. The legacy routes and
+//! bodies stay byte-shaped and UDP. `plan` opens no
+//! tunnel, so it has no sibling: the binding a TCP start needs comes from the
+//! project snapshot, not from the plan answer.
 
 use std::net::SocketAddrV4;
 use std::sync::atomic::Ordering;
@@ -60,6 +71,8 @@ pub fn device_download_routes() -> Router<SharedState> {
     Router::new()
         .route("/api/device-download/plan", post(plan))
         .route("/api/device-download/start", post(start))
+        // Strict sibling: an old server answers 404/405 instead of silently writing over UDP.
+        .route("/api/device-download/start/tcp", post(start_tcp))
         .route("/api/device-download/status", get(status))
         .route("/api/device-download/report", get(report))
 }
@@ -592,6 +605,58 @@ struct StartResponse {
     download_id: u64,
 }
 
+/// The project snapshot an explicit-TCP start is bound to, checked before any I/O.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Binding {
+    server_incarnation: String,
+    project_incarnation: u64,
+    revision: u64,
+}
+
+/// Refuses a stale or foreign snapshot before any I/O, as 409.
+fn check_binding(state: &SharedState, binding: &Binding) -> Result<(), ApiError> {
+    if binding.server_incarnation != state.server_incarnation
+        || binding.project_incarnation != state.project_incarnation.load(Ordering::SeqCst)
+        || binding.revision != state.project_revision.load(Ordering::SeqCst)
+    {
+        return Err(ApiError::with_kind(
+            StatusCode::CONFLICT,
+            "deviceDownloadContextChanged",
+            "the project changed since this review; ask for the plan again",
+        ));
+    }
+    Ok(())
+}
+
+/// A TCP response: the legacy body plus the transport facts, sampled before disconnect.
+#[derive(Serialize)]
+struct WithConnection<T> {
+    #[serde(flatten)]
+    body: T,
+    connection: crate::device_compare_routes::ComparisonConnection,
+}
+
+/// A connect failure: the legacy error, plus unavailable facts for a TCP start.
+fn connect_failure(
+    gateway: SocketAddrV4,
+    error: &crate::bus::BusSessionError,
+    transport: knx_net::TunnelTransport,
+) -> ApiError {
+    let error = crate::tunnel_holder::gateway_connect_failed(gateway, error);
+    match transport {
+        knx_net::TunnelTransport::Udp => error,
+        _ => error.with_detail(
+            "gatewayConnectFailed",
+            "connection",
+            serde_json::to_value(crate::device_compare_routes::ComparisonConnection::unopened())
+                .unwrap_or_default(),
+        ),
+    }
+}
+
+use axum::response::{IntoResponse, Response};
+
 pub(crate) fn conflict(message: impl Into<String>) -> ApiError {
     ApiError::conflict("downloadPlanStale", message)
 }
@@ -738,12 +803,21 @@ pub(crate) struct DeviceStart<'a> {
 /// the acknowledgement and that the plan is the expected one, writes the
 /// durable history start, opens the tunnel and installs the session. Any
 /// refusal returns before a tunnel opens, except a failed connect.
+///
+/// `transport` is the run's one transport: `launch` opens exactly it, with no
+/// retry, fallback or replay of the other one.
+///
+/// Returns the launch-time connection facts sampled from the live tunnel for
+/// an explicit-TCP run (`None` otherwise, or on any refusal): the start answer
+/// carries them directly, so it neither reads the installed session back nor
+/// races the worker's disconnect-time sample.
 pub(crate) async fn launch(
     state: &SharedState,
     locks: TunnelLocks<'_>,
     stop: std::sync::Arc<knx_net::commissioning::memory_download::DownloadStop>,
     start: DeviceStart<'_>,
-) -> Result<(), ApiError> {
+    transport: knx_net::TunnelTransport,
+) -> Result<Option<crate::device_compare_routes::ComparisonConnection>, ApiError> {
     let TunnelLocks {
         mut download,
         programming,
@@ -843,19 +917,35 @@ pub(crate) async fn launch(
     }
     let recorder = crate::operation_recordings::start(
         state,
-        operation.settings(crate::operation_recordings::tunnel_settings(
-            TunnelAckWait::Standard,
-            &state.device_download_timing,
-        )),
+        operation.settings(match transport {
+            // Legacy UDP recordings keep their exact settings.
+            knx_net::TunnelTransport::Udp => crate::operation_recordings::tunnel_settings(
+                TunnelAckWait::Standard,
+                &state.device_download_timing,
+            ),
+            transport => crate::operation_recordings::tunnel_settings_with_transport(
+                TunnelAckWait::Standard,
+                &state.device_download_timing,
+                transport,
+            ),
+        }),
     );
-    let tunnel = match crate::operation_recordings::connect(
-        state,
-        gateway,
-        TunnelAckWait::Standard,
-        &recorder,
-    )
-    .await
-    {
+    let tunnel = match match transport {
+        knx_net::TunnelTransport::Udp => {
+            crate::operation_recordings::connect(state, gateway, TunnelAckWait::Standard, &recorder)
+                .await
+        }
+        transport => {
+            crate::operation_recordings::connect_with_transport(
+                state,
+                gateway,
+                TunnelAckWait::Standard,
+                &recorder,
+                transport,
+            )
+            .await
+        }
+    } {
         Ok(tunnel) => tunnel,
         Err(e) => {
             crate::operation_recordings::finish_error(&recorder, &e, serde_json::Value::Null);
@@ -864,7 +954,7 @@ pub(crate) async fn launch(
             // (AR18 review M6). If even that cannot be recorded, the drop
             // still does.
             let _ = activity.record_never_connected();
-            return Err(crate::tunnel_holder::gateway_connect_failed(gateway, &e));
+            return Err(connect_failure(gateway, &e, transport));
         }
     };
     let backups = BackupDestination {
@@ -873,6 +963,13 @@ pub(crate) async fn launch(
     };
     let (settler, settlement) =
         crate::programming_state::download_settler_receipted(state, incarnation, id, &prepared);
+    // The launch-time sample, taken from the live tunnel before it is handed
+    // to the session: the start answer carries these facts (skipped frames are
+    // deterministically 0 here). The worker re-samples at disconnect time for
+    // the job's status view.
+    let launch_connection = (transport == knx_net::TunnelTransport::Tcp).then(|| {
+        crate::device_compare_routes::ComparisonConnection::sampled(transport, tunnel.as_ref())
+    });
     *download = Some(DeviceDownloadSession::start_with_stop_receipted(
         id,
         tunnel,
@@ -898,7 +995,7 @@ pub(crate) async fn launch(
             .lock()
             .expect("state mutex poisoned") = None;
     }
-    Ok(())
+    Ok(launch_connection)
 }
 
 async fn start(
@@ -932,7 +1029,8 @@ async fn start(
     // (ADR-0153). Refused with 503 once a stop has begun, with nothing
     // started or sent.
     let stop = state.stop_admission.register_download()?;
-    launch(
+    // The legacy answer is byte-shaped: the launch facts are TCP-only.
+    let _ = launch(
         &state,
         locks,
         stop,
@@ -947,11 +1045,118 @@ async fn start(
             expected: Expected::Shown,
             batch: None,
         },
+        knx_net::TunnelTransport::Udp,
     )
     .await?;
     Ok(Json(StartResponse {
         download_id: body.plan_id,
     }))
+}
+
+/// Same body as the legacy start, plus the required project binding; nothing else.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TcpStartRequest {
+    plan_id: u64,
+    gateway: String,
+    confirmation: String,
+    #[serde(default)]
+    accept_untested: Option<String>,
+    binding: Binding,
+}
+
+/// The strict explicit-TCP sibling of `start`. The gates run in the legacy
+/// order — stop admission first (goal A3/KL-163: no new tunnel once a stop
+/// has begun), then the binding, the gateway and the plan, all before any
+/// I/O; the job then opens TCP only. The start answer carries the launch-time
+/// sample that `launch` took from the live tunnel after connect, before the
+/// worker's first telegram, so `skippedFramesBeforeDisconnect` is
+/// deterministically 0; the disconnect-time sample lives in the job's
+/// status view.
+async fn start_tcp(
+    State(state): State<SharedState>,
+    Json(body): Json<TcpStartRequest>,
+) -> Response {
+    // Goal A3: no new tunnel once a stop has begun (KL-163), before the
+    // gateway is parsed or any lock is taken — the same first gate as the
+    // legacy start. Its error body carries no `connection` facts: no
+    // tunnel was ever considered.
+    if let Err(error) = state.stop_admission.admit() {
+        return error.into_response();
+    }
+    // The binding is checked before any I/O, like the service-control sibling.
+    if let Err(error) = check_binding(&state, &body.binding) {
+        return error.into_response();
+    }
+    let transport = knx_net::TunnelTransport::Tcp;
+    let gateway = match parse_gateway(&body.gateway) {
+        Ok(gateway) => gateway,
+        Err(error) => return error.into_response(),
+    };
+    let shown = {
+        let slot = state
+            .device_download_plan
+            .lock()
+            .expect("state mutex poisoned");
+        match slot.as_ref() {
+            Some(ShownDownload::Single(shown)) if shown.id == body.plan_id => {
+                Some((shown.target, shown.partial, shown.changes))
+            }
+            _ => None,
+        }
+    };
+    let Some((target, partial, changes)) = shown else {
+        return conflict("that plan is no longer the one shown; ask for the plan again")
+            .into_response();
+    };
+    let authorisation = match authorise(target, &body.confirmation) {
+        Ok(authorisation) => authorisation,
+        Err(error) => return error.into_response(),
+    };
+    // The reservation and the stop token, exactly as the legacy start takes
+    // them: no monitor, scan or other download may run, and a stop from here
+    // on reaches this run's token.
+    let locks = match lock_tunnel(&state, None).await {
+        Ok(locks) => locks,
+        Err(error) => return error.into_response(),
+    };
+    let stop = match state.stop_admission.register_download() {
+        Ok(stop) => stop,
+        Err(error) => return error.into_response(),
+    };
+    // `launch` answers with the launch-time facts sampled from the live
+    // tunnel, so the start needs no readback from the installed session: a
+    // failed connect keeps its own `unopened` facts, and a successful start
+    // answers even if the session lock is momentarily contended.
+    let result = launch(
+        &state,
+        locks,
+        stop,
+        DeviceStart {
+            id: body.plan_id,
+            target,
+            partial,
+            changes,
+            gateway,
+            authorisation,
+            accept_untested: body.accept_untested.as_deref(),
+            expected: Expected::Shown,
+            batch: None,
+        },
+        transport,
+    )
+    .await;
+    match result {
+        Ok(Some(connection)) => axum::Json(WithConnection {
+            body: StartResponse {
+                download_id: body.plan_id,
+            },
+            connection,
+        })
+        .into_response(),
+        Ok(None) => ApiError::internal("a TCP start without a sampled connection").into_response(),
+        Err(error) => error.into_response(),
+    }
 }
 
 #[derive(Deserialize)]
@@ -1032,6 +1237,10 @@ struct StatusResponse {
     /// The backup taken before the first write, relative to the server's
     /// data directory, once it is on disk.
     backup_file: Option<String>,
+    /// Present only for explicit-TCP jobs: the connection facts sampled at
+    /// disconnect time (legacy UDP status JSON never gains this key).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    connection: Option<crate::device_compare_routes::ComparisonConnection>,
 }
 
 async fn status(
@@ -1074,6 +1283,7 @@ async fn status(
                 .display()
                 .to_string()
         }),
+        connection: session.connection(),
     }))
 }
 

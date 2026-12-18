@@ -168,8 +168,10 @@ async fn one_device(
             expected: Expected::Reviewed(&device.plan.plan),
             batch: Some(batch.id),
         },
+        knx_net::TunnelTransport::Udp,
     )
     .await;
+    // Batch devices run over UDP: the launch facts are TCP-only.
     if let Err(error) = started {
         return (refused(id, &error), false);
     }

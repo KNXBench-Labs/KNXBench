@@ -158,9 +158,11 @@ for (const language of ["en", "de"] as const) {
       const { panel } = await prepare(page, m);
       const transport = panel.locator('select[name="device-download-transport"]');
       await expect(transport).toHaveValue("udp");
-      const before = state.requests.length;
+      // A status poll may arrive meanwhile; what must not happen is any start request.
+      const starts = () => state.requests.filter((r) => r.path.startsWith("/api/device-download/start")).length;
+      const before = starts();
       await transport.selectOption("tcp");
-      expect(state.requests.length, "choosing TCP contacts nothing").toBe(before);
+      expect(starts(), "choosing TCP contacts nothing").toBe(before);
 
       await pressStart(page, m);
       const tcp = callsTo(state, "/api/device-download/start/tcp");

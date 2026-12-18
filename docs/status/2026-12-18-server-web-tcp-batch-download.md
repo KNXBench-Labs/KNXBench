@@ -2,8 +2,8 @@
 
 Status: source candidate on `work/wp29-batch-tcp-download-20261218`. Server half
 committed as `643354d0c` ("Add strict explicit-TCP batch download start
-endpoint"); web + e2e + docs are the uncommitted slice finished here. Evidence
-is loopback/simulator only; no real gateway was contacted.
+endpoint"), web + e2e as `ab1af764e`, docs as `03d728afa`. Evidence is
+loopback/simulator only; no real gateway was contacted.
 
 ## Server (`643354d0c`, `apps/knx-server` — untouched by this slice)
 
@@ -24,7 +24,7 @@ is loopback/simulator only; no real gateway was contacted.
   devices — present with all-null values when the connect failed, omitted for
   never-started rows and for all UDP rows.
 
-## Web (`apps/knx-web`, uncommitted)
+## Web (`ab1af764e`, `apps/knx-web`)
 
 - `DeviceDownloadPanel` passes the project `binding` into `DeviceDownloadBatch`.
 - Batch review gains a transport select: UDP default, frozen before the

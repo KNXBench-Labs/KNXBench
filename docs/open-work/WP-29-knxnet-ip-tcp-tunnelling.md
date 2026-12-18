@@ -272,7 +272,7 @@ transport select (UDP default, nothing contacted on choice, frozen before consen
 404/405 and inadmissible metadata to their own alerts and never falls back to UDP.
 Loopback/peer evidence only. [Evidence and limits](../status/2026-12-18-server-web-tcp-device-download.md).
 
-## Batch-download successor (18 December 2026; source candidate, uncommitted web slice)
+## Batch-download successor (18 December 2026; source candidate, `ab1af764e`)
 
 The batch download gains a strict explicit-TCP start,
 `POST /api/device-download/batch/start/tcp` (legacy body plus `binding`,

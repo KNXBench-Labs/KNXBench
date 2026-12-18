@@ -23,7 +23,8 @@ evidence only: no real-gateway interoperability.
 - Job status views gain an optional `connection` that is omitted when absent. For a TCP
   job `run()` samples it once more before `tunnel.disconnect()`, so the final view shows
   the disconnect-time skipped-frame count. UDP views stay shaped as before (no key).
-  Batch download stays UDP.
+  Batch download stays UDP by default; the explicit-TCP batch candidate is
+  `2026-12-18-server-web-tcp-batch-download.md`.
 - Web: `deviceDownloadTcpApi.ts` is the strict client (only `/start/tcp`, body
   `{ planId, gateway, confirmation, acceptUntested?, binding }`, refusal type with
   status, detail and facts, and `tcpStatusConnection` classifying a status view as
@@ -58,5 +59,5 @@ tests) and the panel lanes (9 tests).
 
 Experimental. The start answer is a launch snapshot: its skipped-frame count is always 0
 and is not a final wire total. The disconnect sample is a pre-disconnect reading, not
-telegram loss. No KNX IP Secure, no restore, no batch download over TCP. No real gateway
-was contacted.
+telegram loss. No KNX IP Secure, no restore, no batch download over TCP at the time (batch
+TCP is the 18 December source candidate). No real gateway was contacted.

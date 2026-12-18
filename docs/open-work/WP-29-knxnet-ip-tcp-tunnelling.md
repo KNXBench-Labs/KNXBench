@@ -272,6 +272,22 @@ transport select (UDP default, nothing contacted on choice, frozen before consen
 404/405 and inadmissible metadata to their own alerts and never falls back to UDP.
 Loopback/peer evidence only. [Evidence and limits](../status/2026-12-18-server-web-tcp-device-download.md).
 
+## Batch-download successor (18 December 2026; source candidate, uncommitted web slice)
+
+The batch download gains a strict explicit-TCP start,
+`POST /api/device-download/batch/start/tcp` (legacy body plus `binding`,
+`deny_unknown_fields`; validation order stop-admission → binding → gateway →
+shown-batch match → device check → reservation; pre-connect refusals carry no
+`connection` key). The start answer is `200 { batchId, transport: "tcp" }`; the
+legacy `/batch/start` answer is byte-identical. Batch status views always carry a
+top-level `transport` and per-device `connection` facts for launched TCP devices
+(present with all-null values on connect failure, omitted for never-started rows
+and all UDP rows). The batch review offers a transport select (UDP default,
+frozen before the per-device consents, back to UDP after every outcome); TCP
+without a project binding is refused locally with zero requests; the web client
+only ever posts the strict route and never falls back to UDP.
+Loopback/peer evidence only. [Evidence and limits](../status/2026-12-18-server-web-tcp-batch-download.md).
+
 ## References
 
 [Open work](../OPEN_WORK.md) · [Architecture](../ARCHITECTURE.md) ·

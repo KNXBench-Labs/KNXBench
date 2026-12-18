@@ -1,6 +1,6 @@
 # WP-53 — KNX USB HID transport (research only)
 
-Origin: owner decision 30 November 2026 (WP-26 remainder). Status: research exit satisfied by [2026-12-18-knx-usb-hid-findings.md](../research/2026-12-18-knx-usb-hid-findings.md) (verified facts plus what needs hardware); awaiting owner Go for an implementation WP. UI still shows USB HID as unsupported. **Research only: no code and no support claim until the owner gives a Go.**
+Origin: owner decision 30 November 2026 (WP-26 remainder). Status: research exit satisfied by [2026-12-18-knx-usb-hid-findings.md](../research/2026-12-18-knx-usb-hid-findings.md) (verified facts plus what needs hardware), independently reviewed docs-only (CHANGES REQUESTED, corrected in place): [inputs review](../research/2026-12-18-wp53-wp54-wp56-inputs-review.md); awaiting owner Go for an implementation WP. UI still shows USB HID as unsupported. **Research only: no code and no support claim until the owner gives a Go.**
 
 ## Question
 

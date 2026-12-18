@@ -69,13 +69,15 @@ add-on at one shared password on a trusted LAN/VPN.
    add-on around the `knxbench/knxbench-server` image is a separate
    repository and remains subject to KL-22 (one shared password, no per-user
    rights, trusted LAN/VPN only, self-signed TLS caveat).
-4. **Layering.** The exporter lives behind the existing Exporter adapter
-   boundary (Parser → Validation → Normalized KNX Model → Application →
+4. **Layering.** The exporter sits in the exporter role of the documented
+   data pipeline (Parser → Validation → Normalized KNX Model → Application →
    Exporter), as a pure crate in the `knx-csv` pattern (like `crates/knx-csv`:
    project data in, text out; no filesystem, SQLite, HTTP or `AppState` inside;
-   orchestration in `apps/knx-server` / `apps/knx-cli`). The KNX domain core
-   (`knx-core`) is untouched; the exporter reads the normalized model and the
-   effective (declared-vs-linked) DPT resolution, it does not change them.
+   orchestration in `apps/knx-server` / `apps/knx-cli`). There is no `Exporter`
+   trait today ([PLUGIN_FEASIBILITY](../PLUGIN_FEASIBILITY.md)); this decision
+   introduces none. The KNX domain core (`knx-core`) is untouched; the exporter
+   reads the normalized model and the effective (declared-vs-linked) DPT
+   resolution, it does not change them.
 5. **Done when.** No compatibility claim before a real Home Assistant
    configuration test: the exported YAML is loaded into a running HA (pinned
    baseline or newer) and the entities, address roles and DPT decoding behave

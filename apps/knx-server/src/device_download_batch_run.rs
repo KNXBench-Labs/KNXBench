@@ -168,6 +168,7 @@ async fn one_device(
             expected: Expected::Reviewed(&device.plan.plan),
             batch: Some(batch.id),
         },
+        knx_net::TunnelTransport::Udp,
     )
     .await;
     if let Err(error) = started {

@@ -191,9 +191,10 @@ struct TcpCompareRequest {
 }
 
 /// Transport facts of one explicit-TCP run; also the device-diagnostics `connection` view.
+/// `pub` because the download session exposes them on its public accessor.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ComparisonConnection {
+pub struct ComparisonConnection {
     requested_transport: &'static str,
     actual_transport: Option<String>,
     assigned_address: Option<String>,

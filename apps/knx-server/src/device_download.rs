@@ -133,6 +133,10 @@ struct Shared {
     stop: Arc<DownloadStop>,
     /// This run's operation recording (DIAG-03); finished after cleanup.
     recorder: knx_app::operation_recording::OperationRecorder,
+    /// Explicit-TCP runs only: the facts sampled at disconnect time, while
+    /// the real handle still exists (the start answer carries the
+    /// launch-time sample instead; None for legacy UDP runs).
+    connection: Mutex<Option<crate::device_compare_routes::ComparisonConnection>>,
     /// Test-only: runs once when the backup is durable, before the commit.
     #[cfg(test)]
     after_keep: Mutex<Option<Box<dyn FnOnce() + Send>>>,
@@ -270,9 +274,20 @@ impl DeviceDownloadSession {
                 "timing": format!("{timing:?}"),
             }),
         );
+        // Sampled while the real handle exists, before the worker can
+        // disconnect it: the start answer carries these launch-time facts
+        // (skipped frames are deterministically 0). The disconnect-time
+        // sample is taken in `run`, where the final count lands.
+        let connection = (tunnel.transport() == knx_net::TunnelTransport::Tcp).then(|| {
+            crate::device_compare_routes::ComparisonConnection::sampled(
+                knx_net::TunnelTransport::Tcp,
+                tunnel.as_ref(),
+            )
+        });
         let shared = Arc::new(Shared {
             stop,
             recorder,
+            connection: Mutex::new(connection),
             #[cfg(test)]
             after_keep: Mutex::new(None),
             #[cfg(test)]
@@ -400,6 +415,16 @@ impl DeviceDownloadSession {
             return true;
         }
         matches!(self.status(), DownloadStatus::Running)
+    }
+
+    /// The disconnect-time facts sampled for an explicit-TCP run, once the
+    /// run has reached cleanup; the launch-time sample until then.
+    pub fn connection(&self) -> Option<crate::device_compare_routes::ComparisonConnection> {
+        self.shared
+            .connection
+            .lock()
+            .expect("download connection poisoned")
+            .clone()
     }
 
     pub fn status(&self) -> DownloadStatus {
@@ -730,6 +755,23 @@ async fn run(
         _ => None,
     };
     *shared.status.lock().expect("download status poisoned") = status;
+    // The disconnect-time sample, while the real handle still exists: the
+    // final skipped-frame count only lands here. Explicit-TCP jobs only,
+    // and only into the status view / recording, never the start answer.
+    if tunnel.transport() == knx_net::TunnelTransport::Tcp {
+        let connection = crate::device_compare_routes::ComparisonConnection::sampled(
+            knx_net::TunnelTransport::Tcp,
+            tunnel.as_ref(),
+        );
+        *shared
+            .connection
+            .lock()
+            .expect("download connection poisoned") = Some(connection.clone());
+        shared.recorder.note(
+            "connection",
+            serde_json::to_value(&connection).unwrap_or_default(),
+        );
+    }
     let cleanup = tunnel.disconnect().await;
     let _ = activity.record_cleanup(cleanup.is_ok());
     let summary = serde_json::json!({
@@ -867,6 +909,7 @@ impl DeviceDownloadSession {
                 // too late, as for a real run past its first change.
                 stop: Arc::new(DownloadStop::already_committed()),
                 recorder: knx_app::operation_recording::OperationRecorder::disabled(),
+                connection: Mutex::new(None),
                 after_keep: Mutex::new(None),
                 #[cfg(test)]
                 before_record_check: Mutex::new(None),

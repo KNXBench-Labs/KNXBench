@@ -125,7 +125,7 @@ for (const language of ["en", "de"] as const) {
       expect(state.starts.length + state.tcpStarts.length).toBe(0);
 
       await confirmStart(page, m);
-      expect(state.tcpStarts).toEqual([{ ...START_BODY, binding: BINDING }]);
+      await expect.poll(() => state.tcpStarts).toEqual([{ ...START_BODY, binding: BINDING }]);
       expect(state.starts, "no legacy UDP start").toEqual([]);
 
       const facts = page.locator("[data-system2-connection]");
@@ -192,7 +192,7 @@ for (const language of ["en", "de"] as const) {
       await prepareAndFill(page);
       await expect(page.locator("[data-system2-transport]")).toHaveValue("udp");
       await confirmStart(page, m);
-      expect(state.starts).toEqual([START_BODY]);
+      await expect.poll(() => state.starts).toEqual([START_BODY]);
       expect((state.starts[0] as Record<string, unknown>)).not.toHaveProperty("binding");
       expect(state.tcpStarts).toEqual([]);
       await expect(page.locator("[data-system2-connection]")).toHaveCount(0);

@@ -344,7 +344,7 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
       {!active(status) && status.backupAvailable && !status.prestateDiffers && <section aria-label={t("system2.recovery")}>
         <h4>{t("system2.recovery")}</h4><p>{t("system2.recoveryNote")}</p>
         {originalTerms === null ? <p className="form-warning">{t("system2.recoveryTermsUnavailable")}</p> : status.recoveryPhrase !== null && <>
-          <label>{t("system2.transport")}<select data-system2-recovery-transport value={recoveryTransport} disabled={pending}
+          <label>{t("system2.recoveryTransport")}<select data-system2-recovery-transport value={recoveryTransport} disabled={pending}
             onChange={(e) => setRecoveryTransport(e.target.value === "tcp" ? "tcp" : "udp")}>
             <option value="udp">UDP</option><option value="tcp" disabled={binding === undefined}>{t("system2.transport.tcp")}</option>
           </select></label><p className="device-download-transport-hint">{t("system2.transportHint")}</p>

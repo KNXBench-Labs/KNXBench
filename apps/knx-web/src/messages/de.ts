@@ -194,6 +194,7 @@ export const messages: Record<MessageKey, string> = {
   "system2.refusal": "Vom Server gemeldeter Grund: {reason}.",
   "system2.startRefused": "Der Server hat diese Startanfrage abgelehnt: {reason}.",
   "system2.transport": "Transport",
+  "system2.recoveryTransport": "Transport der Wiederherstellung",
   "system2.transport.tcp": "TCP (experimentell)",
   "system2.transportHint": "UDP ist der Standard; TCP wird ausdrücklich gewählt und fällt nie auf UDP zurück, wiederholt nichts und spielt nichts erneut ab. Der Plan ist für beides derselbe; die Auswahl kontaktiert nichts.",
   "system2.tcpNeedsProject": "TCP braucht einen offenen Projektstand. Es wurde nichts kontaktiert.",

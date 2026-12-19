@@ -214,6 +214,7 @@ export const messages = {
   "system2.refusal": "Reason reported by the server: {reason}.",
   "system2.startRefused": "The server refused this start request: {reason}.",
   "system2.transport": "Transport",
+  "system2.recoveryTransport": "Recovery transport",
   "system2.transport.tcp": "TCP (experimental)",
   "system2.transportHint": "UDP is the default; TCP is chosen explicitly and never falls back to UDP, retries or replays. The plan is the same for both; choosing contacts nothing.",
   "system2.tcpNeedsProject": "TCP needs an open project snapshot. Nothing was contacted.",

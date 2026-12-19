@@ -66,6 +66,9 @@ against the firmware's own validator are maintained with that firmware.
 - Pixel-accurate device preview (later, owner Q15).
 - Downloading a configuration to a device: needs its own qualification and
   explicit authorisation; not planned here.
+- WP-42.5 (proposed, 19 December 2026): open object-directory module and mapping
+  contract, [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Proposed),
+  [package brief](../packages/WP42-5-open-object-directory.md) (planned).
 
 ## Follow-up WP-48.4 (F04–F06)
 

@@ -1,0 +1,50 @@
+# WP-42.5: Open object-directory module and mapping contract
+
+Status: planned
+Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Proposed; implementation starts only after Accepted)
+Parent: [WP-42](../open-work/WP-42-device-configuration-modules.md)
+
+## Objective
+
+Define and implement an open, versioned `object-directory` package kind and
+the binding reference by symbolic key, with size/direction/DPT validation,
+backward compatible with explicit object numbers.
+
+## Non-goals
+
+- Downloading a profile to a device, any bus, USB, flash or hardware work.
+- Group addresses in profiles.
+- Using or imitating any closed vendor tool or data.
+- Changing stored documents or the raw-number (Q14) path.
+
+## Dependencies
+
+- Owner acceptance of ADR-0195 and answers to its open questions.
+- A firmware-side directory example and validator for the differential test
+  (private firmware repository; evidence summarised without local paths).
+- WP-42.1-42.3 (delivered).
+
+## Allowed files (once implementation is authorised)
+
+- `docs/contracts/device-configuration-modules.md`, a new directory contract,
+  the ADR and WP-42 status lines.
+- Devconf engine/codec crate sources and tests, CLI `knx devconf validate`
+  inputs, and golden vectors under the existing test fixtures.
+- Nothing else; project schema changes only with a separate decision.
+
+## Acceptance checks
+
+- Golden vectors and negative cases from the ADR test plan pass.
+- Keyed and raw-number bindings export identical bytes.
+- Differential test against the firmware validator agrees on all vectors.
+- `python3 tools/run_package_gate.py --base origin/main` passes.
+- `python3 tools/check_local_info.py` passes.
+
+## Budget
+
+Proposed, pending owner approval: one planning/contract package, then one
+implementation package, then one review package.
+
+## Reviewer
+
+Pending owner assignment.

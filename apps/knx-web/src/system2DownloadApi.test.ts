@@ -413,13 +413,19 @@ describe("strict explicit-TCP System-2 start/recover client", () => {
     expect(recoverFetch.mock.calls[0][0]).toBe("/api/device-system2/recover/tcp");
     expect(JSON.parse(recoverFetch.mock.calls[0][1].body)).toEqual({ ...recoverBody, binding });
   });
-  it("accepts a v6 2xx status with connection facts and legacy v1-v5 2xx answers, no UDP fallback", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...tcpStatus, state: "finished" }), { status: 200 })));
+  it("accepts a v6 2xx status with connection facts and refuses v1/v5 2xx answers, no UDP fallback", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify({ ...tcpStatus, state: "finished" }), { status: 200 })));
     expect((await system2.startSystem2Tcp(startBody, binding)).connection).toEqual(tcpConnection);
-    const legacyWire = wireV5(status);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(legacyWire), { status: 200 })));
-    const row = await system2.startSystem2Tcp(startBody, binding);
-    expect(row.schemaVersion).toBe(5); expect(row.connection).toBeNull();
+    expect((await system2.recoverSystem2Tcp(recoverBody, binding)).connection).toEqual(tcpConnection);
+    for (const wire of [wireV5(status), wireV1(status)]) {
+      const older = vi.fn().mockImplementation(async () => new Response(JSON.stringify(wire), { status: 200 }));
+      vi.stubGlobal("fetch", older);
+      for (const call of [() => system2.startSystem2Tcp(startBody, binding), () => system2.recoverSystem2Tcp(recoverBody, binding)]) {
+        const refused = await tcpRefused(call());
+        expect([refused.status, refused.connection]).toEqual([0, null]);
+      }
+      expect(older.mock.calls.map((c) => c[0])).toEqual(["/api/device-system2/start/tcp", "/api/device-system2/recover/tcp"]);
+    }
   });
   it("maps 404/405 and 409 system2ContextChanged to refusals, with or without valid connection facts", async () => {
     for (const code of [404, 405]) {

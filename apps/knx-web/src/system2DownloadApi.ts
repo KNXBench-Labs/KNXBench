@@ -169,6 +169,10 @@ function checkedStatus(value: unknown): System2Status {
   if (row.schemaVersion === 5) return checkedStatusBody({ ...row, ...olderConnection });
   return checkedStatusBody(row);
 }
+/** The strict TCP routes answer schema v6 only: an older version is never normalised to success. */
+function checkedStatusV6(value: unknown): System2Status {
+  return checkedStatusBody(checked<System2Status>(value, statusV6));
+}
 function checkedStatusBody(row: System2Status): System2Status {
   if (row.totalSteps !== null && row.completedSteps > row.totalSteps) throw new Error("Invalid System-2 checkpoint counts.");
   if (row.downloadTotalSteps !== null && row.downloadCompletedSteps > row.downloadTotalSteps) throw new Error("Invalid System-2 download counts.");
@@ -232,8 +236,8 @@ export class System2TcpRefusal extends Error {
 
 /**
  * Posts only the strict sibling `/start/tcp`: the exact legacy body plus the project binding.
- * An older server answers 404/405, never a UDP start. A 2xx must be a v1-v6 status; anything
- * else is a status-0 refusal.
+ * An older server answers 404/405, never a UDP start. A 2xx must be a v6 status; anything
+ * else, including an older schema version, is a status-0 refusal.
  */
 export async function startSystem2Tcp(body: System2Start, binding: DeviceDownloadBinding): Promise<System2Status> {
   return postTcpStatus({ ...body, binding }, "/api/device-system2/start/tcp");
@@ -261,10 +265,9 @@ async function postTcpStatus(body: unknown, path: string): Promise<System2Status
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new System2TcpRefusal(0, null, null);
   }
-  // The strict route answers with the same versioned status as the legacy route; a malformed
-  // 2xx is a status-0 refusal, never a fallback to the UDP route.
+  // The strict route answers schema v6 only; a malformed or older 2xx is a status-0 refusal, never a fallback to the UDP route.
   try {
-    return checkedStatus(value);
+    return checkedStatusV6(value);
   } catch {
     throw new System2TcpRefusal(0, null, validTcpConnection((value as { connection?: unknown }).connection, false)
       ? (value as { connection: TcpConnectionFacts }).connection : null);

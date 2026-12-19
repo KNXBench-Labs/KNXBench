@@ -470,21 +470,69 @@ it("maps a malformed 2xx of the strict TCP route to the metadata alert (status 0
     .toContain("was not an admissible status");
   expect(mock.startSystem2).not.toHaveBeenCalled();
 });
-it("recovers over explicit TCP with the binding and shows the run's connection facts", async () => {
-  mock.getSystem2Status.mockResolvedValue({ ...tcpStatus, state: "interrupted", backupAvailable: true, mutationMayHaveStarted: true, recoveryPhrase: "Recover original actual state", downloadPhrase: preview.downloadPhrase, releasePhrase: preview.releasePhrase });
-  await render();
-  // The transport select lives in the consent fieldset while a preview exists; with a
-  // retained status only, the recovery section is shown — prepare first, then attach.
-  await prepare(); await confirmations(); await chooseTransport("tcp");
-  mock.getSystem2Status.mockResolvedValue({ ...tcpStatus, state: "interrupted", backupAvailable: true, mutationMayHaveStarted: true, recoveryPhrase: "Recover original actual state", downloadPhrase: preview.downloadPhrase, releasePhrase: preview.releasePhrase });
-  await click("[data-system2-refresh]");
+const recoverableTcp = { ...tcpStatus, state: "interrupted" as const, backupAvailable: true, mutationMayHaveStarted: true, recoveryPhrase: "Recover original actual state", downloadPhrase: preview.downloadPhrase, releasePhrase: preview.releasePhrase };
+async function chooseRecoveryTransport(value: "udp" | "tcp") {
+  const select = host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!;
+  expect(select).not.toBeNull();
+  await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+}
+async function fillRecovery() {
   for (const [key, value] of Object.entries({ recoveryConfirmation: "Recover original actual state", downloadConfirmation: preview.downloadPhrase, releaseConfirmation: preview.releasePhrase })) await input(`[data-system2-recovery='${key}']`, value);
+}
+it("recovers over explicit TCP chosen in the recovery section from a retained status only", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp);
+  await render();
+  expect(host.querySelector("[data-system2-transport]")).toBeNull();
+  await chooseRecoveryTransport("tcp"); await fillRecovery();
   mock.recoverSystem2Tcp.mockResolvedValue({ ...tcpStatus, state: "restoring", recoveryPhrase: null, downloadPhrase: null, releasePhrase: null });
   await click("[data-system2-recover]");
   expect(mock.recoverSystem2Tcp).toHaveBeenCalledExactlyOnceWith({ operationId: status.operationId, gateway: "192.0.2.1:3671", recoveryConfirmation: "Recover original actual state", downloadConfirmation: preview.downloadPhrase, releaseConfirmation: preview.releasePhrase }, binding);
   expect(mock.recoverSystem2).not.toHaveBeenCalled();
   const line = host.querySelector("[data-system2-connection]");
   expect(line).not.toBeNull(); expect(line!.textContent).toContain("Opened TCP · assigned 1.1.250");
+});
+it("shows a visible recovery transport select defaulting to UDP, TCP disabled without a binding", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp);
+  await render();
+  const select = host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!;
+  expect(select).not.toBeNull(); expect(select.value).toBe("udp");
+  expect(select.closest("section")!.getAttribute("aria-label")).toBe("Explicit original-state recovery");
+  expect(select.querySelector<HTMLOptionElement>("option[value='tcp']")!.disabled).toBe(false);
+  await act(async () => root.unmount()); root = createRoot(host);
+  await render(10, project, false);
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!.querySelector<HTMLOptionElement>("option[value='tcp']")!.disabled).toBe(true);
+});
+it("keeps recovery on UDP after a TCP start: the start select is never reused", async () => {
+  await render(); await prepare(); await confirmations(); await chooseTransport("tcp");
+  await click("[data-system2-start]");
+  expect(mock.startSystem2Tcp).toHaveBeenCalledOnce();
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp); await click("[data-system2-refresh]");
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!.value).toBe("udp");
+  await fillRecovery();
+  mock.recoverSystem2.mockResolvedValue({ ...status, state: "restoring" });
+  await click("[data-system2-recover]");
+  expect(mock.recoverSystem2).toHaveBeenCalledOnce(); expect(mock.recoverSystem2Tcp).not.toHaveBeenCalled();
+});
+it("refuses TCP recovery locally without a binding, contacting nothing", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp);
+  await render(10, project, false);
+  await chooseRecoveryTransport("tcp"); await fillRecovery();
+  await click("[data-system2-recover]");
+  expect(mock.recoverSystem2Tcp).not.toHaveBeenCalled(); expect(mock.recoverSystem2).not.toHaveBeenCalled();
+  expect(host.querySelector("[data-system2-tcp-error]")!.textContent).toContain("project");
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!.value).toBe("udp");
+});
+it("shows a strict TCP recovery refusal's mapped reason and connection facts, never falling back to UDP", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp);
+  await render(); await chooseRecoveryTransport("tcp"); await fillRecovery();
+  mock.recoverSystem2Tcp.mockRejectedValueOnce(new System2TcpRefusal(409, "the project changed since this review; prepare again", tcpConnectionUnopened));
+  await click("[data-system2-recover]");
+  expect(mock.recoverSystem2Tcp).toHaveBeenCalledOnce(); expect(mock.recoverSystem2).not.toHaveBeenCalled();
+  expect(host.querySelector("[data-system2-tcp-error]")!.textContent).toBe("the project changed since this review; prepare again");
+  // The follow-up poll shows the retained run's own facts, not the refused attempt's.
+  expect(host.querySelector("[data-system2-connection]")!.textContent).toContain("Opened TCP");
+  expect(host.querySelector("[data-system2-unknown]")).not.toBeNull();
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!.value).toBe("udp");
 });
 it("keeps recovery on the legacy UDP route by default", async () => {
   mock.getSystem2Status.mockResolvedValue(recoveryStatus); await render();

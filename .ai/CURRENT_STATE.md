@@ -1,5 +1,5 @@
 # Restart snapshot — open tracks (observed 2026-12-19)
-## WP-42.5 open object directory (slice 1 DELIVERED; slice 2 open; observed 2026-12-19)
+## WP-42.5 open object directory (WAITING; slice 1 delivered, slice 2 open; observed 2026-12-19)
 - Slice 1 (directory format v1, module format 2, engine, CLI `knx devconf check-directory`/`--directory`, `docs/contracts/object-directory.md`) is on `main` (head `d298184b9`); two independent reviews, change-scoped package gate green (4244 Rust tests, corpus 102/102).
 - Open: slice 2 editor display, differential test against the private firmware validator, key reuse across directory versions (not testable offline). Exclusivity of `object`/`object_key` stays a module rule (ADR-0195 amendment). Offline only: no bus, device, USB or flash.
 ## WP-11 native acceptance (ACTIVE correction; observed 2026-12-02)

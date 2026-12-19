@@ -1,7 +1,7 @@
 # Object directory
 
-Status: WP-42.5 slice 1 (format, engine, CLI). Editor display and the differential test against
-a firmware validator are open.
+Status: WP-42.5 slices 1 (format, engine, CLI) and 2 (stateless validate route, read-only findings
+display). The differential test against a firmware validator and group-address display are open.
 Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md).
 
 An **object directory** is an open, versioned, declarative list of the communication objects a
@@ -127,4 +127,17 @@ and findings with `kind` and `class`.
 - Key reuse (a retired key reused for another meaning across directory versions) cannot be checked
   from one directory file and is not tested offline.
 - No differential test against a firmware validator yet (open acceptance item of WP-42.5).
-- No editor display of the directory yet (slice 2).
+- No group-address display next to keys and no directory storage in profiles; the findings view
+  works on files loaded for one check only.
+
+## Stateless validate route (slice 2)
+
+`POST /api/devconf/validate` takes `{ moduleB64, documentB64, directoryB64? }` (base64url, no
+padding; unknown members refused). Caps: module, document and directory 1 MiB each (413
+`devconfTooLarge`). Unusable module, document encoding or directory: 422 `devconfModuleInvalid`,
+`devconfDocumentInvalid`, `devconfDirectoryInvalid`; a directory for a module without
+`requires_directory` or with another id: 422 `devconfDirectoryMismatch`. Document findings are a
+200 answer: `valid`, `summary` (`invalid`, `unresolved`, `warnings`, `resolved`), `findings`
+(`class`, `path`, `rule`, `message`) and `omitted`. Without a directory every key is `unresolved`,
+never `invalid` (ADR-0195 (e)). The route reads no project, file, bus or device and stores nothing.
+The panel shows the same findings read-only and never rewrites the stored document.

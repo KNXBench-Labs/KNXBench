@@ -1,7 +1,8 @@
 # WP-42.5: Open object-directory module and mapping contract
 
-Status: slice 1 implemented (format, engine, CLI, fixtures, tests); slice 2 (editor display) and the
-differential test against the firmware validator are open. Package not closed.
+Status: slices 1 (format, engine, CLI, fixtures, tests) and 2 (stateless `POST /api/devconf/validate`,
+read-only findings display in the device config panel, offline) implemented; group-address display and
+the differential test against the firmware validator are open. Package not closed.
 Contract: [object directory](../contracts/object-directory.md)
 Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Accepted 2026-12-19; implementation needs an explicit Go)
 Parent: [WP-42](../open-work/WP-42-device-configuration-modules.md)

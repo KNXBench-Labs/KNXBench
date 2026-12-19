@@ -1566,6 +1566,7 @@ impl Refusal {
             message: None,
             refusal: None,
             settlement: crate::device_system2::settlement::Receipt::NotRecorded,
+            connection: None,
         });
         let root = self.state.device_system2.root(&self.state).unwrap();
         let body = super::super::dto::decode(
@@ -1588,6 +1589,7 @@ impl Refusal {
             body,
             GATEWAY.parse().unwrap(),
             lease,
+            knx_net::TunnelTransport::Udp,
         )
         .await;
         http(&self.router, "/api/device-system2/status", None, 200).await

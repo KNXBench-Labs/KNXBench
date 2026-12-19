@@ -49,8 +49,9 @@ pub(super) struct Preview {
 }
 /// Status output version; the private `Metadata` file and `Preview` stay at version 1.
 /// Version 2 added `failureDiagnostics`, version 3 `downloadResult`, version 4
-/// `finalStepFailures`, version 5 `postLoadOctets`; older exact-version clients refuse it.
-pub(super) const STATUS_SCHEMA_VERSION: u8 = 5;
+/// `finalStepFailures`, version 5 `postLoadOctets`, version 6 `connection`; older
+/// exact-version clients refuse it.
+pub(super) const STATUS_SCHEMA_VERSION: u8 = 6;
 /// The operation identity the status shows, without the private file's schema version, so
 /// the flattened status carries exactly one `schemaVersion` key.
 #[derive(Clone, Serialize)]
@@ -119,6 +120,10 @@ pub(super) struct Status {
     pub download_total_steps: Option<usize>,
     /// What this process's terminal project settlement did; `notRecorded` after restart or reopen.
     pub project_settlement: super::settlement::Receipt,
+    /// Transport facts of this process's explicit-TCP operation; null for UDP and for
+    /// historical/reloaded records without in-memory transport facts. Volatile, never
+    /// persisted.
+    pub connection: Option<crate::device_compare_routes::ComparisonConnection>,
 }
 /// Source-model pointer versus device read: lower-case hex (eight digits, or four for a
 /// two-octet reply, never padded) or "refused".
@@ -205,6 +210,15 @@ impl Track {
         }
     }
 }
+/// Project snapshot a strict explicit-TCP System-2 request is bound to; same shape as
+/// the device-download binding.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct ProjectBinding {
+    pub server_incarnation: String,
+    pub project_incarnation: u64,
+    pub revision: u64,
+}
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Start {
@@ -215,6 +229,32 @@ pub(super) struct Start {
     pub download_confirmation: String,
     pub release_confirmation: String,
     pub recovery_track: Track,
+}
+/// Strict explicit-TCP start: the exact legacy body plus the required project binding.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct StartTcp {
+    pub preparation_id: String,
+    pub gateway: String,
+    pub confirmation: String,
+    pub hypothesis_confirmation: String,
+    pub download_confirmation: String,
+    pub release_confirmation: String,
+    pub recovery_track: Track,
+    pub binding: ProjectBinding,
+}
+impl StartTcp {
+    pub fn into_start(self) -> Start {
+        Start {
+            preparation_id: self.preparation_id,
+            gateway: self.gateway,
+            confirmation: self.confirmation,
+            hypothesis_confirmation: self.hypothesis_confirmation,
+            download_confirmation: self.download_confirmation,
+            release_confirmation: self.release_confirmation,
+            recovery_track: self.recovery_track,
+        }
+    }
 }
 impl Start {
     pub fn confirmations(&self) -> HardwareConfirmations<'_> {
@@ -234,6 +274,28 @@ pub(super) struct Recover {
     pub recovery_confirmation: String,
     pub download_confirmation: String,
     pub release_confirmation: String,
+}
+/// Strict explicit-TCP recovery: the exact legacy body plus the required project binding.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct RecoverTcp {
+    pub operation_id: String,
+    pub gateway: String,
+    pub recovery_confirmation: String,
+    pub download_confirmation: String,
+    pub release_confirmation: String,
+    pub binding: ProjectBinding,
+}
+impl RecoverTcp {
+    pub fn into_recover(self) -> Recover {
+        Recover {
+            operation_id: self.operation_id,
+            gateway: self.gateway,
+            recovery_confirmation: self.recovery_confirmation,
+            download_confirmation: self.download_confirmation,
+            release_confirmation: self.release_confirmation,
+        }
+    }
 }
 impl Recover {
     pub fn confirmations(&self) -> HardwareRecoveryConfirmations<'_> {

@@ -36,23 +36,35 @@ fn a_new_app_state_gives_system2_the_patient_profile_and_nothing_else() {
     }
 }
 
-/// Source-bound: the worker's two tunnel connections ask for the patient ACK wait, none uses the
-/// plain connector call, and its three session runs use `system2_timing` and not the ordinary
-/// download timing. A behavioural run needs the digest-pinned public package of the mounted tests.
+/// Source-bound: the worker's UDP connections ask for the patient ACK wait; its TCP
+/// connections use the transport-specific path with the standard wait, never the plain
+/// connector call; its three session runs use `system2_timing` and not the ordinary
+/// download timing. A behavioural run needs the synthetic mounted fixture.
 #[test]
 fn the_worker_connects_patiently_and_runs_on_the_system2_timing() {
     let worker: String = include_str!("../worker.rs").split_whitespace().collect();
     let count = |needle: &str| worker.matches(needle).count();
-    // Both connections go through the operation recorder (DIAG-03), patiently.
+    // One legacy UDP connection through the operation recorder, patiently.
     assert_eq!(
         count("operation_recordings::connect("),
-        2,
-        "two connections"
+        1,
+        "one recorded UDP connection"
     );
     assert_eq!(
-        count("gateway,TunnelAckWait::Patient,&recorder,)"),
-        2,
-        "both connections are patient"
+        count("gateway,TunnelAckWait::Patient,recorder)"),
+        1,
+        "the UDP connection is patient"
+    );
+    // The explicit-TCP sibling opens TCP only with the standard wait.
+    assert_eq!(
+        count("operation_recordings::connect_with_transport("),
+        1,
+        "one recorded TCP connection"
+    );
+    assert_eq!(
+        count("gateway,TunnelAckWait::Standard,recorder,transport,)"),
+        1,
+        "the TCP connection is standard and transport-specific"
     );
     assert_eq!(count(".connect_tunnel("), 0, "no plain connection");
     assert_eq!(
@@ -60,11 +72,16 @@ fn the_worker_connects_patiently_and_runs_on_the_system2_timing() {
         0,
         "no unrecorded connection"
     );
-    // Three session runs, plus the two recording headers naming that timing.
+    // Three session runs, plus the two branch pairs of recording headers.
     assert_eq!(
         count("tunnel_settings(TunnelAckWait::Patient,&state.system2_timing,)"),
-        2,
-        "both recordings name the patient settings"
+        1,
+        "the UDP recording names the patient settings"
+    );
+    assert_eq!(
+        count("tunnel_settings_with_transport(TunnelAckWait::Standard,&state.system2_timing,transport,)"),
+        1,
+        "the TCP recording names the requested transport and standard wait"
     );
     assert_eq!(count("state.system2_timing"), 5, "three session runs");
     assert_eq!(

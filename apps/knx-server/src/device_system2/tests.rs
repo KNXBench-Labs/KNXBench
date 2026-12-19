@@ -55,8 +55,10 @@ async fn mounted_routes_are_authenticated_and_idle_is_null() {
         ("GET", "operations"),
         ("POST", "prepare"),
         ("POST", "start"),
+        ("POST", "start/tcp"),
         ("POST", "cancel"),
         ("POST", "recover"),
+        ("POST", "recover/tcp"),
         ("POST", "select"),
     ] {
         let request = Request::builder()
@@ -103,6 +105,11 @@ fn restart_reattaches_selected_original_without_inventing_a_backup() {
     assert!(status.recovery_phrase.is_none());
     assert!(status.download_phrase.is_none());
     assert!(status.release_phrase.is_none());
+    // Historical/reloaded records carry no in-memory transport facts.
+    assert!(status.connection.is_none());
+    let view = serde_json::to_value(&status).unwrap();
+    assert_eq!(view["schemaVersion"], 6);
+    assert_eq!(view["connection"], serde_json::Value::Null);
     assert!(matches!(
         service.control.snapshot().settlement,
         knx_app::property_validation::System2Settlement::Idle
@@ -144,6 +151,7 @@ async fn timeout_keeps_actual_task_and_busy_legacy_locks_cannot_escape_their_dea
         message: None,
         refusal: None,
         settlement: crate::device_system2::settlement::Receipt::NotRecorded,
+        connection: None,
     });
     // Directly hold an admission lock: the ordinary drain's initial inspection
     // must itself be inside its bounded behavior, not wait before starting it.
@@ -233,6 +241,74 @@ async fn recovery_evidence_is_fenced_from_file_routes_and_static_symlink_aliases
     assert!(crate::paths::resolve_in_data_dir(directory.path(), super::ROOT_NAME).is_err());
 }
 
+#[tokio::test]
+async fn historical_select_status_and_operations_views_carry_null_connection() {
+    use axum::{body::Body, http::Request};
+    use std::sync::Arc;
+    use tower::ServiceExt;
+    let directory = tempfile::tempdir().unwrap();
+    let state = Arc::new(crate::AppState::new(directory.path().to_path_buf()));
+    let meta = metadata();
+    state
+        .device_system2
+        .root(&state)
+        .unwrap()
+        .create(&meta)
+        .unwrap();
+    let router = crate::app(state.clone(), None);
+    let select = Request::post("/api/device-system2/select")
+        .header("content-type", "application/json")
+        .body(Body::from(
+            serde_json::to_vec(&serde_json::json!({ "operationId": meta.operation_id })).unwrap(),
+        ))
+        .unwrap();
+    let response = router.clone().oneshot(select).await.unwrap();
+    assert_eq!(response.status(), 200);
+    let body: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(response.into_body(), 128 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(body["schemaVersion"], 6);
+    assert_eq!(body["connection"], serde_json::Value::Null);
+    let status = router
+        .clone()
+        .oneshot(
+            Request::get("/api/device-system2/status")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(status.status(), 200);
+    let status: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(status.into_body(), 128 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(status["schemaVersion"], 6);
+    assert_eq!(status["connection"], serde_json::Value::Null);
+    let operations = router
+        .oneshot(
+            Request::get("/api/device-system2/operations")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(operations.status(), 200);
+    let operations: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(operations.into_body(), 128 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(operations[0]["schemaVersion"], 6);
+    assert_eq!(operations[0]["connection"], serde_json::Value::Null);
+}
+
 fn settled_status(progress: knx_app::property_validation::OperationProgress) -> serde_json::Value {
     let meta = metadata();
     let record = super::Record {
@@ -244,6 +320,7 @@ fn settled_status(progress: knx_app::property_validation::OperationProgress) -> 
         message: None,
         refusal: None,
         settlement: crate::device_system2::settlement::Receipt::NotRecorded,
+        connection: None,
     };
     serde_json::to_value(record.view()).unwrap()
 }
@@ -281,6 +358,7 @@ fn a_published_end_keeps_the_refusal_kind_of_the_worker() {
         message: None,
         refusal: None,
         settlement: crate::device_system2::settlement::Receipt::NotRecorded,
+        connection: None,
     });
     let error = super::dto::refuse("gatewayBusy");
     assert_eq!(error.kind(), Some("gatewayBusy"));

@@ -23,6 +23,8 @@ mod persistence;
 mod recovery_authority;
 #[path = "caption_mounted/target_gate.rs"]
 mod target_gate;
+#[path = "caption_mounted/tcp.rs"]
+mod tcp;
 
 struct Hardware {
     device: Arc<SimulatedDevice>,

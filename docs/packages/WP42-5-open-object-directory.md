@@ -1,6 +1,8 @@
 # WP-42.5: Open object-directory module and mapping contract
 
-Status: planned
+Status: slice 1 implemented (format, engine, CLI, fixtures, tests); slice 2 (editor display) and the
+differential test against the firmware validator are open. Package not closed.
+Contract: [object directory](../contracts/object-directory.md)
 Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Accepted 2026-12-19; implementation needs an explicit Go)
 Parent: [WP-42](../open-work/WP-42-device-configuration-modules.md)
 
@@ -36,7 +38,7 @@ backward compatible with explicit object numbers.
 
 - Golden vectors and negative cases from the ADR test plan pass.
 - Keyed and raw-number bindings export identical bytes.
-- Differential test against the firmware validator agrees on all vectors.
+- Differential test against the firmware validator agrees on all vectors (**open**: needs the private firmware validator).
 - `python3 tools/run_package_gate.py --base origin/main` passes.
 - `python3 tools/check_local_info.py` passes.
 

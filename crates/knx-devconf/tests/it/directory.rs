@@ -67,9 +67,11 @@ fn a_valid_directory_loads_with_derived_directions_and_a_dpt_warning() {
     assert!(d.entry("nope").is_none());
 }
 
+type Edit = Box<dyn FnOnce(&mut Value)>;
+
 #[test]
 fn directory_problems_refuse_the_whole_directory() {
-    let cases: Vec<(&str, Box<dyn FnOnce(&mut Value)>)> = vec![
+    let cases: Vec<(&str, Edit)> = vec![
         (
             "already used by entry 0",
             Box::new(|v| v["entries"][1]["key"] = json!("demo.switch.cmd")),

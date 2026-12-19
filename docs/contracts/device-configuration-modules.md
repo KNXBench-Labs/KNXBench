@@ -1,7 +1,8 @@
 # Device configuration modules
 
 Status: package WP-42.1 (format, engine and CLI). Project storage and the web
-editor follow in WP-42.2/42.3.
+editor follow in WP-42.2/42.3. Format version 2 (object directories, WP-42.5 slice 1) is
+implemented in the engine and CLI; see [object directory](object-directory.md).
 Decision: [ADR-0175](../adr/0175-device-configuration-modules-are-declarative-data.md).
 
 A **device configuration module** describes, as data, a configuration document
@@ -19,7 +20,7 @@ program.
 
 | File | Content |
 | --- | --- |
-| Module package (`*.devconf.json`) | `format`, `format_version`, `id`, `version`, `title`, `max_document_bytes`, `document`, `rules`, `exports` |
+| Module package (`*.devconf.json`) | `format`, `format_version`, `id`, `version`, `title`, `max_document_bytes`, `document`, `rules`, `exports`; version 2 also *optional* `requires_directory` |
 | Configuration document (`*.json`) | one value shaped by the module's `document` type |
 | Export output | bytes produced by one of the module's `exports` |
 
@@ -45,6 +46,10 @@ or exponent and fit in a signed 64-bit integer (`-0` is refused as well, by owne
 }
 ```
 
+- `format_version`: `1` or `2`. A version 1 package is validated and exported exactly as before;
+  version 2 additionally allows `requires_directory` (`id`, `version_range`), the type `object_key`
+  and the expression `entry` (see [object directory](object-directory.md)). Version 1 refuses all
+  three. `object_key` and `entry` need `requires_directory`.
 - `id`: 1..64 bytes `[a-z0-9]` first, then `[a-z0-9.-]`.
 - `version`: `MAJOR.MINOR.PATCH`, each 0..65535 without leading zeros.
 - `title`: 1..80 printable characters (no control characters).
@@ -64,6 +69,7 @@ Every type is an object with `type` and optional `title` (1..80 characters) and
 | `text` | `charset` = `printable-ascii` or `utf8`; `min_bytes`, `max_bytes` (0..4096) | a string whose UTF-8 length is in range; `printable-ascii` allows bytes 0x20..0x7E only; `utf8` refuses control characters |
 | `const` | `value`: any JSON value | exactly that value (object member order does not matter) |
 | `array` | `items`: an `int`, `enum` or `text` type; `min_len`, `max_len` (0..4096) | an array of such values |
+| `object_key` | none (format version 2 only) | a string naming an object directory key; `""` means no key |
 | `ref` | `table`: a table member of the document root; `none` *optional*: an integer meaning "no reference" | an integer that is `none` or the key of an existing row of that table |
 | `object` | `members`: 1..64 named types | an object with exactly these members |
 | `table` | `row`: an `object` type whose members are not `object`/`table`; `min_rows`, `max_rows` (0..4096); `key` *optional*: name of an `int` row member | an array of rows; key values must be unique |
@@ -71,7 +77,7 @@ Every type is an object with `type` and optional `title` (1..80 characters) and
 Restrictions that keep the engine small: `object` types appear only as the
 document root and as table rows; `table` types appear only as members of the
 root; `ref` targets a table that has a `key`; rows contain only `int`, `enum`,
-`text`, `const`, `array` and `ref`.
+`text`, `const`, `array`, `ref` and `object_key`.
 Member names are 1..64 bytes `[a-z_][a-z0-9_]*`.
 
 Validation of the structure happens before any rule is evaluated and reports the
@@ -96,7 +102,8 @@ structural check.
 
 Rules run only on a structurally valid document. All violations are reported,
 in rule order and then row order. A document is valid when it has no structural
-error and no rule violation.
+error and no rule violation. Unresolved object keys and deprecation warnings are reported
+separately and do not make a document invalid; an export refuses while any key is unresolved.
 
 ### Expressions
 
@@ -118,6 +125,7 @@ Expressions are JSON values (no string syntax is parsed):
 | `{"count": {"table": "t", "as": "q", "where": E}}` | number of rows for which `E` is `true` |
 | `{"any": {...same...}}` / `{"all": {...same...}}` | whether some / every row satisfies `E` |
 | `{"depth": {"table": "t", "parent": "p", "root": V}}` | number of ancestors of the current row following member `p` until the value `V`; `null` on a missing parent or a cycle |
+| `{"entry": E}` | format version 2: the directory entry of key `E`, else `null`; read with `get` (`key`, `index`, `size_bits`, `direction`, `dpt`, `deprecated_by`) |
 | `{"op": NAME, "args": [ ... ]}` | operator, see below |
 
 Operators: `eq`, `ne`, `lt`, `le`, `gt`, `ge` (two args, integers or strings,
@@ -176,10 +184,14 @@ cannot be nested. The output is refused when longer than `max_bytes`. The same m
 
 ```text
 knx devconf check   <module> [--json]              # load and verify a module package
-knx devconf validate <module> <document> [--json]  # structural errors and rule violations
-knx devconf export  <module> <document> --export <id> --output <file>
-knx devconf export-stored <project.knxdb> --device <id> --module <module> --export <id> --output <file>
+knx devconf validate <module> <document> [--directory <dir>] [--json]  # structural errors and rule violations
+knx devconf export  <module> <document> --export <id> --output <file> [--directory <dir>]
+knx devconf export-stored <project.knxdb> --device <id> --module <module> --export <id> --output <file> [--directory <dir>]
+knx devconf check-directory <directory> [--json]
 ```
+
+`--directory` supplies the object directory for format version 2 modules; see
+[object directory](object-directory.md) for finding classes and exit codes (unresolved keys at export exit 1; a directory with a different id than `requires_directory` exits 2).
 
 `check`, `validate` and `export` are files only. `export-stored` additionally reads one saved
 project **read-only** (an older schema is upgraded in a memory copy, never in place; the main

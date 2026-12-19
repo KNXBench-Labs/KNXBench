@@ -220,6 +220,11 @@ fn compatibility_rules_report_each_mismatch() {
         one(Box::new(|v| v["bindings"][0]["object"] = json!(60))),
         rule("one-binding")
     );
+    // Both set (a raw number and a key) is an error of the module's own rule.
+    assert_eq!(
+        one(Box::new(|v| v["bindings"][0]["object"] = json!(61))),
+        rule("one-binding")
+    );
     assert_eq!(
         one(Box::new(|v| v["bindings"][0]["object_key"] = json!(""))),
         rule("one-binding")
@@ -379,26 +384,36 @@ fn module_text() -> String {
     String::from_utf8(fixture("demo-keyed.devconf.json")).unwrap()
 }
 
-/// The smallest valid entry, so that 4097 of them still fit the input size limit.
+/// A compact entry with a unique 3-letter key and index, so that 4097 of them fit 256 KiB.
 fn tiny_entry(i: usize) -> Value {
-    let key = format!(
-        "{}{}{}",
-        b'a' as char,
-        (b'a' + (i / 26) as u8 % 26) as char,
-        (b'a' + (i % 26) as u8) as char
-    );
-    let key = format!("{key}{}", i / 676);
-    json!({"key": key, "index": i, "size_bits": 1, "dpt": "none", "title": "t"})
+    let letter = |n: usize| (b'a' + (n % 26) as u8) as char;
+    let key: String = [letter(i / 676), letter(i / 26), letter(i)]
+        .iter()
+        .collect();
+    json!({"key": key, "index": i, "size_bits": 1, "dpt": "1", "title": "t"})
+}
+
+/// A directory of `n` compact entries, serialized without whitespace.
+fn big_directory(n: usize) -> Vec<u8> {
+    let mut big = dir_json();
+    big["entries"] = (0..n).map(tiny_entry).collect();
+    bytes(&big)
 }
 
 #[test]
 fn adr_negative_cases_for_directories() {
-    // More than 4096 entries: even the smallest entries exceed the 256 KiB input limit first,
-    // so the byte limit is what rejects such a file (the count check stays as a second guard).
-    let mut big = dir_json();
-    big["entries"] = (0..4097).map(tiny_entry).collect();
-    let e = Directory::load(&bytes(&big)).unwrap_err().0;
-    assert!(e.contains("the limit is 262144"), "{e}");
+    // The entry count is the limit that bites: 4097 compact entries stay below the byte limit.
+    let over = big_directory(4097);
+    assert!(over.len() < knx_devconf::MAX_MODULE_BYTES, "{}", over.len());
+    let e = Directory::load(&over).unwrap_err().0;
+    assert!(e.contains("1..4096 entries"), "{e}");
+    // Exactly 4096 still load.
+    let at = big_directory(4096);
+    assert!(at.len() < knx_devconf::MAX_MODULE_BYTES);
+    assert_eq!(
+        Directory::load(&at).expect("4096 load").entries().len(),
+        4096
+    );
     // Zero entries are refused too.
     let e = directory_error(|v| v["entries"] = json!([]));
     assert!(e.contains("1..4096 entries"), "{e}");
@@ -575,4 +590,60 @@ fn the_findings_cap_is_shared_and_counts_every_class() {
         (s.invalid, s.unresolved, s.warnings, s.resolved),
         (0, 700, 700, 700)
     );
+}
+
+#[test]
+fn raw_number_hint_at_the_document_root_and_never_beside_a_key() {
+    let mut p: Value = serde_json::from_slice(&fixture("demo-keyed.devconf.json")).unwrap();
+    let root = &mut p["document"]["members"];
+    root["fb"] = json!({ "type": "int", "min": -1, "max": 65535 });
+    root["fb_key"] = json!({ "type": "object_key" });
+    let m = Module::load(&bytes(&p)).expect("root module loads");
+    let d = dir();
+    let doc = |name: i64, key: &str| {
+        keyed_doc(|v| {
+            v["fb"] = json!(name);
+            v["fb_key"] = json!(key);
+        })
+    };
+    let hints = |bytes: &[u8]| {
+        m.validate_with(bytes, Some(&d))
+            .unwrap()
+            .findings
+            .into_iter()
+            .filter(|f| f.message.starts_with("rawNumberHasKey"))
+            .collect::<Vec<_>>()
+    };
+    let hit = hints(&doc(60, ""));
+    assert_eq!(hit.len(), 1);
+    assert_eq!(hit[0].path, "/fb");
+    // A set key beside a raw number gives no hint.
+    assert!(hints(&doc(60, "demo.switch.cmd")).is_empty());
+    // The keyed row with both set (one-binding fails) also gives no hint.
+    let both = keyed_doc(|v| v["bindings"][0]["object"] = json!(61));
+    let v = m.validate_with(&both, Some(&d)).unwrap();
+    assert!(!v
+        .findings
+        .iter()
+        .any(|f| f.message.starts_with("rawNumberHasKey")));
+}
+
+#[test]
+fn the_findings_cap_holds_for_invalid_findings_alone() {
+    let mut p: Value = serde_json::from_slice(&fixture("demo-keyed.devconf.json")).unwrap();
+    p["max_document_bytes"] = json!(262144);
+    p["document"]["members"]["bindings"]["max_rows"] = json!(2000);
+    p["document"]["members"]["bindings"]["row"]["members"]["id"]["max"] = json!(65535);
+    let m = Module::load(&bytes(&p)).expect("big module loads");
+    let rows: Vec<Value> = (0..1400)
+        .map(|i| json!({"id": i, "kind": "command", "bits": 1, "dpt": "1.001", "object": -1, "object_key": ""}))
+        .collect();
+    let v = m
+        .validate_with(&bytes(&json!({ "bindings": rows })), Some(&dir()))
+        .unwrap();
+    assert!(!v.is_valid());
+    assert_eq!(v.findings.len(), knx_devconf::MAX_FINDINGS);
+    assert_eq!(v.omitted, 400);
+    let s = v.summary();
+    assert_eq!((s.invalid, s.unresolved, s.warnings), (1400, 0, 0));
 }

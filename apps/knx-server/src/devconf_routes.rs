@@ -418,4 +418,183 @@ pub fn router(app: SharedState) -> Router<SharedState> {
             app,
             pending: Mutex::new(None),
         }))
+        .merge(validate_router())
+}
+
+/// Largest request body of the stateless validate route: three base64url members at their caps.
+const VALIDATE_BODY_LIMIT: usize = 3 * 1024 * 1024;
+
+fn validate_router() -> Router<SharedState> {
+    Router::new()
+        .route("/api/devconf/validate", post(validate))
+        .layer(DefaultBodyLimit::max(VALIDATE_BODY_LIMIT))
+}
+
+/// Stateless validation request; every member is base64url (no padding) of the raw file bytes.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ValidateRequest {
+    module_b64: String,
+    document_b64: String,
+    #[serde(default)]
+    directory_b64: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FindingView {
+    class: &'static str,
+    path: String,
+    rule: Option<String>,
+    message: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SummaryView {
+    invalid: usize,
+    unresolved: usize,
+    warnings: usize,
+    resolved: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectoryIdentity {
+    id: String,
+    version: String,
+    sha256: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ValidateView {
+    valid: bool,
+    module_id: String,
+    module_version: String,
+    /// Whether the module declares `requires_directory` (keys can only be resolved with one).
+    requires_directory: bool,
+    directory: Option<DirectoryIdentity>,
+    summary: SummaryView,
+    findings: Vec<FindingView>,
+    /// Findings counted in `summary` but not listed (beyond the engine's report cap).
+    omitted: usize,
+}
+
+fn decode_capped(
+    name: &'static str,
+    value: &str,
+    cap: usize,
+    kind: &'static str,
+) -> Result<Vec<u8>, ApiError> {
+    if value.len() > cap.div_ceil(3) * 4 {
+        return Err(ApiError::with_kind(
+            axum::http::StatusCode::PAYLOAD_TOO_LARGE,
+            "devconfTooLarge",
+            format!("The {name} exceeds {cap} bytes"),
+        ));
+    }
+    let bytes = URL_SAFE_NO_PAD
+        .decode(value)
+        .map_err(|_| ApiError::refused(kind, format!("The {name} is not valid base64url")))?;
+    if bytes.len() > cap {
+        return Err(ApiError::with_kind(
+            axum::http::StatusCode::PAYLOAD_TOO_LARGE,
+            "devconfTooLarge",
+            format!("The {name} exceeds {cap} bytes"),
+        ));
+    }
+    Ok(bytes)
+}
+
+/// Pure check of supplied bytes: no project, filesystem, bus or device is read or changed.
+fn validate_blocking(request: ValidateRequest) -> Result<ValidateView, ApiError> {
+    use knx_devconf::{Directory, Module, MAX_DOCUMENT_BYTES, MAX_MODULE_BYTES};
+    let module_bytes = decode_capped(
+        "module",
+        &request.module_b64,
+        MAX_MODULE_BYTES,
+        "devconfModuleInvalid",
+    )?;
+    let document = decode_capped(
+        "document",
+        &request.document_b64,
+        MAX_DOCUMENT_BYTES,
+        "devconfDocumentInvalid",
+    )?;
+    let directory_bytes = request
+        .directory_b64
+        .as_deref()
+        .map(|value| {
+            decode_capped(
+                "directory",
+                value,
+                MAX_MODULE_BYTES,
+                "devconfDirectoryInvalid",
+            )
+        })
+        .transpose()?;
+    let module = Module::load(&module_bytes)
+        .map_err(|e| ApiError::refused("devconfModuleInvalid", e.to_string()))?;
+    let directory = directory_bytes
+        .as_deref()
+        .map(Directory::load)
+        .transpose()
+        .map_err(|e| ApiError::refused("devconfDirectoryInvalid", e.to_string()))?;
+    if let Some(dir) = &directory {
+        match module.requires_directory() {
+            None => {
+                return Err(ApiError::refused(
+                    "devconfDirectoryMismatch",
+                    "The module declares no requires_directory; a directory does not apply",
+                ))
+            }
+            Some(_) if !module.directory_identity_matches(dir) => {
+                return Err(ApiError::refused(
+                    "devconfDirectoryMismatch",
+                    format!(
+                        "The module requires another directory id than \"{}\"",
+                        dir.id()
+                    ),
+                ))
+            }
+            Some(_) => {}
+        }
+    }
+    let validation = module
+        .validate_with(&document, directory.as_ref())
+        .map_err(|e| ApiError::refused("devconfEngine", e.to_string()))?;
+    let summary = validation.summary();
+    Ok(ValidateView {
+        valid: validation.is_valid(),
+        module_id: module.id().to_owned(),
+        module_version: module.version().to_owned(),
+        requires_directory: module.requires_directory().is_some(),
+        directory: directory.as_ref().map(|dir| DirectoryIdentity {
+            id: dir.id().to_owned(),
+            version: dir.version().to_owned(),
+            sha256: dir.sha256().to_owned(),
+        }),
+        summary: SummaryView {
+            invalid: summary.invalid,
+            unresolved: summary.unresolved,
+            warnings: summary.warnings,
+            resolved: summary.resolved,
+        },
+        omitted: validation.omitted + validation.omitted_unresolved + validation.omitted_warnings,
+        findings: validation
+            .findings
+            .iter()
+            .map(|f| FindingView {
+                class: f.kind.class(),
+                path: f.path.clone(),
+                rule: f.rule.clone(),
+                message: f.message.clone(),
+            })
+            .collect(),
+    })
+}
+
+async fn validate(Json(request): Json<ValidateRequest>) -> Result<Json<ValidateView>, ApiError> {
+    crate::routes::off_runtime(move || validate_blocking(request).map(Json)).await?
 }

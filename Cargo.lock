@@ -2211,6 +2211,7 @@ dependencies = [
  "knx-build-stamp",
  "knx-core",
  "knx-csv",
+ "knx-devconf",
  "knx-diff",
  "knx-etsproj",
  "knx-net",

@@ -35,6 +35,7 @@ mod http_com_object_language;
 mod http_contributions;
 mod http_debug_report;
 mod http_devconf_profiles;
+mod http_devconf_validate;
 mod http_device_compare;
 mod http_device_detail;
 mod http_device_diagnostics;

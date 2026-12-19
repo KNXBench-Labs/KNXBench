@@ -317,7 +317,9 @@ Loopback/intercepted evidence only (24 browser cases: start and recovery, en/de,
 A distinct strict `POST /api/support/diagnose/tcp` (the legacy body plus the project
 snapshot `binding`, unknown fields refused) answers the legacy preview fields plus the
 opened session's `connection` facts; errors carry `connection` (all null when no tunnel
-opened). The legacy `/api/support/diagnose` stays UDP, so an old server answers 404/405
+opened) except extractor rejections (plain 422 for malformed or unknown-field bodies; the
+client treats them as null facts). The binding is checked once at entry, not re-checked
+after the connect; the token freshness check guards the target during the read. The legacy `/api/support/diagnose` stays UDP, so an old server answers 404/405
 and never reads over UDP. The identity-read dialog has a UDP (default) / TCP select,
 TCP only with an open project, no fallback, retry or replay; changing it withdraws the
 consent; the actual connection is shown. Loopback/simulator evidence only; real-gateway

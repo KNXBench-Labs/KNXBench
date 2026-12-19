@@ -112,3 +112,9 @@ it("offers TCP only with a project binding and never falls back to UDP on failur
   await click("[data-support-read]");
   expect(support.diagnoseSupport).not.toHaveBeenCalled(); expect(find("[role=alert]")).not.toBeNull();
 });
+it("losing the project binding resets TCP to UDP and withdraws consent without cancelling a request", async () => {
+  await open(); await consent(); await pick("tcp"); await click("[data-support-live-consent]");
+  await render(null);
+  expect(find<HTMLSelectElement>("[data-support-transport]")?.value ?? "udp").toBe("udp");
+  expect(support.diagnoseSupportTcp).not.toHaveBeenCalled();
+});

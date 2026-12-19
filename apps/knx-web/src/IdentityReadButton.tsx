@@ -54,6 +54,8 @@ function IdentityReadDialog({ project, close }: { project: ProjectTree | null; c
   // TCP is bound to the open project snapshot; without one it is not offered.
   const tcpBinding = project?.snapshot_revision === undefined || typeof project.project_incarnation !== "number" || typeof project.server_incarnation !== "string"
     ? undefined : { serverIncarnation: project.server_incarnation, projectIncarnation: project.project_incarnation, revision: project.snapshot_revision };
+  // Losing the binding (project closed) withdraws TCP and its consent.
+  useEffect(() => { if (tcpBinding === undefined && transport === "tcp") { setTransport("udp"); setConsent(false); } }, [tcpBinding === undefined, transport]);
   const endpoint = validateGatewayFields(splitGatewayEndpoint(gateway));
   function invalidate() {
     ++epoch.current; abort.current?.abort(); setBusy(false); setPreview(null); setComplete(false); setConsent(false); setError(false); setConnection(null);
@@ -61,8 +63,8 @@ function IdentityReadDialog({ project, close }: { project: ProjectTree | null; c
   function requestClose() { invalidate(); close(); }
   async function perform(read: boolean) {
     if (busy || !valid || (read && (!preview || !consent || !endpoint.ok || complete))) return;
-    const id = ++epoch.current;
     if (read && transport === "tcp" && tcpBinding === undefined) return;
+    const id = ++epoch.current;
     const controller = new AbortController(); abort.current = controller;
     setBusy(true); setError(false); setConsent(false); setConnection(null);
     try {

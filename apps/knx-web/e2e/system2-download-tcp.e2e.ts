@@ -1,4 +1,4 @@
-/** Explicit-TCP System-2 download lane: strict /start/tcp and /recover/tcp routes only, binding, connection facts. */
+/** Explicit-TCP System-2 lane: strict TCP routes, binding and connection facts. */
 // Every `/api/**` request is answered here; anything not listed is recorded as
 // unexpected and fails the case, so no bus route can reach a server. Modeled on
 // `system2-download.e2e.ts` (System-2 review flow) and `batch-download-tcp.e2e.ts`

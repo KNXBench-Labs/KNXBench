@@ -38,6 +38,7 @@ fn rules_hit(module: &Module, doc: &[u8], d: Option<&Directory>) -> Vec<(String,
         .unwrap()
         .findings
         .iter()
+        .filter(|f| f.kind != FindingKind::Warning)
         .map(|f| {
             (
                 f.kind.class().to_owned(),
@@ -185,7 +186,7 @@ fn keyed_and_raw_bindings_export_identical_bytes() {
     let s = v.summary();
     assert_eq!(
         (s.invalid, s.unresolved, s.warnings, s.resolved),
-        (0, 0, 0, 4)
+        (0, 0, 1, 4)
     );
     let a = m.export_with(&keyed_doc, "table", Some(&d)).unwrap();
     let b = m.export(&raw, "table").unwrap();
@@ -291,10 +292,16 @@ fn a_deprecated_key_warns_with_the_replacement() {
     let doc = keyed_doc(|v| v["bindings"][0]["object_key"] = json!("demo.switch.old"));
     let v = m.validate_with(&doc, Some(&d)).unwrap();
     assert!(v.is_valid());
-    assert_eq!(v.findings.len(), 1);
-    assert_eq!(v.findings[0].kind, FindingKind::Warning);
-    assert!(v.findings[0].message.contains("use \"demo.switch.cmd\""));
-    assert_eq!(v.summary().warnings, 1);
+    let old: Vec<_> = v
+        .findings
+        .iter()
+        .filter(|f| f.path == "/bindings/0/object_key")
+        .collect();
+    assert_eq!(old.len(), 1);
+    assert_eq!(old[0].kind, FindingKind::Warning);
+    assert!(old[0].message.contains("use \"demo.switch.cmd\""));
+    // plus the dpt-none warning of demo.raw in binding 3
+    assert_eq!(v.summary().warnings, 2);
     assert!(m.export_with(&doc, "table", Some(&d)).is_ok());
 }
 
@@ -324,7 +331,7 @@ fn module_v2_requirements_and_v1_boundaries() {
     })
     .unwrap_err();
     assert!(
-        e.contains("object_key") || e.contains("requires_directory"),
+        e.contains("/document: object_key members need requires_directory"),
         "{e}"
     );
     // Bad ranges and unknown members.
@@ -362,4 +369,210 @@ fn format_one_validates_and_exports_exactly_as_before() {
         m.export(&bad, "image"),
         Err(ExportError::Invalid(_))
     ));
+}
+
+fn dir_text() -> String {
+    String::from_utf8(fixture("demo-objects.directory.json")).unwrap()
+}
+
+fn module_text() -> String {
+    String::from_utf8(fixture("demo-keyed.devconf.json")).unwrap()
+}
+
+/// The smallest valid entry, so that 4097 of them still fit the input size limit.
+fn tiny_entry(i: usize) -> Value {
+    let key = format!(
+        "{}{}{}",
+        b'a' as char,
+        (b'a' + (i / 26) as u8 % 26) as char,
+        (b'a' + (i % 26) as u8) as char
+    );
+    let key = format!("{key}{}", i / 676);
+    json!({"key": key, "index": i, "size_bits": 1, "dpt": "none", "title": "t"})
+}
+
+#[test]
+fn adr_negative_cases_for_directories() {
+    // More than 4096 entries: even the smallest entries exceed the 256 KiB input limit first,
+    // so the byte limit is what rejects such a file (the count check stays as a second guard).
+    let mut big = dir_json();
+    big["entries"] = (0..4097).map(tiny_entry).collect();
+    let e = Directory::load(&bytes(&big)).unwrap_err().0;
+    assert!(e.contains("the limit is 262144"), "{e}");
+    // Zero entries are refused too.
+    let e = directory_error(|v| v["entries"] = json!([]));
+    assert!(e.contains("1..4096 entries"), "{e}");
+    // Index outside 0..65535.
+    for index in [-1, 65536] {
+        let e = directory_error(|v| v["entries"][0]["index"] = json!(index));
+        assert!(e.starts_with("/entries/0/index:"), "{index}: {e}");
+    }
+    // Titles: empty, control character, overlong; the same for the directory title.
+    for title in [String::new(), "a\u{1}b".to_owned(), "x".repeat(81)] {
+        let e = directory_error(|v| v["entries"][0]["title"] = json!(title));
+        assert!(
+            e.contains("/entries/0/title: title must be 1..80 printable"),
+            "{e}"
+        );
+        let e = directory_error(|v| v["title"] = json!(title));
+        assert!(e.contains("/title: must be 1..80 printable"), "{e}");
+    }
+    // deprecated_by must itself be a valid key.
+    for bad in ["Bad", "", "-x"] {
+        let e = directory_error(|v| v["entries"][0]["deprecated_by"] = json!(bad));
+        assert!(
+            e.contains("/entries/0/deprecated_by: not a valid key"),
+            "{bad}: {e}"
+        );
+    }
+    // `-0` where integers are expected.
+    for (from, to) in [
+        ("\"size_bits\": 1,", "\"size_bits\": -0,"),
+        ("\"format_version\": 1", "\"format_version\": -0"),
+    ] {
+        let e = Directory::load(dir_text().replacen(from, to, 1).as_bytes())
+            .unwrap_err()
+            .0;
+        assert!(e.contains("numbers must be integers"), "{from}: {e}");
+    }
+}
+
+#[test]
+fn adr_negative_cases_for_module_format() {
+    for version in [0, 3] {
+        let e = v2_package(|p| p["format_version"] = json!(version)).unwrap_err();
+        assert!(e.contains("format_version"), "{version}: {e}");
+    }
+    let e = Module::load(
+        module_text()
+            .replacen("\"format_version\": 2", "\"format_version\": -0", 1)
+            .as_bytes(),
+    )
+    .unwrap_err()
+    .0;
+    assert!(e.contains("numbers must be integers"), "{e}");
+    let dup = module_text().replacen(
+        "\"version_range\":",
+        "\"version_range\": \">=1.0.0 <2.0.0\", \"version_range\":",
+        1,
+    );
+    let e = Module::load(dup.as_bytes()).unwrap_err().0;
+    assert!(e.contains("duplicate"), "{e}");
+}
+
+/// A module with a second pair `feedback_object` / `feedback_object_key` per binding.
+fn feedback_module() -> Module {
+    let mut p: Value = serde_json::from_slice(&fixture("demo-keyed.devconf.json")).unwrap();
+    let cols = &mut p["document"]["members"]["bindings"]["row"]["members"];
+    cols["feedback_object"] = json!({ "type": "int", "min": -1, "max": 65535 });
+    cols["feedback_object_key"] = json!({ "type": "object_key" });
+    Module::load(&bytes(&p)).expect("feedback module loads")
+}
+
+fn feedback_doc(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
+    keyed_doc(|v| {
+        for b in v["bindings"].as_array_mut().unwrap() {
+            b["feedback_object"] = json!(-1);
+            b["feedback_object_key"] = json!("");
+        }
+        edit(v);
+    })
+}
+
+#[test]
+fn feedback_object_key_resolves_misses_and_hints() {
+    let (m, d) = (feedback_module(), dir());
+    let ok = feedback_doc(|v| v["bindings"][0]["feedback_object_key"] = json!("demo.switch.state"));
+    let v = m.validate_with(&ok, Some(&d)).unwrap();
+    assert!(v.is_valid(), "{v:?}");
+    assert_eq!(v.summary().resolved, 5);
+    let miss = feedback_doc(|v| v["bindings"][1]["feedback_object_key"] = json!("demo.ghost"));
+    let v = m.validate_with(&miss, Some(&d)).unwrap();
+    let hit: Vec<_> = v
+        .findings
+        .iter()
+        .filter(|f| f.kind == FindingKind::Unresolved)
+        .collect();
+    assert_eq!(hit.len(), 1);
+    assert_eq!(hit[0].path, "/bindings/1/feedback_object_key");
+    // Without a directory the key is unresolved, with the reason.
+    let v = m.validate(&ok).unwrap();
+    assert!(v
+        .findings
+        .iter()
+        .any(|f| f.path == "/bindings/0/feedback_object_key"
+            && f.message.contains("no directory given")));
+    // A raw feedback number that is a directory index gets the hint on feedback_object.
+    let raw = feedback_doc(|v| v["bindings"][0]["feedback_object"] = json!(61));
+    let v = m.validate_with(&raw, Some(&d)).unwrap();
+    let hint: Vec<_> = v
+        .findings
+        .iter()
+        .filter(|f| f.message.starts_with("rawNumberHasKey"))
+        .collect();
+    assert_eq!(hint.len(), 1);
+    assert_eq!(hint[0].path, "/bindings/0/feedback_object");
+    assert!(hint[0].message.contains("\"demo.switch.state\""));
+}
+
+#[test]
+fn a_raw_number_with_a_key_is_a_warning_and_never_rewritten() {
+    let (m, d) = (keyed(), dir());
+    let doc = keyed_doc(|v| {
+        v["bindings"][0]["object"] = json!(60);
+        v["bindings"][0]["object_key"] = json!("");
+    });
+    let v = m.validate_with(&doc, Some(&d)).unwrap();
+    assert!(v.is_valid(), "{v:?}");
+    let hint: Vec<_> = v
+        .findings
+        .iter()
+        .filter(|f| f.message.starts_with("rawNumberHasKey"))
+        .collect();
+    assert_eq!(hint.len(), 1);
+    assert_eq!(hint[0].kind, FindingKind::Warning);
+    assert_eq!(hint[0].path, "/bindings/0/object");
+    assert!(hint[0].message.contains("\"demo.switch.cmd\""));
+    // A number without a directory entry, and no directory at all: no hint.
+    let none = keyed_doc(|v| {
+        v["bindings"][0]["object"] = json!(200);
+        v["bindings"][0]["object_key"] = json!("");
+    });
+    let v = m.validate_with(&none, Some(&d)).unwrap();
+    assert!(!v
+        .findings
+        .iter()
+        .any(|f| f.message.starts_with("rawNumberHasKey")));
+    let v = m.validate(&doc).unwrap();
+    assert!(!v
+        .findings
+        .iter()
+        .any(|f| f.message.starts_with("rawNumberHasKey")));
+    // The export still uses the raw number, bytes unchanged by validation.
+    assert!(m.export_with(&doc, "table", Some(&d)).is_ok());
+}
+
+#[test]
+fn the_findings_cap_is_shared_and_counts_every_class() {
+    let mut p: Value = serde_json::from_slice(&fixture("demo-keyed.devconf.json")).unwrap();
+    p["max_document_bytes"] = json!(262144);
+    p["document"]["members"]["bindings"]["max_rows"] = json!(2000);
+    p["document"]["members"]["bindings"]["row"]["members"]["id"]["max"] = json!(65535);
+    let m = Module::load(&bytes(&p)).expect("big module loads");
+    let d = dir();
+    let rows: Vec<Value> = (0..1400)
+        .map(|i| {
+            let key = if i % 2 == 0 { "demo.ghost" } else { "demo.switch.old" };
+            json!({"id": i, "kind": "command", "bits": 1, "dpt": "1.001", "object": -1, "object_key": key})
+        })
+        .collect();
+    let doc = bytes(&json!({ "bindings": rows }));
+    let v = m.validate_with(&doc, Some(&d)).unwrap();
+    assert!(v.is_valid());
+    assert_eq!(v.findings.len(), knx_devconf::MAX_FINDINGS);
+    let s = v.summary();
+    assert_eq!(
+        (s.invalid, s.unresolved, s.warnings, s.resolved),
+        (0, 700, 700, 700)
+    );
 }

@@ -323,7 +323,7 @@ fn keyed_validate_and_export_use_the_directory() {
     let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(
         report["summary"],
-        serde_json::json!({"invalid": 0, "unresolved": 0, "warnings": 0, "resolved": 4})
+        serde_json::json!({"invalid": 0, "unresolved": 0, "warnings": 1, "resolved": 4})
     );
 
     // Without a directory: valid, but every key is unresolved and export refuses (exit 1).

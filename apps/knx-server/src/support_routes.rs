@@ -1,4 +1,5 @@
 //! Snapshot-bound universal support previews, read-only diagnostics and local ZIP export.
+use crate::device_compare_routes::{tcp_error, ComparisonConnection};
 use crate::{device_download::TunnelTransport, errors::ApiError, SharedState};
 use axum::response::{IntoResponse, Response};
 use axum::{
@@ -154,6 +155,7 @@ pub fn support_routes(results: Results) -> Router<SharedState> {
     Router::new()
         .route("/api/support/preview", post(preview))
         .route("/api/support/diagnose", post(diagnose))
+        .route("/api/support/diagnose/tcp", post(diagnose_tcp))
         .route("/api/support/export", post(export))
         .layer(axum::middleware::map_response(
             |mut response: Response| async move {
@@ -473,14 +475,148 @@ struct DiagnoseRequest {
     gateway: String,
     consent: bool,
 }
+/// The strict explicit-TCP sibling body: the legacy fields plus the required project binding.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TcpDiagnoseRequest {
+    token: String,
+    gateway: String,
+    consent: bool,
+    binding: Binding,
+}
+/// A TCP answer: the legacy preview fields plus the transport facts.
+#[derive(Serialize)]
+struct WithConnection<T> {
+    #[serde(flatten)]
+    body: T,
+    connection: ComparisonConnection,
+}
+/// A failure with the connection facts sampled by the time it was raised.
+struct DiagnoseFailure {
+    error: ApiError,
+    connection: Option<ComparisonConnection>,
+}
+impl From<ApiError> for Box<DiagnoseFailure> {
+    fn from(error: ApiError) -> Self {
+        Box::new(DiagnoseFailure {
+            error,
+            connection: None,
+        })
+    }
+}
+fn check_binding(state: &SharedState, binding: &Binding) -> Result<(), ApiError> {
+    if binding.server_incarnation != state.server_incarnation
+        || binding.project_incarnation != state.project_incarnation.load(Ordering::SeqCst)
+        || binding.revision != state.project_revision.load(Ordering::SeqCst)
+    {
+        return Err(ApiError::with_status(
+            StatusCode::CONFLICT,
+            "support-context-changed",
+        ));
+    }
+    Ok(())
+}
+fn sample(
+    transport: knx_net::TunnelTransport,
+    recorder: &knx_app::operation_recording::OperationRecorder,
+    tunnel: &dyn crate::bus::BusTunnel,
+) -> Option<ComparisonConnection> {
+    (transport == knx_net::TunnelTransport::Tcp).then(|| {
+        let connection = ComparisonConnection::sampled(transport, tunnel);
+        recorder.note(
+            "connection",
+            serde_json::to_value(&connection).unwrap_or_default(),
+        );
+        connection
+    })
+}
+async fn connect_tunnel(
+    state: &SharedState,
+    gateway: SocketAddrV4,
+    recorder: &knx_app::operation_recording::OperationRecorder,
+    transport: knx_net::TunnelTransport,
+) -> Result<Box<dyn crate::bus::BusTunnel>, crate::bus::BusSessionError> {
+    match transport {
+        knx_net::TunnelTransport::Udp => {
+            crate::operation_recordings::connect(
+                state,
+                gateway,
+                knx_net::TunnelAckWait::Standard,
+                recorder,
+            )
+            .await
+        }
+        _ => {
+            crate::operation_recordings::connect_with_transport(
+                state,
+                gateway,
+                knx_net::TunnelAckWait::Standard,
+                recorder,
+                transport,
+            )
+            .await
+        }
+    }
+}
 async fn diagnose(
     State(state): State<SharedState>,
     Extension(slot): Extension<Slot>,
     Json(b): Json<DiagnoseRequest>,
 ) -> Result<Json<Preview>, ApiError> {
+    diagnose_with_transport(state, slot, b, knx_net::TunnelTransport::Udp, None)
+        .await
+        .map(|(preview, _)| Json(preview))
+        .map_err(|failure| failure.error)
+}
+async fn diagnose_tcp(
+    State(state): State<SharedState>,
+    Extension(slot): Extension<Slot>,
+    Json(b): Json<TcpDiagnoseRequest>,
+) -> Response {
+    let binding = b.binding;
+    let request = DiagnoseRequest {
+        token: b.token,
+        gateway: b.gateway,
+        consent: b.consent,
+    };
+    match diagnose_with_transport(
+        state,
+        slot,
+        request,
+        knx_net::TunnelTransport::Tcp,
+        Some(&binding),
+    )
+    .await
+    {
+        Ok((preview, connection)) => Json(WithConnection {
+            body: preview,
+            connection: connection.unwrap_or_else(ComparisonConnection::unopened),
+        })
+        .into_response(),
+        Err(failure) => {
+            tcp_error(
+                failure.error,
+                failure
+                    .connection
+                    .unwrap_or_else(ComparisonConnection::unopened),
+            )
+            .await
+        }
+    }
+}
+async fn diagnose_with_transport(
+    state: SharedState,
+    slot: Slot,
+    b: DiagnoseRequest,
+    transport: knx_net::TunnelTransport,
+    binding: Option<&Binding>,
+) -> Result<(Preview, Option<ComparisonConnection>), Box<DiagnoseFailure>> {
     state.stop_admission.admit()?;
+    if let Some(binding) = binding {
+        check_binding(&state, binding)?;
+    }
     if !b.consent {
-        return Err(ApiError::bad_request("support-live-consent-required"));
+        return Err(ApiError::bad_request("support-live-consent-required").into());
     }
     // Project waits run off the runtime workers (#36); bus I/O stays here.
     let (mut s, target) = {
@@ -528,11 +664,11 @@ async fn diagnose(
         .is_some()
         || crate::tunnel_holder::download_holder(&state).is_some()
     {
-        return Err(busy());
+        return Err(busy().into());
     }
     let monitor = state.bus_session.lock().await;
     if monitor.is_some() {
-        return Err(busy());
+        return Err(busy().into());
     }
     let scan = state.line_scan_session.lock().await;
     if scan
@@ -540,7 +676,7 @@ async fn diagnose(
         .and_then(crate::tunnel_holder::scan_holder_of)
         .is_some()
     {
-        return Err(busy());
+        return Err(busy().into());
     }
     // The reservations above stay with this request while it waits.
     s = {
@@ -576,19 +712,22 @@ async fn diagnose(
         .related("projectContext", serde_json::json!({
             "serverIncarnation":s.server_incarnation, "projectIncarnation":s.incarnation, "revision":s.revision
         }).to_string())
-        .settings(crate::operation_recordings::tunnel_settings(
-            knx_net::TunnelAckWait::Standard,
-            &state.device_download_timing,
-        )),
+        .settings(if transport == knx_net::TunnelTransport::Tcp {
+            crate::operation_recordings::tunnel_settings_with_transport(
+                knx_net::TunnelAckWait::Standard,
+                &state.device_download_timing,
+                transport,
+            )
+        } else {
+            crate::operation_recordings::tunnel_settings(
+                knx_net::TunnelAckWait::Standard,
+                &state.device_download_timing,
+            )
+        }),
     );
     let tunnel = match tokio::time::timeout(
         Duration::from_secs(10),
-        crate::operation_recordings::connect(
-            &state,
-            gateway,
-            knx_net::TunnelAckWait::Standard,
-            &recorder,
-        ),
+        connect_tunnel(&state, gateway, &recorder, transport),
     )
     .await
     {
@@ -610,7 +749,8 @@ async fn diagnose(
             return Err(ApiError::with_status(
                 StatusCode::BAD_GATEWAY,
                 "support-gateway-unavailable",
-            ));
+            )
+            .into());
         }
     };
     // No write authorisation/key/setup action. Overall deadline bounds failed reads.
@@ -624,6 +764,8 @@ async fn diagnose(
         ),
     )
     .await;
+    // Sampled while the real handle still exists; legacy UDP records no facts or note.
+    let connection = sample(transport, &recorder, tunnel.as_ref());
     let _ = tokio::time::timeout(Duration::from_secs(3), tunnel.disconnect()).await;
     match &result {
         Ok(collected) => crate::operation_recordings::finish_result(
@@ -643,6 +785,7 @@ async fn diagnose(
     drop(programming);
     // One blocking job from here on, as the synchronous tail was before: a client
     // that goes away cannot cut the final check from the publication (#36).
+    let final_connection = connection.clone();
     let result = crate::routes::off_runtime(move || -> Result<Preview, ApiError> {
         fresh(&state, &s)?;
         // One snapshot describes the latest returned acquisition, not an unlabelled
@@ -705,6 +848,19 @@ async fn diagnose(
         *guard = Some(s);
         Ok(result)
     })
-    .await??;
-    Ok(Json(result))
+    .await;
+    let preview = result
+        .map_err(|error| {
+            Box::new(DiagnoseFailure {
+                error,
+                connection: final_connection.clone(),
+            })
+        })?
+        .map_err(|error| {
+            Box::new(DiagnoseFailure {
+                error,
+                connection: final_connection,
+            })
+        })?;
+    Ok((preview, connection))
 }

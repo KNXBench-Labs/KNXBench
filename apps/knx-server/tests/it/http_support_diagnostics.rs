@@ -1,4 +1,7 @@
 //! Unknown targets, privacy boundaries and diagnostic admission through real HTTP handlers.
+
+mod tcp;
+
 use axum::{
     body::{to_bytes, Body},
     http::{Request, StatusCode},

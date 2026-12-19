@@ -227,7 +227,7 @@ impl ComparisonConnection {
 }
 
 // Keep the error vocabulary/status, adding route-specific evidence only on TCP.
-async fn tcp_error(error: ApiError, connection: ComparisonConnection) -> Response {
+pub(crate) async fn tcp_error(error: ApiError, connection: ComparisonConnection) -> Response {
     let response = error.into_response();
     let (parts, body) = response.into_parts();
     let annotated = async {
@@ -240,8 +240,7 @@ async fn tcp_error(error: ApiError, connection: ComparisonConnection) -> Respons
     match annotated {
         Some(body) => (parts, Json(body)).into_response(),
         // An unreadable error body must not panic the route; report it as an internal error.
-        None => ApiError::internal("comparison error body could not carry connection facts")
-            .into_response(),
+        None => ApiError::internal("error body could not carry connection facts").into_response(),
     }
 }
 

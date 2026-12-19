@@ -1,5 +1,6 @@
 //! Binary exports: declared byte layouts filled from a valid document, with length and CRC.
 
+use crate::directory::Directory;
 use crate::expr::{compile, Env, EvalError, Expr, STy, Scope, V};
 use crate::json::{fields, Json};
 use crate::rules::valid_id;
@@ -383,7 +384,13 @@ pub fn crc16_ccitt_false(data: &[u8]) -> u16 {
 }
 
 /// Produces the bytes of `export` for a valid document.
-pub fn run(export: &Export, schema: &Schema, doc: &Doc, limit: u64) -> Result<Vec<u8>, Refusal> {
+pub fn run<'a>(
+    export: &'a Export,
+    schema: &'a Schema,
+    doc: &'a Doc,
+    limit: u64,
+    dir: Option<&'a Directory>,
+) -> Result<Vec<u8>, Refusal> {
     let env = Env {
         schema,
         doc,
@@ -391,6 +398,7 @@ pub fn run(export: &Export, schema: &Schema, doc: &Doc, limit: u64) -> Result<Ve
         vars: Vec::new(),
         steps: 0,
         limit,
+        dir,
     };
     let mut w = Writer {
         env,

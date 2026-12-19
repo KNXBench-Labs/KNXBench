@@ -46,6 +46,8 @@ pub enum Ty {
         table: usize,
         none: Option<i64>,
     },
+    /// Text naming a directory key; the empty text means no key (format version 2 only).
+    ObjectKey,
     Table(usize),
 }
 
@@ -66,9 +68,19 @@ pub struct Table {
 pub struct Schema {
     pub root: Vec<Member>,
     pub tables: Vec<Table>,
+    /// Whether the module declares `requires_directory`.
+    pub directory: bool,
 }
 
 impl Schema {
+    /// Whether any root member or column is an `object_key`.
+    pub fn uses_object_key(&self) -> bool {
+        self.root
+            .iter()
+            .chain(self.tables.iter().flat_map(|t| t.columns.iter()))
+            .any(|m| matches!(m.ty, Ty::ObjectKey))
+    }
+
     pub fn table(&self, name: &str) -> Option<usize> {
         self.tables.iter().position(|t| t.name == name)
     }
@@ -143,7 +155,7 @@ fn members_of<'a>(json: &'a Json, path: &str) -> Result<&'a [(String, Json)], St
 }
 
 /// Loads the module's `document` type.
-pub fn load(json: &Json, path: &str) -> Result<Schema, String> {
+pub fn load(json: &Json, path: &str, v2: bool) -> Result<Schema, String> {
     let f = fields(json, path, &["type", "members"], &["title", "description"])?;
     if f.str("type")? != "object" {
         return Err(format!(
@@ -160,20 +172,23 @@ pub fn load(json: &Json, path: &str) -> Result<Schema, String> {
     let mut schema = Schema {
         root: Vec::new(),
         tables: Vec::new(),
+        directory: false,
     };
     let mut pending = Vec::new();
     for (name, ty) in members {
         let at = format!("{}/{name}", f.at("members"));
         if table_names.contains(&name.as_str()) {
             let index = schema.tables.len();
-            schema.tables.push(load_table(ty, &at, name, &table_names)?);
+            schema
+                .tables
+                .push(load_table(ty, &at, name, &table_names, v2)?);
             let (title, description) = (
                 schema.tables[index].title.clone(),
                 schema.tables[index].description.clone(),
             );
             pending.push((name.clone(), Ty::Table(index), title, description));
         } else {
-            let (ty, title, description) = load_ty(ty, &at, Place::Root, &table_names)?;
+            let (ty, title, description) = load_ty(ty, &at, Place::Root, &table_names, v2)?;
             pending.push((name.clone(), ty, title, description));
         }
     }
@@ -217,7 +232,13 @@ pub fn load(json: &Json, path: &str) -> Result<Schema, String> {
     Ok(schema)
 }
 
-fn load_table(json: &Json, path: &str, name: &str, tables: &[&str]) -> Result<Table, String> {
+fn load_table(
+    json: &Json,
+    path: &str,
+    name: &str,
+    tables: &[&str],
+    v2: bool,
+) -> Result<Table, String> {
     let f = fields(
         json,
         path,
@@ -235,7 +256,7 @@ fn load_table(json: &Json, path: &str, name: &str, tables: &[&str]) -> Result<Ta
     let mut columns = Vec::new();
     for (column, ty) in members_of(row.req("members"), &row.at("members"))? {
         let at = format!("{}/{column}", row.at("members"));
-        let (ty, title, description) = load_ty(ty, &at, Place::Row, tables)?;
+        let (ty, title, description) = load_ty(ty, &at, Place::Row, tables, v2)?;
         columns.push(Member {
             name: column.clone(),
             ty,
@@ -270,7 +291,13 @@ fn load_table(json: &Json, path: &str, name: &str, tables: &[&str]) -> Result<Ta
 
 type Loaded = (Ty, Option<String>, Option<String>);
 
-fn load_ty(json: &Json, path: &str, place: Place, tables: &[&str]) -> Result<Loaded, String> {
+fn load_ty(
+    json: &Json,
+    path: &str,
+    place: Place,
+    tables: &[&str],
+    v2: bool,
+) -> Result<Loaded, String> {
     let Json::Object(members) = json else {
         return Err(format!(
             "{path}: expected a type object, found {}",
@@ -357,7 +384,7 @@ fn load_ty(json: &Json, path: &str, place: Place, tables: &[&str]) -> Result<Loa
                 &["type", "items", "min_len", "max_len"],
                 &common,
             )?;
-            let (item, _, _) = load_ty(f.req("items"), &f.at("items"), Place::Item, tables)?;
+            let (item, _, _) = load_ty(f.req("items"), &f.at("items"), Place::Item, tables, v2)?;
             let min = f.count("min_len", MAX_LEN)?;
             let max = f.count("max_len", MAX_LEN)?;
             if min > max {
@@ -391,6 +418,10 @@ fn load_ty(json: &Json, path: &str, place: Place, tables: &[&str]) -> Result<Loa
                 .map(|_| f.int("none", i64::MIN, i64::MAX))
                 .transpose()?;
             (Ty::Ref { table, none }, annotations(&f)?)
+        }
+        "object_key" if place != Place::Item && v2 => {
+            let f = fields(json, path, &["type"], &common)?;
+            (Ty::ObjectKey, annotations(&f)?)
         }
         other => {
             return Err(format!("{path}: type \"{other}\" is not allowed here"));
@@ -488,6 +519,12 @@ impl<'s> Checker<'s> {
                     .collect();
                 Val::Array(vals)
             }
+            (Ty::ObjectKey, Json::Str(s)) => {
+                if !s.is_empty() && !crate::directory::valid_key(s) {
+                    self.fail(path, "not a valid directory key".into());
+                }
+                Val::Str(s.clone())
+            }
             (Ty::Ref { table, none }, Json::Int(v)) => {
                 self.refs.push((*table, *none, *v, path.to_owned()));
                 Val::Int(*v)
@@ -495,7 +532,7 @@ impl<'s> Checker<'s> {
             (ty, actual) => {
                 let expected = match ty {
                     Ty::Int { .. } | Ty::Ref { .. } => "an integer",
-                    Ty::Enum { .. } | Ty::Text { .. } => "a string",
+                    Ty::Enum { .. } | Ty::Text { .. } | Ty::ObjectKey => "a string",
                     Ty::Array { .. } | Ty::Table(_) => "an array",
                     Ty::Const(_) => unreachable!("const accepts any kind"),
                 };

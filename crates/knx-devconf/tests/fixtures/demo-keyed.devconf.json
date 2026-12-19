@@ -1,0 +1,69 @@
+{
+  "format": "knxbench-device-configuration-module",
+  "format_version": 2,
+  "id": "example.demo-keyed",
+  "version": "1.0.0",
+  "title": "Demo keyed bindings (fictional)",
+  "max_document_bytes": 65536,
+  "requires_directory": { "id": "example.demo-objects", "version_range": ">=1.0.0 <2.0.0" },
+  "document": {
+    "type": "object",
+    "members": {
+      "bindings": {
+        "type": "table", "key": "id", "min_rows": 1, "max_rows": 16,
+        "row": {
+          "type": "object",
+          "members": {
+            "id": { "type": "int", "min": 0, "max": 255 },
+            "kind": { "type": "enum", "values": ["command", "feedback"] },
+            "bits": { "type": "int", "min": 1, "max": 112 },
+            "dpt": { "type": "text", "charset": "printable-ascii", "min_bytes": 1, "max_bytes": 8 },
+            "object": { "type": "int", "min": -1, "max": 65535 },
+            "object_key": { "type": "object_key" }
+          }
+        }
+      }
+    }
+  },
+  "rules": [
+    { "id": "one-binding", "table": "bindings", "message": "Give exactly one of object and object_key.",
+      "require": { "op": "ne", "args": [
+        { "op": "eq", "args": [{ "field": "object" }, -1] },
+        { "op": "eq", "args": [{ "field": "object_key" }, ""] }] } },
+    { "id": "not-read-only-command", "table": "bindings", "message": "A read-only object cannot be used as a command.",
+      "require": { "op": "if", "args": [
+        { "op": "is_null", "args": [{ "entry": { "field": "object_key" } }] }, true,
+        { "op": "not", "args": [{ "op": "and", "args": [
+          { "op": "eq", "args": [{ "field": "kind" }, "command"] },
+          { "op": "eq", "args": [{ "get": [{ "entry": { "field": "object_key" } }, "direction"] }, "read_only"] }] }] }] } },
+    { "id": "not-write-only-feedback", "table": "bindings", "message": "A write-only object cannot be used as feedback.",
+      "require": { "op": "if", "args": [
+        { "op": "is_null", "args": [{ "entry": { "field": "object_key" } }] }, true,
+        { "op": "not", "args": [{ "op": "and", "args": [
+          { "op": "eq", "args": [{ "field": "kind" }, "feedback"] },
+          { "op": "eq", "args": [{ "get": [{ "entry": { "field": "object_key" } }, "direction"] }, "write_only"] }] }] }] } },
+    { "id": "size-matches", "table": "bindings", "message": "The encoding width does not match the object size.",
+      "require": { "op": "if", "args": [
+        { "op": "is_null", "args": [{ "entry": { "field": "object_key" } }] }, true,
+        { "op": "eq", "args": [{ "get": [{ "entry": { "field": "object_key" } }, "size_bits"] }, { "field": "bits" }] }] } },
+    { "id": "dpt-matches", "table": "bindings", "message": "The declared datapoint type does not match the object.",
+      "require": { "op": "if", "args": [
+        { "op": "is_null", "args": [{ "entry": { "field": "object_key" } }] }, true,
+        { "op": "in", "args": [{ "get": [{ "entry": { "field": "object_key" } }, "dpt"] }, "none", { "field": "dpt" }] }] } }
+  ],
+  "exports": [
+    {
+      "id": "table", "title": "Binding table", "extension": "bin", "max_bytes": 256,
+      "layout": [
+        { "u8": { "rows": "bindings" } },
+        { "rows": "bindings", "layout": [
+          { "u8": { "field": "id" } },
+          { "u8": { "ordinal": { "field": "kind" } } },
+          { "u16le": { "op": "if", "args": [
+            { "op": "eq", "args": [{ "field": "object_key" }, ""] },
+            { "field": "object" },
+            { "get": [{ "entry": { "field": "object_key" } }, "index"] }] } }] }
+      ]
+    }
+  ]
+}

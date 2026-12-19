@@ -1,0 +1,15 @@
+{
+  "format": "knxbench-object-directory",
+  "format_version": 1,
+  "id": "example.demo-objects",
+  "version": "1.2.0",
+  "title": "Demo object directory (fictional)",
+  "entries": [
+    { "key": "demo.switch.cmd", "index": 60, "size_bits": 1, "flags": "CWT", "dpt": "1.001", "title": "Demo switch command" },
+    { "key": "demo.switch.state", "index": 61, "size_bits": 1, "flags": "CRT", "dpt": "1.001", "title": "Demo switch state" },
+    { "key": "demo.level", "index": 62, "size_bits": 8, "flags": "CRWT", "dpt": "5.001", "title": "Demo level" },
+    { "key": "demo.value", "index": 63, "size_bits": 16, "flags": "CR", "dpt": "9.001", "title": "Demo measured value" },
+    { "key": "demo.raw", "index": 64, "size_bits": 32, "dpt": "none", "title": "Demo raw word" },
+    { "key": "demo.switch.old", "index": 65, "size_bits": 1, "flags": "CW", "dpt": "1.001", "title": "Demo switch command, old name", "deprecated_by": "demo.switch.cmd" }
+  ]
+}

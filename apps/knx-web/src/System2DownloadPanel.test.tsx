@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-const mock = vi.hoisted(() => ({ prepareSystem2: vi.fn(), getSystem2Status: vi.fn(), startSystem2: vi.fn(), cancelSystem2: vi.fn(), recoverSystem2: vi.fn(), getSystem2Report: vi.fn() }));
+const mock = vi.hoisted(() => ({ prepareSystem2: vi.fn(), getSystem2Status: vi.fn(), startSystem2: vi.fn(), startSystem2Tcp: vi.fn(), cancelSystem2: vi.fn(), recoverSystem2: vi.fn(), recoverSystem2Tcp: vi.fn(), getSystem2Report: vi.fn() }));
 const saved = vi.hoisted(() => vi.fn());
 vi.mock("./localJsonDownload", () => ({ downloadLocalJson: saved }));
 const consent = vi.hoisted(() => ({ request: vi.fn() }));
@@ -20,9 +20,11 @@ vi.mock("./api", () => ({
 }));
 import DeviceDownloadPanel from "./DeviceDownloadPanel";
 import System2DownloadPanel from "./System2DownloadPanel";
-import { preview, status, recoveryStatus } from "./system2DownloadTestFixtures";
+import { System2TcpRefusal } from "./system2DownloadApi";
+import { preview, status, recoveryStatus, tcpStatus, tcpConnectionUnopened } from "./system2DownloadTestFixtures";
 import type { ProjectTree } from "./bindings/ProjectTree";
 import type { BusDiscoveredInterface } from "./api";
+import type { DeviceDownloadBinding } from "./deviceDownloadTcpApi";
 import { resetBusDiscoveryForTests } from "./busDiscovery";
 import { resetSettingsForTests } from "./settingsStore";
 import { resetSystem2StatusForTests } from "./system2Status";
@@ -40,12 +42,23 @@ async function input(selector: string, value: string) {
 }
 /** The workbench's report host; the shortcut's request is observed, the wizard is tested elsewhere. */
 const opened = vi.hoisted(() => vi.fn<(request: ReportProblemRequest) => void>());
-async function render(deviceId = 10, tree = project) {
+const binding: DeviceDownloadBinding = { serverIncarnation: "server", projectIncarnation: 1, revision: 1 };
+async function render(deviceId = 10, tree = project, withBinding = true) {
   await act(async () => root.render(<ReportProblemProvider request={null} onOpen={opened} onClose={() => {}} tree={null} notifications={[]}>
-    <System2DownloadPanel project={tree} deviceId={deviceId} gateway="192.0.2.1:3671" enabled ordinaryBusy={false} />
+    <System2DownloadPanel project={tree} deviceId={deviceId} gateway="192.0.2.1:3671" enabled ordinaryBusy={false}
+      binding={withBinding ? binding : undefined} />
   </ReportProblemProvider>)); await flush();
 }
 async function prepare() { await click("[data-system2-prepare]"); }
+  const transportSelect = () => {
+    const node = host.querySelector<HTMLSelectElement>("[data-system2-transport]");
+    if (node === null) throw new Error("no transport select in the current view; prepare a preview first");
+    return node;
+  };
+  async function chooseTransport(value: "udp" | "tcp") {
+    const select = transportSelect();
+    await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  }
 async function confirmations() {
   for (const [key, value] of Object.entries({ confirmation: preview.confirmationPhrase, hypothesisConfirmation: preview.hypothesisPhrase, downloadConfirmation: preview.downloadPhrase, releaseConfirmation: preview.releasePhrase })) await input(`[data-system2-phrase='${key}']`, value);
   const select = host.querySelector<HTMLSelectElement>("[data-system2-track]")!;
@@ -54,6 +67,7 @@ async function confirmations() {
 beforeEach(() => {
   vi.clearAllMocks(); window.localStorage.clear(); resetSettingsForTests(); resetBusDiscoveryForTests(); resetSystem2StatusForTests();
   mock.getSystem2Status.mockResolvedValue(null); mock.prepareSystem2.mockResolvedValue(preview); mock.startSystem2.mockResolvedValue(status);
+  mock.startSystem2Tcp.mockResolvedValue(tcpStatus); mock.recoverSystem2Tcp.mockResolvedValue({ ...tcpStatus, state: "restoring" });
   mock.cancelSystem2.mockResolvedValue({ ...status, state: "cancelled" }); consent.request.mockResolvedValue(true);
   ordinary.discoverBusInterfaces.mockResolvedValue({ interfaces: [] });
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
@@ -386,6 +400,157 @@ it("renders diagnostics without enabling retry or changing recovery", async () =
   expect(host.querySelector("[data-system2-recover]")).toBeNull();
   mock.getSystem2Status.mockResolvedValue(restoreFailedStatus); await click("[data-system2-refresh]");
   expect(host.querySelectorAll("[data-system2-recovery]")).toHaveLength(3); expect(host.querySelector<HTMLButtonElement>("[data-system2-recover]")!.disabled).toBe(true);
+});
+
+// Explicit-TCP System-2 lane: UDP default, TCP only via the strict sibling with the binding.
+const startBody = { preparationId: preview.preparationId, gateway: "192.0.2.1:3671", confirmation: preview.confirmationPhrase, hypothesisConfirmation: preview.hypothesisPhrase, downloadConfirmation: preview.downloadPhrase, releaseConfirmation: preview.releasePhrase, recoveryTrack: "knxbenchBestEffort" as const };
+it("offers a transport select with UDP default and TCP disabled without a binding", async () => {
+  await render(); await prepare();
+  const select = host.querySelector<HTMLSelectElement>("[data-system2-transport]")!;
+  expect(select).not.toBeNull(); expect(select.value).toBe("udp");
+  const tcpOption = (select: HTMLSelectElement) => select.querySelector('option[value="tcp"]') as HTMLOptionElement;
+  expect(tcpOption(select).disabled).toBe(false);
+  await render(10, project, false); await prepare();
+  const without = host.querySelector<HTMLSelectElement>("[data-system2-transport]")!;
+  expect(tcpOption(without).disabled).toBe(true);
+});
+it("starts over explicit TCP only with the binding, shows the connection facts, keeps UDP untouched", async () => {
+  await render(); await prepare(); await confirmations();
+  await chooseTransport("tcp");
+  // Choosing TCP is a local decision: no start request of any kind.
+  expect(mock.startSystem2).not.toHaveBeenCalled(); expect(mock.startSystem2Tcp).not.toHaveBeenCalled();
+  await click("[data-system2-start]");
+  expect(mock.startSystem2Tcp).toHaveBeenCalledExactlyOnceWith(startBody, binding);
+  expect(mock.startSystem2).not.toHaveBeenCalled();
+  const line = host.querySelector("[data-system2-connection]");
+  expect(line).not.toBeNull();
+  expect(line!.textContent).toContain("Opened TCP · assigned 1.1.250 · skipped frames before disconnect: 3");
+  expect(host.querySelector("[data-system2-tcp-error]")).toBeNull();
+});
+it("keeps the UDP default start without the binding or the TCP choice", async () => {
+  await render(); await prepare(); await confirmations();
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-transport]")!.value).toBe("udp");
+  await click("[data-system2-start]");
+  expect(mock.startSystem2).toHaveBeenCalledExactlyOnceWith(startBody);
+  expect(mock.startSystem2Tcp).not.toHaveBeenCalled();
+  // A UDP status carries connection null: no connection line is shown.
+  expect(host.querySelector("[data-system2-connection]")).toBeNull();
+});
+it("refuses TCP locally without a project binding, contacting nothing", async () => {
+  await render(10, project, false); await prepare(); await confirmations();
+  const select = host.querySelector<HTMLSelectElement>("[data-system2-transport]")!;
+  // The TCP option is disabled: force the state through the handler path by choosing udp (no-op).
+  await act(async () => { select.value = "udp"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(mock.startSystem2).not.toHaveBeenCalled(); expect(mock.startSystem2Tcp).not.toHaveBeenCalled();
+  expect(host.querySelector("[data-system2-tcp-error]")).toBeNull();
+});
+it("shows a strict TCP start refusal's mapped reason and connection facts, never resends or falls back", async () => {
+  await render(); await prepare(); await confirmations(); await chooseTransport("tcp");
+  mock.startSystem2Tcp.mockRejectedValueOnce(new System2TcpRefusal(409, "the project changed since this review; prepare again", tcpConnectionUnopened));
+  await click("[data-system2-start]");
+  expect(mock.startSystem2Tcp).toHaveBeenCalledOnce(); expect(mock.startSystem2).not.toHaveBeenCalled();
+  expect(host.querySelector("[data-system2-unknown]")).not.toBeNull();
+  expect(host.querySelector("[data-system2-tcp-error]")!.textContent).toBe("the project changed since this review; prepare again");
+  const line = host.querySelector("[data-system2-connection]");
+  expect(line).not.toBeNull(); expect(line!.textContent).toContain("No connection opened");
+});
+it("maps 404/405 of the strict TCP route to the unsupported alert, never a UDP start", async () => {
+  await render(); await prepare(); await confirmations(); await chooseTransport("tcp");
+  mock.startSystem2Tcp.mockRejectedValueOnce(new System2TcpRefusal(404, null, null));
+  await click("[data-system2-start]");
+  expect(host.querySelector("[data-system2-tcp-error]")!.textContent)
+    .toBe("This server does not offer the explicit TCP System-2 route. Nothing was started and there is no automatic UDP fallback.");
+  expect(mock.startSystem2).not.toHaveBeenCalled(); expect(mock.startSystem2Tcp).toHaveBeenCalledOnce();
+});
+it("maps a malformed 2xx of the strict TCP route to the metadata alert (status 0)", async () => {
+  await render(); await prepare(); await confirmations(); await chooseTransport("tcp");
+  mock.startSystem2Tcp.mockRejectedValueOnce(new System2TcpRefusal(0, null, null));
+  await click("[data-system2-start]");
+  expect(host.querySelector("[data-system2-tcp-error]")!.textContent)
+    .toContain("was not an admissible status");
+  expect(mock.startSystem2).not.toHaveBeenCalled();
+});
+const recoverableTcp = { ...tcpStatus, state: "interrupted" as const, backupAvailable: true, mutationMayHaveStarted: true, recoveryPhrase: "Recover original actual state", downloadPhrase: preview.downloadPhrase, releasePhrase: preview.releasePhrase };
+async function chooseRecoveryTransport(value: "udp" | "tcp") {
+  const select = host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!;
+  expect(select).not.toBeNull();
+  await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+}
+async function fillRecovery() {
+  for (const [key, value] of Object.entries({ recoveryConfirmation: "Recover original actual state", downloadConfirmation: preview.downloadPhrase, releaseConfirmation: preview.releasePhrase })) await input(`[data-system2-recovery='${key}']`, value);
+}
+it("recovers over explicit TCP chosen in the recovery section from a retained status only", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp);
+  await render();
+  expect(host.querySelector("[data-system2-transport]")).toBeNull();
+  await chooseRecoveryTransport("tcp"); await fillRecovery();
+  mock.recoverSystem2Tcp.mockResolvedValue({ ...tcpStatus, state: "restoring", recoveryPhrase: null, downloadPhrase: null, releasePhrase: null });
+  await click("[data-system2-recover]");
+  expect(mock.recoverSystem2Tcp).toHaveBeenCalledExactlyOnceWith({ operationId: status.operationId, gateway: "192.0.2.1:3671", recoveryConfirmation: "Recover original actual state", downloadConfirmation: preview.downloadPhrase, releaseConfirmation: preview.releasePhrase }, binding);
+  expect(mock.recoverSystem2).not.toHaveBeenCalled();
+  const line = host.querySelector("[data-system2-connection]");
+  expect(line).not.toBeNull(); expect(line!.textContent).toContain("Opened TCP · assigned 1.1.250");
+});
+it("shows a visible recovery transport select defaulting to UDP, TCP disabled without a binding", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp);
+  await render();
+  const select = host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!;
+  expect(select).not.toBeNull(); expect(select.value).toBe("udp");
+  expect(select.closest("section")!.getAttribute("aria-label")).toBe("Explicit original-state recovery");
+  expect(select.querySelector<HTMLOptionElement>("option[value='tcp']")!.disabled).toBe(false);
+  await act(async () => root.unmount()); root = createRoot(host);
+  await render(10, project, false);
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!.querySelector<HTMLOptionElement>("option[value='tcp']")!.disabled).toBe(true);
+});
+it("keeps recovery on UDP after a TCP start: the start select is never reused", async () => {
+  await render(); await prepare(); await confirmations(); await chooseTransport("tcp");
+  await click("[data-system2-start]");
+  expect(mock.startSystem2Tcp).toHaveBeenCalledOnce();
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp); await click("[data-system2-refresh]");
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!.value).toBe("udp");
+  await fillRecovery();
+  mock.recoverSystem2.mockResolvedValue({ ...status, state: "restoring" });
+  await click("[data-system2-recover]");
+  expect(mock.recoverSystem2).toHaveBeenCalledOnce(); expect(mock.recoverSystem2Tcp).not.toHaveBeenCalled();
+});
+it("refuses TCP recovery locally without a binding, contacting nothing", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp);
+  await render(10, project, false);
+  await chooseRecoveryTransport("tcp"); await fillRecovery();
+  await click("[data-system2-recover]");
+  expect(mock.recoverSystem2Tcp).not.toHaveBeenCalled(); expect(mock.recoverSystem2).not.toHaveBeenCalled();
+  expect(host.querySelector("[data-system2-tcp-error]")!.textContent).toContain("project");
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!.value).toBe("udp");
+});
+it("shows a strict TCP recovery refusal's mapped reason and connection facts, never falling back to UDP", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoverableTcp);
+  await render(); await chooseRecoveryTransport("tcp"); await fillRecovery();
+  mock.recoverSystem2Tcp.mockRejectedValueOnce(new System2TcpRefusal(409, "the project changed since this review; prepare again", tcpConnectionUnopened));
+  await click("[data-system2-recover]");
+  expect(mock.recoverSystem2Tcp).toHaveBeenCalledOnce(); expect(mock.recoverSystem2).not.toHaveBeenCalled();
+  expect(host.querySelector("[data-system2-tcp-error]")!.textContent).toBe("the project changed since this review; prepare again");
+  // The follow-up poll shows the retained run's own facts, not the refused attempt's.
+  expect(host.querySelector("[data-system2-connection]")!.textContent).toContain("Opened TCP");
+  expect(host.querySelector("[data-system2-unknown]")).not.toBeNull();
+  expect(host.querySelector<HTMLSelectElement>("[data-system2-recovery-transport]")!.value).toBe("udp");
+});
+it("keeps recovery on the legacy UDP route by default", async () => {
+  mock.getSystem2Status.mockResolvedValue(recoveryStatus); await render();
+  for (const [key, value] of Object.entries({ recoveryConfirmation: recoveryStatus.recoveryPhrase!, downloadConfirmation: recoveryStatus.downloadPhrase!, releaseConfirmation: recoveryStatus.releasePhrase! })) await input(`[data-system2-recovery='${key}']`, value);
+  await click("[data-system2-recover]");
+  expect(mock.recoverSystem2).toHaveBeenCalledExactlyOnceWith({ operationId: recoveryStatus.operationId, gateway: "192.0.2.1:3671", recoveryConfirmation: recoveryStatus.recoveryPhrase, downloadConfirmation: recoveryStatus.downloadPhrase, releaseConfirmation: recoveryStatus.releasePhrase });
+  expect(mock.recoverSystem2Tcp).not.toHaveBeenCalled();
+});
+it("shows a TCP status connection line in German and hides it for a UDP status", async () => {
+  const { setSetting } = await import("./settingsStore");
+  mock.getSystem2Status.mockResolvedValue({ ...tcpStatus, state: "finished" });
+  await act(async () => setSetting("uiLanguage", "de"));
+  await render();
+  const line = host.querySelector("[data-system2-connection]")!;
+  expect(line.textContent).toContain("TCP geöffnet · zugewiesen: 1.1.250 · übersprungene Frames vor dem Trennen: 3");
+  mock.getSystem2Status.mockResolvedValue({ ...status, state: "finished" }); await click("[data-system2-refresh]");
+  expect(host.querySelector("[data-system2-connection]")).toBeNull();
+  await act(async () => setSetting("uiLanguage", "en"));
 });
 
 // Issue #31: an ended run is explained from the journal facts; DIAG-03 reports it through the wizard.

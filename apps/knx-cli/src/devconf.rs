@@ -4,16 +4,17 @@
 //! saved project read-only (no migration in place, main file never written; the store's read-only
 //! opener may maintain SQLite sidecars); nothing here opens a bus connection or a device.
 
-use knx_devconf::{ExportError, Finding, FindingKind, Module, Validation};
+use knx_devconf::{Directory, ExportError, Finding, FindingKind, Module, Validation};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: knx devconf check <module.devconf.json> [--json]\n\
-     \x20      knx devconf validate <module.devconf.json> <document.json> [--json]\n\
-     \x20      knx devconf export <module.devconf.json> <document.json> --export <id> --output <file>\n\
-     \x20      knx devconf export-stored <project.knxdb> --device <id> --module <module.devconf.json> --export <id> --output <file>\n\
+     \x20      knx devconf check-directory <directory.json> [--json]\n\
+     \x20      knx devconf validate <module.devconf.json> <document.json> [--directory <directory.json>] [--json]\n\
+     \x20      knx devconf export <module.devconf.json> <document.json> --export <id> --output <file> [--directory <directory.json>]\n\
+     \x20      knx devconf export-stored <project.knxdb> --device <id> --module <module.devconf.json> --export <id> --output <file> [--directory <directory.json>]\n\
      exit status: 0 success, 1 invalid document or refused export, 2 unusable input";
 
 fn unusable(message: impl std::fmt::Display) -> ExitCode {
@@ -33,12 +34,96 @@ fn load(path: &str) -> Result<Module, String> {
 pub fn run(args: &[String]) -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("check") => check(&args[1..]),
-        Some("validate") => validate(&args[1..]),
-        Some("export") => export(&args[1..]),
-        Some("export-stored") => export_stored(&args[1..]),
+        Some("check-directory") => check_directory(&args[1..]),
+        Some("validate" | "export" | "export-stored") => with_directory(args),
         _ => Err(USAGE.to_owned()),
     };
     result.unwrap_or_else(unusable)
+}
+
+/// Takes one optional `--directory <file>` out of the arguments and runs the subcommand.
+fn with_directory(args: &[String]) -> Result<ExitCode, String> {
+    let mut rest = Vec::new();
+    let mut path = None;
+    let mut i = 1;
+    while i < args.len() {
+        if args[i] == "--directory" {
+            if path.is_some() {
+                return Err(USAGE.to_owned());
+            }
+            path = Some(crate::take_value(args, i + 1, "--directory")?);
+            i += 2;
+        } else {
+            rest.push(args[i].clone());
+            i += 1;
+        }
+    }
+    let dir = path.as_deref().map(load_directory).transpose()?;
+    let dir = dir.as_ref();
+    match args[0].as_str() {
+        "validate" => validate(&rest, dir),
+        "export" => export(&rest, dir),
+        _ => export_stored(&rest, dir),
+    }
+}
+
+fn load_directory(path: &str) -> Result<Directory, String> {
+    Directory::load(&read(path)?).map_err(|e| format!("{path}: unusable directory: {e}"))
+}
+
+/// Refuses a directory that is not the one the module requires (exit status 2).
+fn check_identity(
+    module: &Module,
+    module_path: &str,
+    dir: Option<&Directory>,
+) -> Result<(), String> {
+    let Some(dir) = dir else { return Ok(()) };
+    match module.requires_directory() {
+        None => Err(format!(
+            "{module_path}: the module declares no requires_directory; --directory does not apply"
+        )),
+        Some(r) if r.id != dir.id() => Err(format!(
+            "{module_path}: the module requires directory \"{}\", not \"{}\"",
+            r.id,
+            dir.id()
+        )),
+        Some(_) => Ok(()),
+    }
+}
+
+fn check_directory(args: &[String]) -> Result<ExitCode, String> {
+    let (paths, as_json) = positional(args, 1)?;
+    let dir = load_directory(paths[0])?;
+    if as_json {
+        let entries: Vec<Value> = dir
+            .entries()
+            .iter()
+            .map(|e| json!({ "key": e.key, "index": e.index, "size_bits": e.size_bits, "flags": e.flags, "direction": e.direction.as_str(), "dpt": e.dpt, "title": e.title, "deprecated_by": e.deprecated_by }))
+            .collect();
+        let report = json!({ "directory": { "id": dir.id(), "version": dir.version(), "sha256": dir.sha256() }, "title": dir.title(), "entries": entries, "warnings": dir.warnings() });
+        println!("{report:#}");
+    } else {
+        println!("directory {} {} ({})", dir.id(), dir.version(), dir.title());
+        println!("sha256 {}", dir.sha256());
+        for e in dir.entries() {
+            println!(
+                "entry {} index {} {} bit {} dpt {}{}",
+                e.key,
+                e.index,
+                e.size_bits,
+                e.direction.as_str(),
+                e.dpt,
+                e.deprecated_by
+                    .as_deref()
+                    .map(|k| format!(" (deprecated, use {k})"))
+                    .unwrap_or_default()
+            );
+        }
+        for w in dir.warnings() {
+            println!("warning {w}");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Splits positional arguments from a trailing `--json` flag.
@@ -116,35 +201,54 @@ fn finding_json(f: &Finding) -> Value {
     let kind = match f.kind {
         FindingKind::Structure => "structure",
         FindingKind::Rule => "rule",
+        FindingKind::Unresolved => "unresolved",
+        FindingKind::Warning => "warning",
     };
-    json!({ "kind": kind, "path": f.path, "rule": f.rule, "message": f.message })
+    json!({ "kind": kind, "class": f.kind.class(), "path": f.path, "rule": f.rule, "message": f.message })
 }
 
 fn report(module: &Module, validation: &Validation, as_json: bool) {
     if as_json {
         let findings: Vec<Value> = validation.findings.iter().map(finding_json).collect();
-        let report = json!({ "module": identity(module), "valid": validation.is_valid(), "findings": findings, "omitted": validation.omitted });
+        let summary = validation.summary();
+        let report = json!({ "module": identity(module), "valid": validation.is_valid(), "summary": { "invalid": summary.invalid, "unresolved": summary.unresolved, "warnings": summary.warnings, "resolved": summary.resolved }, "findings": findings, "omitted": validation.omitted });
         println!("{report:#}");
         return;
     }
-    if validation.is_valid() {
+    let summary = validation.summary();
+    if validation.findings.is_empty() && validation.omitted == 0 {
         println!("valid for {} {}", module.id(), module.version());
         return;
     }
     for finding in &validation.findings {
-        println!("{finding}");
+        match finding.kind {
+            FindingKind::Structure | FindingKind::Rule => println!("{finding}"),
+            _ => println!("{}: {finding}", finding.kind.class()),
+        }
     }
-    if validation.omitted > 0 {
-        println!("... {} more findings", validation.omitted);
+    let more = validation.omitted + validation.omitted_unresolved + validation.omitted_warnings;
+    if more > 0 {
+        println!("... {more} more findings");
     }
+    if validation.is_valid() {
+        println!("valid for {} {}", module.id(), module.version());
+    }
+    if summary.unresolved + summary.warnings + summary.resolved == 0 {
+        return;
+    }
+    println!(
+        "summary: {} invalid, {} unresolved, {} warnings, {} resolved",
+        summary.invalid, summary.unresolved, summary.warnings, summary.resolved
+    );
 }
 
-fn validate(args: &[String]) -> Result<ExitCode, String> {
+fn validate(args: &[String], dir: Option<&Directory>) -> Result<ExitCode, String> {
     let (paths, as_json) = positional(args, 2)?;
     let module = load(paths[0])?;
+    check_identity(&module, paths[0], dir)?;
     let document = read(paths[1])?;
     let validation = module
-        .validate(&document)
+        .validate_with(&document, dir)
         .map_err(|e| format!("{}: {e}", paths[0]))?;
     report(&module, &validation, as_json);
     Ok(if validation.is_valid() {
@@ -154,7 +258,7 @@ fn validate(args: &[String]) -> Result<ExitCode, String> {
     })
 }
 
-fn export(args: &[String]) -> Result<ExitCode, String> {
+fn export(args: &[String], dir: Option<&Directory>) -> Result<ExitCode, String> {
     let mut paths = Vec::new();
     let mut export_id = None;
     let mut output = None;
@@ -182,8 +286,9 @@ fn export(args: &[String]) -> Result<ExitCode, String> {
         return Err(USAGE.to_owned());
     };
     let module = load(module_path)?;
+    check_identity(&module, module_path, dir)?;
     let document = read(document_path)?;
-    emit(&module, module_path, &document, &export_id, &output)
+    emit(&module, module_path, &document, &export_id, &output, dir)
 }
 
 /// Exports from the module and document, writing nothing unless the export succeeds.
@@ -193,12 +298,18 @@ fn emit(
     document: &[u8],
     export_id: &str,
     output: &Path,
+    dir: Option<&Directory>,
 ) -> Result<ExitCode, String> {
-    let bytes = match module.export(document, export_id) {
+    let bytes = match module.export_with(document, export_id, dir) {
         Ok(bytes) => bytes,
         Err(ExportError::Invalid(validation)) => {
             report(module, &validation, false);
             eprintln!("nothing written: the document is invalid");
+            return Ok(ExitCode::FAILURE);
+        }
+        Err(ExportError::Unresolved(validation)) => {
+            report(module, &validation, false);
+            eprintln!("nothing written: object keys are unresolved");
             return Ok(ExitCode::FAILURE);
         }
         Err(e @ ExportError::Refused { .. }) => {
@@ -218,7 +329,7 @@ fn emit(
 /// The project is only read (never migrated in place). The stored profile must name exactly the
 /// explicitly given module (id, version and SHA-256); the stored bytes reach the module's own
 /// validation unchanged.
-fn export_stored(args: &[String]) -> Result<ExitCode, String> {
+fn export_stored(args: &[String], dir: Option<&Directory>) -> Result<ExitCode, String> {
     let mut project_path = None;
     let (mut device, mut module_path, mut export_id, mut output) = (None, None, None, None);
     let mut i = 0;
@@ -262,6 +373,7 @@ fn export_stored(args: &[String]) -> Result<ExitCode, String> {
         &[("project", &project_path), ("module", &module_path)],
     )?;
     let module = load(&module_path)?;
+    check_identity(&module, &module_path, dir)?;
     let conn = knx_store::open_existing_read_only(Path::new(&project_path))
         .map(|store| store.conn)
         .map_err(|e| format!("cannot open project {project_path}: {e}"))?;
@@ -300,6 +412,7 @@ fn export_stored(args: &[String]) -> Result<ExitCode, String> {
         &profile.document,
         &export_id,
         &output,
+        dir,
     )
 }
 

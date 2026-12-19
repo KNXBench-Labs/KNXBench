@@ -265,3 +265,170 @@ fn long_output_names_and_unwritable_targets() {
         ]
     );
 }
+
+/// Paths of the keyed demo fixtures and the scratch output of one run.
+fn keyed_paths() -> (String, String, String, String) {
+    let p = |n: &str| fixture(n).to_string_lossy().into_owned();
+    (
+        p("demo-keyed.devconf.json"),
+        p("demo-keyed.keyed.json"),
+        p("demo-keyed.raw.json"),
+        p("demo-objects.directory.json"),
+    )
+}
+
+#[test]
+fn check_directory_lists_entries_and_warnings() {
+    let (_, _, _, directory) = keyed_paths();
+    let home = tempfile::tempdir().unwrap();
+    let out = knx(&["check-directory", &directory], home.path());
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let stdout = text(&out.stdout);
+    assert!(
+        stdout.contains("directory example.demo-objects 1.2.0"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("entry demo.switch.cmd index 60 1 bit write_only dpt 1.001"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("warning /entries/4/dpt"), "{stdout}");
+    let out = knx(&["check-directory", &directory, "--json"], home.path());
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["entries"].as_array().unwrap().len(), 6);
+    assert_eq!(report["entries"][1]["direction"], "read_only");
+    assert_eq!(report["directory"]["sha256"].as_str().unwrap().len(), 64);
+    let bad = home.path().join("bad.json");
+    std::fs::write(&bad, b"{\"format\":\"knxbench-object-directory\"}").unwrap();
+    let out = knx(&["check-directory", bad.to_str().unwrap()], home.path());
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn keyed_validate_and_export_use_the_directory() {
+    let (module, keyed, raw, directory) = keyed_paths();
+    let home = tempfile::tempdir().unwrap();
+    let out = knx(
+        &[
+            "validate",
+            &module,
+            &keyed,
+            "--directory",
+            &directory,
+            "--json",
+        ],
+        home.path(),
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        report["summary"],
+        serde_json::json!({"invalid": 0, "unresolved": 0, "warnings": 1, "resolved": 4})
+    );
+
+    // Without a directory: valid, but every key is unresolved and export refuses (exit 1).
+    let out = knx(&["validate", &module, &keyed, "--json"], home.path());
+    assert_eq!(out.status.code(), Some(0));
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["summary"]["unresolved"], 4);
+    assert_eq!(report["findings"][0]["class"], "unresolved");
+    let refused = home.path().join("refused.bin");
+    let out = knx(
+        &[
+            "export",
+            &module,
+            &keyed,
+            "--export",
+            "table",
+            "--output",
+            refused.to_str().unwrap(),
+        ],
+        home.path(),
+    );
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out.stderr));
+    assert!(!refused.exists());
+
+    let a = home.path().join("a.bin");
+    let b = home.path().join("b.bin");
+    let out = knx(
+        &[
+            "export",
+            &module,
+            &keyed,
+            "--export",
+            "table",
+            "--output",
+            a.to_str().unwrap(),
+            "--directory",
+            &directory,
+        ],
+        home.path(),
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let out = knx(
+        &[
+            "export",
+            &module,
+            &raw,
+            "--export",
+            "table",
+            "--output",
+            b.to_str().unwrap(),
+        ],
+        home.path(),
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+}
+
+#[test]
+fn a_directory_that_does_not_fit_the_module_is_unusable_input() {
+    let (module, keyed, _, directory) = keyed_paths();
+    let home = tempfile::tempdir().unwrap();
+    let mut other: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&directory).unwrap()).unwrap();
+    other["id"] = "example.other".into();
+    let other_path = home.path().join("other.json");
+    std::fs::write(&other_path, serde_json::to_vec(&other).unwrap()).unwrap();
+    let out = knx(
+        &[
+            "validate",
+            &module,
+            &keyed,
+            "--directory",
+            other_path.to_str().unwrap(),
+        ],
+        home.path(),
+    );
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        text(&out.stderr).contains("requires directory \"example.demo-objects\""),
+        "{}",
+        text(&out.stderr)
+    );
+    // A module without requires_directory takes no --directory.
+    let c = case();
+    let out = knx(
+        &["validate", &c.module, &c.valid, "--directory", &directory],
+        home.path(),
+    );
+    assert_eq!(out.status.code(), Some(2));
+    // Out-of-range version: validation reports unresolved references, not an input error.
+    other["id"] = "example.demo-objects".into();
+    other["version"] = "2.0.0".into();
+    std::fs::write(&other_path, serde_json::to_vec(&other).unwrap()).unwrap();
+    let out = knx(
+        &[
+            "validate",
+            &module,
+            &keyed,
+            "--directory",
+            other_path.to_str().unwrap(),
+            "--json",
+        ],
+        home.path(),
+    );
+    assert_eq!(out.status.code(), Some(0));
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["summary"]["unresolved"], 4);
+}

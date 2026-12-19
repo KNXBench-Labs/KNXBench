@@ -27,8 +27,8 @@ fn package_envelope_problems() {
     let mut package: Value = serde_json::from_slice(&fixture("demo-panel.devconf.json")).unwrap();
     let load = |p: &Value| Module::load(&serde_json::to_vec(p).unwrap()).unwrap_err().0;
     let mut p = package.clone();
-    p["format_version"] = json!(2);
-    assert!(load(&p).contains("unsupported version 2"), "{}", load(&p));
+    p["format_version"] = json!(3);
+    assert!(load(&p).contains("unsupported version 3"), "{}", load(&p));
     let mut p = package.clone();
     p["format"] = json!("other");
     assert!(load(&p).contains("not a device configuration module"));
@@ -220,7 +220,7 @@ fn layout_problems_are_found_at_load() {
 #[test]
 fn unsupported_format_versions_and_fixed_array_items_are_refused() {
     let package: Value = serde_json::from_slice(&fixture("demo-panel.devconf.json")).unwrap();
-    for version in [0, -1, 2] {
+    for version in [0, -1, 3] {
         let mut p = package.clone();
         p["format_version"] = json!(version);
         let error = Module::load(&serde_json::to_vec(&p).unwrap())

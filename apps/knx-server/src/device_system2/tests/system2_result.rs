@@ -19,6 +19,7 @@ fn status_of(progress: OperationProgress) -> Value {
         message: None,
         refusal: None,
         settlement: crate::device_system2::settlement::Receipt::NotRecorded,
+        connection: None,
     };
     serde_json::to_value(record.view()).unwrap()
 }
@@ -50,7 +51,7 @@ fn status_projects_the_journal_derived_result_in_camel_case() {
             LocalOutcome::Failed
         };
         let s = status_of(progress(outcome, true, result));
-        assert_eq!(s["schemaVersion"], 5);
+        assert_eq!(s["schemaVersion"], 6);
         assert_eq!(s["finalStepFailures"], serde_json::json!([]));
         assert_eq!(s["downloadResult"], text);
     }
@@ -293,6 +294,7 @@ async fn report_refuses_running_unknown_malformed_and_corrupt_operations() {
         message: None,
         refusal: None,
         settlement: crate::device_system2::settlement::Receipt::NotRecorded,
+        connection: None,
     });
     let (status, body, _) = get(
         &router,

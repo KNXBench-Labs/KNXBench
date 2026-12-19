@@ -1,5 +1,6 @@
 //! Module rules: a required condition per document or per table row, with a user message.
 
+use crate::directory::Directory;
 use crate::expr::{compile, Env, EvalError, Expr, STy, Scope, V};
 use crate::json::{fields, Json};
 use crate::schema::{printable, Doc, Schema};
@@ -110,11 +111,12 @@ pub fn load(json: &Json, schema: &Schema, path: &str) -> Result<Vec<Rule>, Strin
 }
 
 /// Evaluates every rule; keeps the first violations in rule order, then row order, and counts the rest.
-pub fn run(
-    rules: &[Rule],
-    schema: &Schema,
-    doc: &Doc,
+pub fn run<'a>(
+    rules: &'a [Rule],
+    schema: &'a Schema,
+    doc: &'a Doc,
     limit: u64,
+    dir: Option<&'a Directory>,
 ) -> Result<Validation, EvalError> {
     let mut env = Env {
         schema,
@@ -123,6 +125,7 @@ pub fn run(
         vars: Vec::new(),
         steps: 0,
         limit,
+        dir,
     };
     let mut findings = Validation::empty();
     for rule in rules {

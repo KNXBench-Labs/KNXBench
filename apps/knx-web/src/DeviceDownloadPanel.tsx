@@ -684,7 +684,7 @@ export default function DeviceDownloadPanel({
       </form>
 
       <System2DownloadPanel project={project} deviceId={deviceId} gateway={gateway}
-        enabled={mode === "system2"} ordinaryBusy={locked} onBusyChange={setSystem2Busy} />
+        enabled={mode === "system2"} ordinaryBusy={locked} onBusyChange={setSystem2Busy} binding={binding} />
 
       {project !== null && <DeviceDownloadBatch project={project} gateway={gateway} disabled={singleBusy || system2Busy}
         openRequest={batchRequest} onOpenHandled={onBatchRequestHandled} onBusyChange={setBatchBusy}

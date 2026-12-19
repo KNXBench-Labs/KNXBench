@@ -207,10 +207,11 @@ class Hazards(unittest.TestCase):
         self.assertIn('device-download-tcp.e2e.ts', files)
         self.assertIn('batch-download.e2e.ts', files)
         self.assertIn('batch-download-tcp.e2e.ts', files)
+        self.assertIn('system2-download-tcp.e2e.ts', files)
         self.assertIn('parameter-last-download.e2e.ts', files)
         self.assertIn('device-diagnostics-tcp.e2e.ts', files)
         self.assertIn('online-catalogue.e2e.ts', files)
-        self.assertEqual(len(files), 50)
+        self.assertEqual(len(files), 51)
         for name in files:
             self.assertTrue((APP / 'e2e' / name).is_file(), name)
 

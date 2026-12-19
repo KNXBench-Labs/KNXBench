@@ -3,6 +3,7 @@ import { deviceLabel } from "./devicePresentation";
 import { useEffect, useRef, useState } from "react";
 import type { ProjectTree } from "./bindings/ProjectTree";
 import * as api from "./system2DownloadApi";
+import type { DeviceDownloadBinding } from "./deviceDownloadTcpApi";
 import { useTranslate } from "./i18n";
 import { useProgrammingConsent } from "./useProgrammingConsent";
 import { ReportProblemButton } from "./ReportProblemEntry";
@@ -11,7 +12,7 @@ import "./System2DownloadPanel.css";
 
 interface Props {
   project: ProjectTree | null; deviceId: number | null; gateway: string; enabled: boolean; ordinaryBusy: boolean;
-  onBusyChange?: (busy: boolean) => void;
+  onBusyChange?: (busy: boolean) => void; binding?: DeviceDownloadBinding;
 }
 type Phrases = { confirmation: string; hypothesisConfirmation: string; downloadConfirmation: string; releaseConfirmation: string };
 const EMPTY: Phrases = { confirmation: "", hypothesisConfirmation: "", downloadConfirmation: "", releaseConfirmation: "" };
@@ -34,7 +35,7 @@ function sameTarget(a: { binding: api.System2Binding; address: string }, b: { bi
 function requireOriginal(next: api.System2Status, original: api.System2Status) {
   if (next.operationId !== original.operationId || !sameTarget(next, original)) throw new Error("Mismatched System-2 operation response");
 }
-export default function System2DownloadPanel({ project, deviceId, gateway, enabled, ordinaryBusy, onBusyChange }: Props) {
+export default function System2DownloadPanel({ project, deviceId, gateway, enabled, ordinaryBusy, onBusyChange, binding }: Props) {
   const t = useTranslate(); const consent = useProgrammingConsent();
   const [preview, setPreview] = useState<api.System2Preview | null>(null);
   const [status, setStatus] = useState<api.System2Status | null>(null);
@@ -42,17 +43,24 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
   const [phrases, setPhrases] = useState<Phrases>(EMPTY);
   const [track, setTrack] = useState<api.RecoveryTrack | "">("");
   const [recovery, setRecovery] = useState({ recoveryConfirmation: "", downloadConfirmation: "", releaseConfirmation: "" });
+  // The start lane: UDP by default, explicit TCP only with an open project binding. The
+  // select only picks the call; choosing contacts nothing, and TCP never falls back to UDP.
+  const [transport, setTransport] = useState<"udp" | "tcp">("udp");
+  // Recovery has its own visible choice; the start select is never reused for it.
+  const [recoveryTransport, setRecoveryTransport] = useState<"udp" | "tcp">("udp");
+  const [connection, setConnection] = useState<api.System2Status["connection"]>(null);
 
   const [checking, setChecking] = useState(true); const [unavailable, setUnavailable] = useState(false);
   const [pending, setPending] = useState(false); const action = useRef(false);
   const [preparing, setPreparing] = useState(false);
-  const [error, setError] = useState(false); const [unknown, setUnknown] = useState<"start" | "cancel" | "recover" | null>(null);
+  const [error, setError] = useState(false); const [tcpError, setTcpError] = useState<string | null>(null);
+  const [unknown, setUnknown] = useState<"start" | "cancel" | "recover" | null>(null);
   const [startRefusal, setStartRefusal] = useState<string | null>(null);
   const mounted = useRef(false); const generation = useRef(0); const reads = useRef(0); const pollInFlight = useRef(false);
   const context = useRef({ project, deviceId, gateway, enabled }); context.current = { project, deviceId, gateway, enabled };
 
   useEffect(() => {
-    generation.current += 1; setPreview(null); setPhrases(EMPTY); setTrack(""); setPreparing(false); setError(false);
+    generation.current += 1; setPreview(null); setPhrases(EMPTY); setTrack(""); setPreparing(false); setError(false); setTcpError(null); setTransport("udp"); setRecoveryTransport("udp");
   }, [project, deviceId, gateway, enabled]);
 
   function accept(next: api.System2Status) {
@@ -61,7 +69,11 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
     if (prior?.operationId !== next.operationId || prior?.state !== next.state || prior?.recoveryPhrase !== next.recoveryPhrase ||
       prior?.downloadPhrase !== next.downloadPhrase || prior?.releasePhrase !== next.releasePhrase) {
       setRecovery({ recoveryConfirmation: "", downloadConfirmation: "", releaseConfirmation: "" });
+      setRecoveryTransport("udp");
     }
+    // The status view's own `connection` is the run's transport facts: null for UDP and
+    // for older/reloaded records, valid facts for an explicit-TCP run.
+    setConnection(next.connection);
     statusRef.current = next; setStatus(next); setUnavailable(false); setChecking(false);
     // The shared lifetime: the device table reads what this single poll owner saw.
     publishSystem2Status(next);
@@ -125,26 +137,47 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
     if (!canStart || preview === null || action.current) return;
     const shown = preview; const original = context.current; const ticket = generation.current;
     const body: api.System2Start = { preparationId: shown.preparationId, gateway: gateway.trim(), ...phrases, recoveryTrack: track };
-    action.current = true; setPending(true); setError(false); setStartRefusal(null); reads.current += 1;
+    // Frozen before the async consent: the select may change while it asks.
+    const chosen = transport; const activeBinding = binding;
+    action.current = true; setPending(true); setError(false); setTcpError(null); setStartRefusal(null); reads.current += 1;
     try {
       if (!(await consent.request(`${shown.address} — ${deviceLabel(t, { id: shown.binding.deviceId, name: shown.deviceName })}`))) return;
       if (!mounted.current || ticket !== generation.current || context.current.project !== original.project || context.current.deviceId !== original.deviceId || context.current.gateway !== original.gateway || !context.current.enabled) return;
+      // TCP needs the project snapshot binding; refuse locally, contact nothing.
+      if (chosen === "tcp" && activeBinding === undefined) {
+        setTcpError(t("system2.tcpNeedsProject")); setTransport("udp"); return;
+      }
       // Drop local execution capability before sending, even when its response is lost.
       setPreview(null); setPhrases(EMPTY); setTrack("");
       // A previous settled operation cannot stand in for status of this new start.
       statusRef.current = null; setStatus(null); publishSystem2Status(null);
       try {
-        const next = await api.startSystem2(body);
+        const next = chosen === "tcp"
+          ? await api.startSystem2Tcp(body, activeBinding as DeviceDownloadBinding)
+          : await api.startSystem2(body);
         if (!sameTarget(next, shown)) throw new Error("Mismatched System-2 start response");
         if (mounted.current) accept(next);
       } catch (reason) {
-        // A named refusal is shown, but the outcome stays unknown: never resent.
-        if (mounted.current) { setUnknown("start"); setStartRefusal(api.refusalKind(reason)); }
+        // A named refusal is shown, but the outcome stays unknown: never resent, never a UDP fallback.
+        if (mounted.current) {
+          if (reason instanceof api.System2TcpRefusal) {
+            showTcpRefusal(reason);
+            setTransport("udp");
+          }
+          setUnknown("start"); setStartRefusal(api.refusalKind(reason));
+        }
       }
     } finally {
       action.current = false; reads.current += 1;
       if (mounted.current) { setPending(false); void poll(); }
     }
+  }
+  // One mapping for a strict TCP refusal, start and recovery alike.
+  function showTcpRefusal(reason: api.System2TcpRefusal) {
+    setConnection(reason.connection);
+    setTcpError(reason.status === 404 || reason.status === 405
+      ? t("system2.tcpUnsupported")
+      : reason.status === 0 ? t("system2.tcpMetadata") : reason.detail ?? t("system2.tcpFailed"));
   }
   async function cancel() {
     const original = statusRef.current;
@@ -167,13 +200,32 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
     if (!canRecover || status === null || action.current) return;
     const original = status; const originalGateway = gateway; const ticket = generation.current;
     const body: api.System2Recovery = { operationId: original.operationId, gateway: gateway.trim(), ...recovery };
-    action.current = true; setPending(true); reads.current += 1;
+    // Frozen before the async consent: the select may change while it asks.
+    const chosen = recoveryTransport; const activeBinding = binding;
+    action.current = true; setPending(true); setTcpError(null); reads.current += 1;
     try {
       if (!(await consent.request(`${original.address} — ${deviceLabel(t, { id: original.binding.deviceId, name: original.deviceName })}`))) return;
       if (!mounted.current || generation.current !== ticket || context.current.gateway !== originalGateway || statusRef.current !== original) return;
+      // TCP needs the project snapshot binding; refuse locally, contact nothing.
+      if (chosen === "tcp" && activeBinding === undefined) {
+        setTcpError(t("system2.tcpNeedsProject")); setRecoveryTransport("udp"); return;
+      }
       setRecovery({ recoveryConfirmation: "", downloadConfirmation: "", releaseConfirmation: "" });
-      try { const next = await api.recoverSystem2(body); requireOriginal(next, original); if (mounted.current) accept(next); }
-      catch { if (mounted.current) setUnknown("recover"); }
+      try {
+        const next = chosen === "tcp"
+          ? await api.recoverSystem2Tcp(body, activeBinding as DeviceDownloadBinding)
+          : await api.recoverSystem2(body);
+        requireOriginal(next, original); if (mounted.current) accept(next);
+      } catch (reason) {
+        // Never resent, never a UDP fallback; a strict TCP refusal shows its mapped reason.
+        if (mounted.current) {
+          if (reason instanceof api.System2TcpRefusal) {
+            showTcpRefusal(reason);
+            setRecoveryTransport("udp");
+          }
+          setUnknown("recover");
+        }
+      }
     } finally { action.current = false; reads.current += 1; if (mounted.current) { setPending(false); void poll(); } }
   }
   // Keep polling while the ordinary mode is selected, without adding a second
@@ -187,6 +239,7 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
     {unavailable && <p role="alert" className="form-warning">{t("system2.statusUnavailable")}</p>}
     {unknown && <p data-system2-unknown role="alert" className="form-warning">{t("system2.unknown")}</p>}
     {unknown === "start" && startRefusal && <p data-system2-start-refusal>{t("system2.startRefused", { reason: startRefusal })}</p>}
+    {tcpError && <p data-system2-tcp-error role="alert" className="form-warning">{tcpError}</p>}
     {error && <p role="alert" className="form-error">{t("system2.prepareFailed")}</p>}
     {error && <p data-system2-prepare-ordinary>{t("system2.prepareFailedOrdinary", { mode: t("system2.mode.memory") })}</p>}
     <button type="button" data-system2-refresh disabled={pending} onClick={() => void poll()}>{t("system2.refresh")}</button>
@@ -211,6 +264,10 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
       <p>{t("system2.backup")}</p>
       <fieldset data-system2-consent>
       <legend>{t("system2.track")}</legend>
+      <label>{t("system2.transport")}<select data-system2-transport value={transport} disabled={pending}
+        onChange={(e) => setTransport(e.target.value === "tcp" ? "tcp" : "udp")}>
+        <option value="udp">UDP</option><option value="tcp" disabled={binding === undefined}>{t("system2.transport.tcp")}</option>
+      </select></label><p className="device-download-transport-hint">{t("system2.transportHint")}</p>
       <label>{t("system2.track")}<select data-system2-track value={track} disabled={pending} onChange={(e) => setTrack(e.target.value as api.RecoveryTrack | "")}>
         <option value="">{t("system2.chooseTrack")}</option><option value="knxbenchBestEffort">{t("system2.track.knxbenchBestEffort")}</option><option value="externalETS">{t("system2.track.externalETS")}</option>
       </select></label><p>{t("system2.trackDetails")}</p>
@@ -223,6 +280,12 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
     </section>}
     {status && <section data-system2-status aria-live="polite">
       <h4>{t("system2.operation")}: {status.address} — {deviceLabel(t, { id: status.binding.deviceId, name: status.deviceName })}</h4>
+      {/* The run's transport facts, shown wherever the run is shown (and right after a
+          start, before the first status arrives). Null means UDP or an older record. */}
+      {connection && <p className="device-download-connection" role="status" data-system2-connection>{connection.actualTransport === null
+        ? t("system2.connectionUnavailable")
+        : t("system2.actualConnection", { transport: connection.actualTransport.toUpperCase(),
+          address: connection.assignedAddress ?? "—", skipped: connection.skippedFramesBeforeDisconnect ?? "—" })}</p>}
       {/* Issue #34: the server keeps one operation process-wide; say whose it is. */}
       {deviceId !== null && (status.binding.deviceId !== deviceId || (project?.project_incarnation !== undefined &&
         status.binding.projectIncarnation !== String(project.project_incarnation))) && <p data-system2-other-device className="form-warning">
@@ -281,6 +344,10 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
       {!active(status) && status.backupAvailable && !status.prestateDiffers && <section aria-label={t("system2.recovery")}>
         <h4>{t("system2.recovery")}</h4><p>{t("system2.recoveryNote")}</p>
         {originalTerms === null ? <p className="form-warning">{t("system2.recoveryTermsUnavailable")}</p> : status.recoveryPhrase !== null && <>
+          <label>{t("system2.recoveryTransport")}<select data-system2-recovery-transport value={recoveryTransport} disabled={pending}
+            onChange={(e) => setRecoveryTransport(e.target.value === "tcp" ? "tcp" : "udp")}>
+            <option value="udp">UDP</option><option value="tcp" disabled={binding === undefined}>{t("system2.transport.tcp")}</option>
+          </select></label><p className="device-download-transport-hint">{t("system2.transportHint")}</p>
           {Object.entries({ recoveryConfirmation: status.recoveryPhrase, downloadConfirmation: originalTerms.download, releaseConfirmation: originalTerms.release }).map(([key, phrase]) => <label key={key} className="device-download-acknowledgement">
             {t(key === "recoveryConfirmation" ? "system2.phrase.recoveryConfirmation" : key === "downloadConfirmation" ? "system2.phrase.downloadConfirmation" : "system2.phrase.releaseConfirmation")} <code>{phrase}</code>
             <input data-system2-recovery={key} autoComplete="off" spellCheck={false} disabled={pending || (unknown !== null && unknown !== "start")} value={recovery[key as keyof typeof recovery]} onChange={(e) => setRecovery((p) => ({ ...p, [key]: e.target.value }))} />
@@ -289,6 +356,10 @@ export default function System2DownloadPanel({ project, deviceId, gateway, enabl
         </>}
       </section>}
     </section>}
+    {status === null && connection && <p className="device-download-connection" role="status" data-system2-connection>{connection.actualTransport === null
+      ? t("system2.connectionUnavailable")
+      : t("system2.actualConnection", { transport: connection.actualTransport.toUpperCase(),
+        address: connection.assignedAddress ?? "—", skipped: connection.skippedFramesBeforeDisconnect ?? "—" })}</p>}
     {consent.dialog}
   </section>;
 }

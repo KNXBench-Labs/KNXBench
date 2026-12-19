@@ -10,6 +10,7 @@ use knx_app::{
 use knx_core::commissioning::pending::ProgrammingParts;
 use knx_net::{
     ApplicationService, BusError, Destination, ManagementTransport, Tpci, TunnelAckWait,
+    TunnelTransport,
 };
 use settlement::Run;
 use std::{net::SocketAddrV4, sync::atomic::Ordering};
@@ -353,6 +354,67 @@ impl Drop for AbortOnDrop {
     }
 }
 
+/// The recording settings of one System-2 connection. Legacy UDP keeps its patient
+/// ACK wait and exact header; TCP carries its requested transport and standard wait.
+fn recording_settings(state: &SharedState, transport: TunnelTransport) -> serde_json::Value {
+    match transport {
+        TunnelTransport::Udp => crate::operation_recordings::tunnel_settings(
+            TunnelAckWait::Patient,
+            &state.system2_timing,
+        ),
+        transport => crate::operation_recordings::tunnel_settings_with_transport(
+            TunnelAckWait::Standard,
+            &state.system2_timing,
+            transport,
+        ),
+    }
+}
+/// Opens the run's one tunnel: UDP keeps the recorded patient path exactly; TCP opens
+/// TCP only with the standard wait and never falls back.
+async fn connect_recorded(
+    state: &SharedState,
+    gateway: SocketAddrV4,
+    transport: TunnelTransport,
+    recorder: &knx_app::operation_recording::OperationRecorder,
+) -> Result<Box<dyn crate::BusTunnel>, crate::bus::BusSessionError> {
+    match transport {
+        TunnelTransport::Udp => {
+            crate::operation_recordings::connect(state, gateway, TunnelAckWait::Patient, recorder)
+                .await
+        }
+        transport => {
+            crate::operation_recordings::connect_with_transport(
+                state,
+                gateway,
+                TunnelAckWait::Standard,
+                recorder,
+                transport,
+            )
+            .await
+        }
+    }
+}
+/// Samples the live tunnel's facts for an explicit-TCP run, records and publishes them.
+fn note_connection(
+    state: &SharedState,
+    operation_id: &str,
+    transport: TunnelTransport,
+    recorder: &knx_app::operation_recording::OperationRecorder,
+    tunnel: &dyn crate::BusTunnel,
+) {
+    if transport == TunnelTransport::Tcp {
+        let connection =
+            crate::device_compare_routes::ComparisonConnection::sampled(transport, tunnel);
+        recorder.note(
+            "connection",
+            serde_json::to_value(&connection).unwrap_or_default(),
+        );
+        state
+            .device_system2
+            .publish_connection(operation_id, connection);
+    }
+}
+
 /// The retained service handle: ends only after the worker AND, on an unexpected end, the
 /// conservative terminal settlement, so no status is terminal before its belief is settled.
 pub(super) async fn supervised_download(
@@ -362,6 +424,7 @@ pub(super) async fn supervised_download(
     body: Start,
     gateway: SocketAddrV4,
     lease: System2OperationLease,
+    transport: TunnelTransport,
 ) {
     let meta = preparation.metadata.clone();
     let (copy, storage) = (state.clone(), root.clone());
@@ -372,6 +435,7 @@ pub(super) async fn supervised_download(
         body,
         gateway,
         lease,
+        transport,
     )));
     #[cfg(test)]
     if let Some(observer) = copy
@@ -389,6 +453,7 @@ pub(super) async fn supervised_download(
 }
 
 /// Recovery counterpart of [`supervised_download`].
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn supervised_recover(
     state: SharedState,
     root: Arc<storage::Storage>,
@@ -397,11 +462,12 @@ pub(super) async fn supervised_recover(
     body: Recover,
     gateway: SocketAddrV4,
     lease: System2OperationLease,
+    transport: TunnelTransport,
 ) {
     let id = body.operation_id.clone();
     let (copy, storage) = (state.clone(), root.clone());
     let mut worker = AbortOnDrop(tokio::spawn(recover(
-        state, root, bundle, store, body, gateway, lease,
+        state, root, bundle, store, body, gateway, lease, transport,
     )));
     if (&mut worker.0).await.is_err() {
         match storage.metadata(&id) {
@@ -467,12 +533,13 @@ pub(super) async fn download(
     body: Start,
     gateway: SocketAddrV4,
     lease: System2OperationLease,
+    transport: TunnelTransport,
 ) {
     let id = preparation.metadata.operation_id.clone();
     let cancel = lease.cancel_token();
     observe!(state, begin(&preparation, &body.preparation_id));
     let meta = preparation.metadata.clone();
-    let result = download_inner(&state, root, preparation, body, gateway, &cancel).await;
+    let result = download_inner(&state, root, preparation, body, gateway, &cancel, transport).await;
     // The refusal kind is a stable token already on the error; keep it for the
     // volatile status, never the message. Journal and settlement are untouched.
     let (outcome, clean, refusal, evidence) = match result {
@@ -521,6 +588,7 @@ async fn download_inner(
     body: Start,
     gateway: SocketAddrV4,
     cancel: &std::sync::atomic::AtomicBool,
+    transport: TunnelTransport,
 ) -> Result<
     (
         LocalOutcome,
@@ -529,6 +597,7 @@ async fn download_inner(
     ),
     ApiError,
 > {
+    let operation_id = preparation.metadata.operation_id.clone();
     observe!(state, phase("reservation"));
     let _guards = reserve(state).inspect_err(|_| {
         observe!(state, failure("reservation", "reservation-refused", None));
@@ -592,19 +661,9 @@ async fn download_inner(
         .target(recorded_target(&preparation.metadata))
         .gateway(gateway)
         .related("operationId", &preparation.metadata.operation_id)
-        .settings(crate::operation_recordings::tunnel_settings(
-            TunnelAckWait::Patient,
-            &state.system2_timing,
-        )),
+        .settings(recording_settings(state, transport)),
     );
-    let tunnel = match crate::operation_recordings::connect(
-        state,
-        gateway,
-        TunnelAckWait::Patient,
-        &recorder,
-    )
-    .await
-    {
+    let tunnel = match connect_recorded(state, gateway, transport, &recorder).await {
         Ok(t) => t,
         Err(_error) => {
             crate::operation_recordings::finish_error(&recorder, &_error, serde_json::Value::Null);
@@ -613,6 +672,7 @@ async fn download_inner(
             return Err(refuse("system2ConnectFailed"));
         }
     };
+    note_connection(state, &operation_id, transport, &recorder, tunnel.as_ref());
     let mut retained_store = None;
     let mut retained_admission = None;
     let result = async {
@@ -728,6 +788,7 @@ async fn download_inner(
     // No select/timeout can drop this disconnect or its guards. The Net client's
     // own protocol timeout bounds teardown; an error quarantines the coordinator.
     observe!(state, phase("disconnect"));
+    note_connection(state, &operation_id, transport, &recorder, tunnel.as_ref());
     let clean = tunnel
         .disconnect()
         .await
@@ -773,6 +834,7 @@ pub(super) async fn recover(
     body: Recover,
     gateway: SocketAddrV4,
     lease: System2OperationLease,
+    transport: TunnelTransport,
 ) {
     let id = body.operation_id.clone();
     observe!(
@@ -841,19 +903,9 @@ pub(super) async fn recover(
             .target(serde_json::json!({ "individualAddress": bundle.binding.target.to_string() }))
             .gateway(gateway)
             .related("operationId", &id)
-            .settings(crate::operation_recordings::tunnel_settings(
-                TunnelAckWait::Patient,
-                &state.system2_timing,
-            )),
+            .settings(recording_settings(&state, transport)),
         );
-        let tunnel = match crate::operation_recordings::connect(
-            &state,
-            gateway,
-            TunnelAckWait::Patient,
-            &recorder,
-        )
-        .await
-        {
+        let tunnel = match connect_recorded(&state, gateway, transport, &recorder).await {
             Ok(t) => t,
             Err(_error) => {
                 crate::operation_recordings::finish_error(
@@ -867,6 +919,7 @@ pub(super) async fn recover(
                 return Err(refuse("system2ConnectFailed"));
             }
         };
+        note_connection(&state, &id, transport, &recorder, tunnel.as_ref());
         observe!(state, phase("progress-attachment"));
         let updates = store.subscribe_progress();
         state.device_system2.publish_progress(&id, updates.clone());
@@ -900,6 +953,7 @@ pub(super) async fn recover(
             observe!(state, failure("executor", "io", Some(error.kind())));
         }
         observe!(state, phase("disconnect"));
+        note_connection(&state, &id, transport, &recorder, tunnel.as_ref());
         let clean = tunnel
             .disconnect()
             .await

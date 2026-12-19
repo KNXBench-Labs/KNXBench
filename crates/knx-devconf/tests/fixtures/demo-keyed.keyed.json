@@ -1,0 +1,6 @@
+{ "bindings": [
+  { "id": 1, "kind": "command", "bits": 1, "dpt": "1.001", "object": -1, "object_key": "demo.switch.cmd" },
+  { "id": 2, "kind": "feedback", "bits": 1, "dpt": "1.001", "object": -1, "object_key": "demo.switch.state" },
+  { "id": 3, "kind": "command", "bits": 8, "dpt": "5.001", "object": -1, "object_key": "demo.level" },
+  { "id": 4, "kind": "feedback", "bits": 32, "dpt": "x", "object": -1, "object_key": "demo.raw" }
+] }

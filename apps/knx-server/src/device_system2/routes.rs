@@ -3,7 +3,7 @@ use super::*;
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, Query, State},
-    http::{header, HeaderMap, HeaderValue},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::Response,
     routing::{get, post},
     Json, Router,
@@ -20,9 +20,11 @@ pub(crate) fn routes() -> Router<SharedState> {
     Router::new()
         .route("/api/device-system2/prepare", post(prepare))
         .route("/api/device-system2/start", post(start))
+        .route("/api/device-system2/start/tcp", post(start_tcp))
         .route("/api/device-system2/status", get(status))
         .route("/api/device-system2/cancel", post(cancel))
         .route("/api/device-system2/recover", post(recover))
+        .route("/api/device-system2/recover/tcp", post(recover_tcp))
         .route("/api/device-system2/operations", get(operations))
         .route("/api/device-system2/select", post(select))
         .route("/api/device-system2/report", get(report))
@@ -146,12 +148,57 @@ async fn prepare(
     inner.preparation = Some(retained);
     Ok(Json(preview))
 }
+/// Refuses a stale or foreign project snapshot before any network or lock I/O.
+fn check_project_binding(state: &SharedState, binding: &ProjectBinding) -> Result<(), ApiError> {
+    use std::sync::atomic::Ordering;
+    if binding.server_incarnation != state.server_incarnation
+        || binding.project_incarnation != state.project_incarnation.load(Ordering::SeqCst)
+        || binding.revision != state.project_revision.load(Ordering::SeqCst)
+    {
+        return Err(ApiError::with_kind(
+            StatusCode::CONFLICT,
+            "system2ContextChanged",
+            "the project changed since this review; prepare again",
+        ));
+    }
+    Ok(())
+}
+/// The volatile connection facts of a record created by this process.
+fn initial_connection(
+    transport: knx_net::TunnelTransport,
+) -> Option<crate::device_compare_routes::ComparisonConnection> {
+    match transport {
+        knx_net::TunnelTransport::Udp => None,
+        knx_net::TunnelTransport::Tcp => {
+            Some(crate::device_compare_routes::ComparisonConnection::unopened())
+        }
+    }
+}
 async fn start(
     State(state): State<SharedState>,
     headers: HeaderMap,
     bytes: Bytes,
 ) -> Result<Json<Status>, ApiError> {
     let body: Start = body(&headers, &bytes)?;
+    start_with(state, body, knx_net::TunnelTransport::Udp).await
+}
+/// Strict explicit-TCP sibling of `start`: the legacy body plus a project binding.
+async fn start_tcp(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    bytes: Bytes,
+) -> Result<Json<Status>, ApiError> {
+    let body: StartTcp = body(&headers, &bytes)?;
+    state.stop_admission.admit()?;
+    check_project_binding(&state, &body.binding)?;
+    let body = body.into_start();
+    start_with(state, body, knx_net::TunnelTransport::Tcp).await
+}
+async fn start_with(
+    state: SharedState,
+    body: Start,
+    transport: knx_net::TunnelTransport,
+) -> Result<Json<Status>, ApiError> {
     if !valid_id(&body.preparation_id) {
         return Err(ApiError::bad_request("system2InvalidPreparation"));
     }
@@ -215,6 +262,7 @@ async fn start(
         message: Some("Experimental configured download; cancellation is not rollback."),
         refusal: None,
         settlement: Receipt::NotRecorded,
+        connection: initial_connection(transport),
     });
     drop(reservation);
     let copy = state.clone();
@@ -225,6 +273,7 @@ async fn start(
         body,
         gateway,
         lease,
+        transport,
     ));
     inner.current.as_mut().unwrap().task = Some(task);
     let result = inner.current.as_ref().unwrap().view();
@@ -263,6 +312,25 @@ async fn recover(
     bytes: Bytes,
 ) -> Result<Json<Status>, ApiError> {
     let body: Recover = body(&headers, &bytes)?;
+    recover_with(state, body, knx_net::TunnelTransport::Udp).await
+}
+/// Strict explicit-TCP sibling of `recover`: the legacy body plus a project binding.
+async fn recover_tcp(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    bytes: Bytes,
+) -> Result<Json<Status>, ApiError> {
+    let body: RecoverTcp = body(&headers, &bytes)?;
+    state.stop_admission.admit()?;
+    check_project_binding(&state, &body.binding)?;
+    let body = body.into_recover();
+    recover_with(state, body, knx_net::TunnelTransport::Tcp).await
+}
+async fn recover_with(
+    state: SharedState,
+    body: Recover,
+    transport: knx_net::TunnelTransport,
+) -> Result<Json<Status>, ApiError> {
     if !valid_id(&body.operation_id) {
         return Err(ApiError::bad_request("system2InvalidOperation"));
     }
@@ -312,6 +380,7 @@ async fn recover(
             message: None,
             refusal: None,
             settlement: Receipt::NotRecorded,
+            connection: initial_connection(transport),
         };
         Ok((root, record, bundle, store))
     })
@@ -333,7 +402,7 @@ async fn recover(
     let copy = state.clone();
     drop(reservation);
     record.task = Some(tokio::spawn(worker::supervised_recover(
-        copy, root, bundle, store, body, gateway, lease,
+        copy, root, bundle, store, body, gateway, lease, transport,
     )));
     inner.current = Some(record);
     inner.preparation = None;

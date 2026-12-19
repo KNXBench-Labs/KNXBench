@@ -51,6 +51,8 @@ struct Record {
     refusal: Option<&'static str>,
     /// Volatile receipt of this process's terminal project settlement.
     settlement: Receipt,
+    /// Volatile transport facts of this process's explicit-TCP operation; never persisted.
+    connection: Option<crate::device_compare_routes::ComparisonConnection>,
 }
 fn initial(outcome: LocalOutcome) -> OperationProgress {
     OperationProgress {
@@ -224,6 +226,7 @@ impl Record {
             download_completed_steps: p.download.completed_steps,
             download_total_steps: p.download.total_steps,
             project_settlement: self.settlement,
+            connection: self.connection.clone(),
         }
     }
 }
@@ -471,6 +474,21 @@ impl System2Service {
             record.updates = Some(receiver);
         }
     }
+    /// Updates the volatile explicit-TCP transport facts of the current operation.
+    fn publish_connection(
+        &self,
+        id: &str,
+        connection: crate::device_compare_routes::ComparisonConnection,
+    ) {
+        let mut inner = self.inner.lock().expect("System-2 status poisoned");
+        if let Some(record) = inner
+            .current
+            .as_mut()
+            .filter(|r| r.metadata.operation_id == id)
+        {
+            record.connection = Some(connection);
+        }
+    }
     fn publish_end(
         &self,
         id: &str,
@@ -551,7 +569,7 @@ impl System2Service {
     }
 }
 fn load_record(root: &storage::Storage, id: &str) -> std::io::Result<Record> {
-    Ok(Record { metadata: root.metadata(id)?, progress: root.progress(id)?.unwrap_or_else(journalless), updates: None, task: None, control_id: id.into(), message: Some("Original retained operation; no automatic resume or retry. Recovery remains experimental best-effort."), refusal: None, settlement: Receipt::NotRecorded })
+    Ok(Record { metadata: root.metadata(id)?, progress: root.progress(id)?.unwrap_or_else(journalless), updates: None, task: None, control_id: id.into(), message: Some("Original retained operation; no automatic resume or retry. Recovery remains experimental best-effort."), refusal: None, settlement: Receipt::NotRecorded, connection: None })
 }
 /// Retained operation without a journal or observed record (lost, never written, or deleted).
 fn journalless() -> OperationProgress {

@@ -288,6 +288,24 @@ without a project binding is refused locally with zero requests; the web client
 only ever posts the strict route and never falls back to UDP.
 Loopback/peer evidence only. [Evidence and limits](../status/2026-12-18-server-web-tcp-batch-download.md).
 
+## System-2 download successor (19 December 2026; source candidate, `f5501b651`)
+
+The System-2 configured download and its original-state recovery gain strict
+explicit-TCP siblings, `POST /api/device-system2/start/tcp` and
+`POST /api/device-system2/recover/tcp` (legacy bodies plus `binding`,
+`deny_unknown_fields`; a stale binding is refused before any I/O with
+`409 system2ContextChanged`). Status moves to schema version 6: the v5 keyset
+plus a required `connection` — `null` for UDP and historical records, the
+shared `ComparisonConnection` facts for a TCP operation. The panel's consent
+fieldset offers a transport select (UDP default, TCP option disabled without a
+project binding, local refusal with zero requests); the web client posts only
+the strict route, accepts only a v6 status 2xx on the TCP routes (older versions are status-0
+refusals) and never falls back to UDP, recovery has its own visible transport
+select (UDP default, independent of the start select),
+and the status/refusal views show the connection facts (en+de).
+Loopback/intercepted evidence only (24 browser cases: start and recovery, en/de,
+1440 and 400 px). [Evidence and limits](../status/2026-12-19-server-web-tcp-system2-download.md).
+
 ## References
 
 [Open work](../OPEN_WORK.md) · [Architecture](../ARCHITECTURE.md) ·

@@ -1,5 +1,7 @@
 /** System-2 transport DTOs; execution and recovery remain server-owned. */
-import { request } from "./api";
+import { noteRefusal, request } from "./api";
+import type { DeviceDownloadBinding } from "./deviceDownloadTcpApi";
+import { validTcpConnection, type TcpConnectionFacts } from "./tcpConnectionFacts";
 export interface System2Binding { serverIncarnation: string; projectIncarnation: string; projectRevision: string; deviceId: number }
 export interface System2Preview {
   schemaVersion: 1; preparationId: string; binding: System2Binding; address: string; deviceName: string; programId: string; profileId: string;
@@ -26,9 +28,9 @@ export type System2DownloadResult = typeof SYSTEM2_RESULTS[number];
 /** What this process's terminal project settlement did; `notRecorded` after restart, select or reopen. */
 export const SYSTEM2_SETTLEMENTS = ["notRecorded", "noMutation", "persisted", "sessionOnly", "persistenceFailed", "noProject", "otherProject", "deviceMissing", "unavailable"] as const;
 export type System2Settlement = typeof SYSTEM2_SETTLEMENTS[number];
-/** Status as the client uses it: wire v1/v2 are normalized (`failureDiagnostics: []`, `downloadResult: "unknown"`), v1-v3 to `finalStepFailures: []`, v1-v4 to `postLoadOctets: []`. */
+/** Status as the client uses it: wire v1/v2 are normalized (`failureDiagnostics: []`, `downloadResult: "unknown"`), v1-v3 to `finalStepFailures: []`, v1-v4 to `postLoadOctets: []`, v1-v5 to `connection: null`. */
 export interface System2Status {
-  schemaVersion: 1 | 2 | 3 | 4 | 5; postLoadOctets: System2PostLoadOctet[]; failureDiagnostics: System2FailureDiagnostic[]; finalStepFailures: System2FinalStepFailure[]; downloadResult: System2DownloadResult;
+  schemaVersion: 1 | 2 | 3 | 4 | 5 | 6; postLoadOctets: System2PostLoadOctet[]; failureDiagnostics: System2FailureDiagnostic[]; finalStepFailures: System2FinalStepFailure[]; downloadResult: System2DownloadResult;
   /** A recovery was started: `state`, `completedSteps` and `totalSteps` are then the recovery's. */
   restoreAttempted: boolean; downloadCompletedSteps: number; downloadTotalSteps: number | null; projectSettlement: System2Settlement; operationId: string; binding: System2Binding; address: string; deviceName: string; state: typeof SYSTEM2_STATES[number];
   completedSteps: number; totalSteps: number | null; backupAvailable: boolean; recoveryPhrase: string | null;
@@ -42,6 +44,8 @@ export interface System2Status {
   programVersionObservation: { expected: string; observed: string } | null;
   /** Allocations whose prior memory could not be read: no backup exists for them. */
   prestateUnreadableAllocations: { object: number; address: string; length: number }[];
+  /** Transport facts of this process's explicit-TCP operation; null for UDP and for older wires, never inferred. */
+  connection: TcpConnectionFacts | null;
 }
 /** `observed` is eight hex digits, four for a two-octet reply, or "refused"; `operationIndex` is set only for in-procedure read-backs. */
 export interface System2PointerObservation {
@@ -55,7 +59,7 @@ export interface System2PostLoadOctet {
   run: "download" | "restore"; object: number; address: string; written: string; observed: string; prestate: string | null;
 }
 /** The exact pre-diagnostic status wire: no `failureDiagnostics` key. */
-export type System2StatusWireV1 = Omit<System2Status, "schemaVersion" | "postLoadOctets" | "failureDiagnostics" | "finalStepFailures" | "downloadResult" | "restoreAttempted" | "downloadCompletedSteps" | "downloadTotalSteps" | "projectSettlement"> & { schemaVersion: 1 };
+export type System2StatusWireV1 = Omit<System2Status, "schemaVersion" | "postLoadOctets" | "failureDiagnostics" | "finalStepFailures" | "downloadResult" | "restoreAttempted" | "downloadCompletedSteps" | "downloadTotalSteps" | "projectSettlement" | "connection"> & { schemaVersion: 1 };
 export type RecoveryTrack = "knxbenchBestEffort" | "externalETS";
 export interface System2Start {
   preparationId: string; gateway: string; confirmation: string; hypothesisConfirmation: string; downloadConfirmation: string; releaseConfirmation: string; recoveryTrack: RecoveryTrack;
@@ -137,9 +141,15 @@ const postLoadOctets: Check = (v) => Array.isArray(v) && v.length <= 256 &&
   v.every((o: System2PostLoadOctet, i: number) => i === 0 || o.run === "restore" || v[i - 1].run === "download");
 // v5 adds the post-load octet list; v1-v4 may not carry it.
 const statusV5 = object({ ...v3Fields, schemaVersion: (v: unknown) => v === 5, finalStepFailures: finalFailures, postLoadOctets });
+// v6 adds the transport `connection` facts; v1-v5 may not carry the key. The facts key is an
+// exact four-key object, never a subset or superset of the shared validator's field checks.
+const connectionFacts: Check = (v) => validTcpConnection(v, false) &&
+  Object.keys(v as object).length === 4 &&
+  ["requestedTransport", "actualTransport", "assignedAddress", "skippedFramesBeforeDisconnect"].every((k) => Object.hasOwn(v as object, k));
+const statusV6 = object({ ...v3Fields, schemaVersion: (v: unknown) => v === 6, finalStepFailures: finalFailures, postLoadOctets, connection: (v) => v === null || connectionFacts(v) });
 const statusCheck: Check = (v) => {
   const version = (v as { schemaVersion?: unknown } | null)?.schemaVersion;
-  return version === 5 ? statusV5(v) : version === 4 ? statusV4(v) : version === 3 ? statusV3(v) : version === 2 ? statusV2(v) : statusV1(v);
+  return version === 6 ? statusV6(v) : version === 5 ? statusV5(v) : version === 4 ? statusV4(v) : version === 3 ? statusV3(v) : version === 2 ? statusV2(v) : statusV1(v);
 };
 function checked<T>(value: unknown, check: Check): T {
   if (!check(value)) throw new Error("Invalid System-2 response; operation outcome is not confirmed.");
@@ -149,11 +159,14 @@ function checkedStatus(value: unknown): System2Status {
   const row = checked<System2Status>(value, statusCheck);
   // Older wires carry no journal-derived result: it is unknown, never inferred from the state.
   const legacy = { downloadResult: "unknown" as const, restoreAttempted: false, downloadCompletedSteps: row.completedSteps, downloadTotalSteps: row.totalSteps, projectSettlement: "notRecorded" as const };
+  // Older wires carry no transport facts: the connection is null, never inferred from the state.
+  const olderConnection: { connection: TcpConnectionFacts | null } = { connection: null };
   // Older wires carry no final-step classification: none is inferred.
-  if (row.schemaVersion === 1) return checkedStatusBody({ ...row, ...legacy, failureDiagnostics: [], finalStepFailures: [], postLoadOctets: [] });
-  if (row.schemaVersion === 2) return checkedStatusBody({ ...row, ...legacy, finalStepFailures: [], postLoadOctets: [] });
-  if (row.schemaVersion === 3) return checkedStatusBody({ ...row, finalStepFailures: [], postLoadOctets: [] });
-  if (row.schemaVersion === 4) return checkedStatusBody({ ...row, postLoadOctets: [] });
+  if (row.schemaVersion === 1) return checkedStatusBody({ ...row, ...legacy, ...olderConnection, failureDiagnostics: [], finalStepFailures: [], postLoadOctets: [] });
+  if (row.schemaVersion === 2) return checkedStatusBody({ ...row, ...legacy, ...olderConnection, finalStepFailures: [], postLoadOctets: [] });
+  if (row.schemaVersion === 3) return checkedStatusBody({ ...row, ...olderConnection, finalStepFailures: [], postLoadOctets: [] });
+  if (row.schemaVersion === 4) return checkedStatusBody({ ...row, ...olderConnection, postLoadOctets: [] });
+  if (row.schemaVersion === 5) return checkedStatusBody({ ...row, ...olderConnection });
   return checkedStatusBody(row);
 }
 function checkedStatusBody(row: System2Status): System2Status {
@@ -205,6 +218,58 @@ export async function getSystem2Status(): Promise<System2Status | null> {
 export const startSystem2 = async (body: System2Start): Promise<System2Status> => checkedStatus(await post("start", body));
 export const cancelSystem2 = async (operationId: string): Promise<System2Status> => checkedStatus(await post("cancel", { operationId }));
 export const recoverSystem2 = async (body: System2Recovery): Promise<System2Status> => checkedStatus(await post("recover", body));
+
+/**
+ * A refused or unusable strict explicit-TCP System-2 start/recover. `status` 0 means the answer
+ * came but its status body was not admissible; `connection` carries the failure's facts when
+ * the server sent valid ones. Never resent, never a UDP fallback.
+ */
+export class System2TcpRefusal extends Error {
+  constructor(readonly status: number, readonly detail: string | null, readonly connection: TcpConnectionFacts | null) {
+    super(`device-system2-tcp-refused (${status})`);
+  }
+}
+
+/**
+ * Posts only the strict sibling `/start/tcp`: the exact legacy body plus the project binding.
+ * An older server answers 404/405, never a UDP start. A 2xx must be a v1-v6 status; anything
+ * else is a status-0 refusal.
+ */
+export async function startSystem2Tcp(body: System2Start, binding: DeviceDownloadBinding): Promise<System2Status> {
+  return postTcpStatus({ ...body, binding }, "/api/device-system2/start/tcp");
+}
+
+/** Strict explicit-TCP sibling of `recoverSystem2`: the legacy body plus the project binding. */
+export async function recoverSystem2Tcp(body: System2Recovery, binding: DeviceDownloadBinding): Promise<System2Status> {
+  return postTcpStatus({ ...body, binding }, "/api/device-system2/recover/tcp");
+}
+
+async function postTcpStatus(body: unknown, path: string): Promise<System2Status> {
+  const response = await fetch(path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store",
+  });
+  if (!response.ok) {
+    noteRefusal(path, response.status);
+    const parsed: unknown = await response.json().catch(() => null);
+    const object = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as { error?: unknown; connection?: unknown } : {};
+    // Failure facts must be well formed, opened or not; anything else is dropped, never trusted.
+    const connection = validTcpConnection(object.connection, false) ? object.connection : null;
+    throw new System2TcpRefusal(response.status, typeof object.error === "string" ? object.error.slice(0, 512) : null, connection);
+  }
+  const value: unknown = await response.json().catch(() => null);
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new System2TcpRefusal(0, null, null);
+  }
+  // The strict route answers with the same versioned status as the legacy route; a malformed
+  // 2xx is a status-0 refusal, never a fallback to the UDP route.
+  try {
+    return checkedStatus(value);
+  } catch {
+    throw new System2TcpRefusal(0, null, validTcpConnection((value as { connection?: unknown }).connection, false)
+      ? (value as { connection: TcpConnectionFacts }).connection : null);
+  }
+}
 /** Privacy-safe summary of an ended run: no address, name, parameter, path, phrase or journal text. */
 export interface System2Report {
   /** Format 4 adds `postLoadOctets` (run and object only, never bytes); format 3 has no such key. */

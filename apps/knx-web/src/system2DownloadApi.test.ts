@@ -1,9 +1,12 @@
-/** Frozen Alpha-16 transport: no permissive or private-field fallbacks. */
-import { afterEach, expect, it, vi } from "vitest";
+/** Tests the strict TCP System-2 start/recover client and the v6 status connection key. */
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as system2 from "./system2DownloadApi";
+import { System2TcpRefusal } from "./system2DownloadApi";
 import { subscribeSessionExpired } from "./session";
 
-import { preview, status, recoveryStatus } from "./system2DownloadTestFixtures";
+import { preview, status, recoveryStatus, tcpStatus, tcpConnection, tcpConnectionUnopened, wireV1, wireV2, wireV3, wireV4, wireV5 } from "./system2DownloadTestFixtures";
+// The strict TCP routes bypass `request()` and use fetch directly, like the device-download TCP client.
+const binding = { serverIncarnation: "server", projectIncarnation: 1, revision: 1 };
 function reply(value: unknown, code = 200) {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(value), { status: code })));
 }
@@ -142,7 +145,29 @@ it("rejects a diagnosis key on v1 and a missing or non-list diagnosis on v2", as
   const { failureDiagnostics: _omitted, ...missing } = status;
   for (const value of [
     { ...wireV1(status), failureDiagnostics: [] }, { ...wireV1(status), failureDiagnostics: [downloadDiagnostic] },
-    missing, { ...status, failureDiagnostics: null }, { ...status, failureDiagnostics: {} }, { ...status, schemaVersion: 6 }, { ...status, schemaVersion: 0 },
+    missing, { ...status, failureDiagnostics: null }, { ...status, failureDiagnostics: {} }, { ...status, schemaVersion: 0 },
+  ]) { reply(value); await expect(system2.getSystem2Status()).rejects.toThrow("System-2"); }
+});
+it("admits a v6 status with valid connection facts and normalizes v1-v5 to connection null", async () => {
+  reply(tcpStatus); expect(await system2.getSystem2Status()).toEqual(tcpStatus);
+  reply({ ...tcpStatus, connection: tcpConnectionUnopened }); expect((await system2.getSystem2Status())!.connection).toEqual(tcpConnectionUnopened);
+  reply({ ...status, schemaVersion: 6, connection: null }); expect((await system2.getSystem2Status())!.connection).toBeNull();
+  for (const wire of [wireV1, wireV2, wireV3, wireV4, wireV5]) {
+    const row = wire(status);
+    expect(Object.keys(row)).not.toContain("connection");
+    reply(row); expect((await system2.getSystem2Status())!.connection).toBeNull();
+  }
+});
+it("refuses a v6 status with a missing, malformed or extra-keyed connection", async () => {
+  const { connection: _omitted, ...missing } = tcpStatus;
+  for (const value of [
+    missing, { ...tcpStatus, connection: undefined }, { ...tcpStatus, connection: {} },
+    { ...tcpStatus, connection: { ...tcpConnection, actualTransport: "udp" } },
+    { ...tcpStatus, connection: { ...tcpConnection, skippedFramesBeforeDisconnect: -1 } },
+    { ...tcpStatus, connection: { ...tcpConnection, extra: 1 } },
+    { ...tcpStatus, connection: "tcp" },
+    // v1-v5 may not borrow the v6 key.
+    { ...wireV5(status), connection: tcpConnection }, { ...wireV4(status), connection: null },
   ]) { reply(value); await expect(system2.getSystem2Status()).rejects.toThrow("System-2"); }
 });
 it("admits closed, count-consistent failure diagnostics in order, once per run", async () => {
@@ -367,4 +392,67 @@ it("reads report format 4 with run and object only and refuses bytes or a restor
     { ...withFlag, postLoadOctets: null }, { ...withFlag, format: 5 }]) {
     reply(value); await expect(system2.getSystem2Report(status.operationId)).rejects.toThrow("System-2");
   }
+});
+
+const startBody = { preparationId: preview.preparationId, gateway: "192.0.2.1:3671", confirmation: "a", hypothesisConfirmation: "b", downloadConfirmation: "c", releaseConfirmation: "d", recoveryTrack: "knxbenchBestEffort" as const };
+const recoverBody = { operationId: status.operationId, gateway: "192.0.2.1:3671", recoveryConfirmation: "r", downloadConfirmation: "c", releaseConfirmation: "d" };
+async function tcpRefused(promise: Promise<unknown>): Promise<System2TcpRefusal> {
+  try { await promise; } catch (e) { expect(e).toBeInstanceOf(System2TcpRefusal); return e as System2TcpRefusal; }
+  throw new Error("expected a System2TcpRefusal");
+}
+describe("strict explicit-TCP System-2 start/recover client", () => {
+  it("posts only /start/tcp and /recover/tcp with the legacy body plus the binding", async () => {
+    const startFetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(tcpStatus), { status: 200 }));
+    vi.stubGlobal("fetch", startFetch);
+    expect(await system2.startSystem2Tcp(startBody, binding)).toEqual(tcpStatus);
+    expect(startFetch.mock.calls[0][0]).toBe("/api/device-system2/start/tcp");
+    expect(JSON.parse(startFetch.mock.calls[0][1].body)).toEqual({ ...startBody, binding });
+    const recoverFetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...tcpStatus, state: "restoring" }), { status: 200 }));
+    vi.stubGlobal("fetch", recoverFetch);
+    await system2.recoverSystem2Tcp(recoverBody, binding);
+    expect(recoverFetch.mock.calls[0][0]).toBe("/api/device-system2/recover/tcp");
+    expect(JSON.parse(recoverFetch.mock.calls[0][1].body)).toEqual({ ...recoverBody, binding });
+  });
+  it("accepts a v6 2xx status with connection facts and legacy v1-v5 2xx answers, no UDP fallback", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...tcpStatus, state: "finished" }), { status: 200 })));
+    expect((await system2.startSystem2Tcp(startBody, binding)).connection).toEqual(tcpConnection);
+    const legacyWire = wireV5(status);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(legacyWire), { status: 200 })));
+    const row = await system2.startSystem2Tcp(startBody, binding);
+    expect(row.schemaVersion).toBe(5); expect(row.connection).toBeNull();
+  });
+  it("maps 404/405 and 409 system2ContextChanged to refusals, with or without valid connection facts", async () => {
+    for (const code of [404, 405]) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "no tcp route" }), { status: code })));
+      expect((await tcpRefused(system2.startSystem2Tcp(startBody, binding))).status).toBe(code);
+    }
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: "the project changed since this review; prepare again", kind: "system2ContextChanged",
+    }), { status: 409 })));
+    const refused = await tcpRefused(system2.startSystem2Tcp(startBody, binding));
+    expect([refused.status, refused.detail, refused.connection]).toEqual([409, "the project changed since this review; prepare again", null]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: "x", kind: "system2ContextChanged", connection: tcpConnectionUnopened,
+    }), { status: 409 })));
+    const withFacts = await tcpRefused(system2.recoverSystem2Tcp(recoverBody, binding));
+    expect([withFacts.status, withFacts.connection]).toEqual([409, tcpConnectionUnopened]);
+    // Malformed failure facts are dropped, never trusted.
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: "x", connection: { ...tcpConnection, actualTransport: "udp" },
+    }), { status: 502 })));
+    expect((await tcpRefused(system2.recoverSystem2Tcp(recoverBody, binding))).connection).toBeNull();
+  });
+  it.each([
+    ["null body", null], ["array body", []], ["non-status object", { ok: true }],
+    ["v6 with missing connection", (() => { const { connection: _o, ...rest } = tcpStatus; return rest; })()],
+    ["v6 with malformed connection", { ...tcpStatus, connection: { ...tcpConnection, extra: 1 } }],
+    ["invalid status fields", { ...tcpStatus, state: "success" }],
+  ])("refuses a malformed 2xx (%s) as a status-0 refusal with no UDP fallback", async (_name, body) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const failure = await tcpRefused(system2.startSystem2Tcp(startBody, binding));
+    expect([failure.status, failure.detail]).toEqual([0, null]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/device-system2/start/tcp");
+  });
 });

@@ -10,7 +10,8 @@ import { validateIndividualAddress } from "./lineScanExclusions";
 import Overlay from "./Overlay";
 import { reportContext } from "./reportProblem";
 import { useReportProblem } from "./ReportProblemEntry";
-import { diagnoseSupport, previewSupport, type SupportPreview } from "./supportApi";
+import { diagnoseSupport, diagnoseSupportTcp, previewSupport, SupportTcpRefusal, type SupportPreview } from "./supportApi";
+import type { TcpConnectionFacts } from "./tcpConnectionFacts";
 import { collectDevices } from "./treeUtils";
 import "./universalSupport.css";
 
@@ -35,6 +36,8 @@ function IdentityReadDialog({ project, close }: { project: ProjectTree | null; c
   const [programId, setProgramId] = useState("");
   const [mask, setMask] = useState("");
   const [gateway, setGateway] = useState("");
+  const [transport, setTransport] = useState<"udp" | "tcp">("udp");
+  const [connection, setConnection] = useState<TcpConnectionFacts | null>(null);
   const [preview, setPreview] = useState<SupportPreview | null>(null);
   const [complete, setComplete] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -48,26 +51,38 @@ function IdentityReadDialog({ project, close }: { project: ProjectTree | null; c
   const target = deviceId === null ? address : selected?.address ?? "";
   const valid = validateIndividualAddress(target) && (deviceId === null || reportContext(project) !== undefined)
     && (mask === "" || /^[a-fA-F0-9]{4}$/.test(mask));
+  // TCP is bound to the open project snapshot; without one it is not offered.
+  const tcpBinding = project?.snapshot_revision === undefined || typeof project.project_incarnation !== "number" || typeof project.server_incarnation !== "string"
+    ? undefined : { serverIncarnation: project.server_incarnation, projectIncarnation: project.project_incarnation, revision: project.snapshot_revision };
   const endpoint = validateGatewayFields(splitGatewayEndpoint(gateway));
   function invalidate() {
-    ++epoch.current; abort.current?.abort(); setBusy(false); setPreview(null); setComplete(false); setConsent(false); setError(false);
+    ++epoch.current; abort.current?.abort(); setBusy(false); setPreview(null); setComplete(false); setConsent(false); setError(false); setConnection(null);
   }
   function requestClose() { invalidate(); close(); }
   async function perform(read: boolean) {
     if (busy || !valid || (read && (!preview || !consent || !endpoint.ok || complete))) return;
     const id = ++epoch.current;
+    if (read && transport === "tcp" && tcpBinding === undefined) return;
     const controller = new AbortController(); abort.current = controller;
-    setBusy(true); setError(false); setConsent(false);
+    setBusy(true); setError(false); setConsent(false); setConnection(null);
     try {
+      const gatewayText = endpoint.ok ? endpoint.endpoint : "";
       const next = read
-        ? await diagnoseSupport(preview!.token, endpoint.ok ? endpoint.endpoint : "", controller.signal)
+        ? transport === "tcp" ? await diagnoseSupportTcp(preview!.token, gatewayText, tcpBinding!, controller.signal)
+          : await diagnoseSupport(preview!.token, gatewayText, controller.signal)
         : await previewSupport({ includeContext: false, contextRights: false, functionalCheck: "not-checked",
           ...(programId ? { programId } : {}), ...(mask ? { mask: parseInt(mask, 16) } : {}) },
         deviceId, deviceId !== null ? reportContext(project) : undefined, undefined, deviceId === null ? address : undefined, controller.signal);
       if (id !== epoch.current) return;
       if (next.localAddress !== target || (read && next.token !== preview!.token)) throw new Error("support-target-changed");
       setPreview(next); setComplete(read);
-    } catch { if (id === epoch.current && !controller.signal.aborted) { setError(true); setPreview(null); setComplete(false); } }
+      if (read && transport === "tcp") setConnection((next as { connection?: TcpConnectionFacts }).connection ?? null);
+    } catch (failure) {
+      if (id === epoch.current && !controller.signal.aborted) {
+        setError(true); setPreview(null); setComplete(false);
+        setConnection(failure instanceof SupportTcpRefusal ? failure.connection : null);
+      }
+    }
     finally { if (id === epoch.current) setBusy(false); }
   }
   return <Overlay labelledBy="identity-read-title" className="universal-support" resizable={{ width: 850, height: 760 }} initialFocusRef={heading} onClose={requestClose}>
@@ -87,6 +102,10 @@ function IdentityReadDialog({ project, close }: { project: ProjectTree | null; c
       </fieldset>
       {busy && <p role="status" className="task-status-text">{t("identityRead.busy")}</p>}
       {error && <p role="alert">{t("identityRead.failed")}</p>}
+      {connection && <p role="status" data-support-connection>{connection.actualTransport === null
+        ? t("identityRead.connectionUnavailable")
+        : t("identityRead.actualConnection", { transport: connection.actualTransport.toUpperCase(),
+          address: connection.assignedAddress ?? "—", skipped: connection.skippedFramesBeforeDisconnect ?? "—" })}</p>}
       {preview && <>
         <section data-support-preview-content><h3>{t("identityRead.scope")}</h3>
           <p>{preview.localAddress} · {preview.profile} · {t("identityRead.deadline", { seconds: preview.deadlineSeconds })}</p>
@@ -97,6 +116,10 @@ function IdentityReadDialog({ project, close }: { project: ProjectTree | null; c
         {!complete && <>
           <p className="form-warning">{t("identityRead.warning")}</p>
           <label>{t("support.gateway")}<input data-support-gateway value={gateway} disabled={busy} onChange={(e) => { setGateway(e.target.value); setConsent(false); }} placeholder="192.0.2.10:3671" /></label>
+          <label>{t("identityRead.transport")}<select data-support-transport value={transport} disabled={busy}
+            onChange={(e) => { setTransport(e.target.value === "tcp" ? "tcp" : "udp"); setConsent(false); }}>
+            <option value="udp">UDP</option><option value="tcp" disabled={tcpBinding === undefined}>{t("identityRead.transport.tcp")}</option>
+          </select></label><p>{t("identityRead.transportHint")}</p>
           <label className="support-check"><input type="checkbox" data-support-live-consent checked={consent} disabled={busy || !endpoint.ok} onChange={(e) => setConsent(e.target.checked)} />{t("identityRead.consent")}</label>
           <button type="button" data-support-read disabled={busy || !consent || !endpoint.ok} onClick={() => void perform(true)}>{t("identityRead.read")}</button>
         </>}

@@ -311,3 +311,15 @@ Loopback/intercepted evidence only (24 browser cases: start and recovery, en/de,
 [Open work](../OPEN_WORK.md) · [Architecture](../ARCHITECTURE.md) ·
 [Source review](../research/2026-11-08-knxnet-ip-tcp-tunnelling.md) ·
 [Existing tunnel-loss investigation](S2-04-tunnel-loss-after-checkpoint.md)
+
+## Server/Web support diagnose successor (19 December 2026; source candidate)
+
+A distinct strict `POST /api/support/diagnose/tcp` (the legacy body plus the project
+snapshot `binding`, unknown fields refused) answers the legacy preview fields plus the
+opened session's `connection` facts; errors carry `connection` (all null when no tunnel
+opened). The legacy `/api/support/diagnose` stays UDP, so an old server answers 404/405
+and never reads over UDP. The identity-read dialog has a UDP (default) / TCP select,
+TCP only with an open project, no fallback, retry or replay; changing it withdraws the
+consent; the actual connection is shown. Loopback/simulator evidence only; real-gateway
+interoperability stays open.
+[Evidence and limits](../status/2026-12-19-server-web-tcp-support-diagnose.md).

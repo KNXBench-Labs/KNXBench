@@ -1,6 +1,8 @@
 /** Same-instance offline support preview and separately consented bounded identity acquisition. */
 import { noteRefusal } from "./api";
 import type { ProjectContext } from "./diagnosticBundleShape";
+import type { DeviceDownloadBinding } from "./deviceDownloadTcpApi";
+import { validTcpConnection, type TcpConnectionFacts } from "./tcpConnectionFacts";
 
 export interface SupportInput {
   programId?: string;
@@ -22,6 +24,13 @@ export interface SupportPreview {
   deadlineSeconds: number;
 }
 
+/** A refused or unusable explicit-TCP diagnose; `connection` holds the failure's valid facts, else null. */
+export class SupportTcpRefusal extends Error {
+  constructor(readonly status: number, readonly connection: TcpConnectionFacts | null) {
+    super(`support-diagnose-tcp-refused (${status})`);
+  }
+}
+
 async function post(path: string, body: unknown, signal?: AbortSignal): Promise<SupportPreview> {
   const response = await fetch(path, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal, cache: "no-store",
@@ -30,7 +39,10 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
     noteRefusal(path, response.status);
     throw Object.assign(new Error("support-request-refused"), { status: response.status });
   }
-  const payload: unknown = await response.json();
+  return checkPreview(await response.json());
+}
+
+function checkPreview(payload: unknown): SupportPreview {
   if (typeof payload !== "object" || payload === null) throw new Error("support-response-invalid");
   const value = payload as Partial<SupportPreview>;
   if (typeof value.token !== "string" || !/^[a-f0-9]{64}$/.test(value.token)
@@ -54,4 +66,30 @@ export function previewSupport(
 
 export function diagnoseSupport(token: string, gateway: string, signal?: AbortSignal): Promise<SupportPreview> {
   return post("/api/support/diagnose", { token, gateway, consent: true }, signal);
+}
+
+/**
+ * Explicit-TCP identity read: calls only the strict sibling route, so an older server answers
+ * 404/405 and never reads over UDP. The 2xx answer must carry an opened tunnel's facts.
+ */
+export async function diagnoseSupportTcp(
+  token: string, gateway: string, binding: DeviceDownloadBinding, signal?: AbortSignal,
+): Promise<SupportPreview & { connection: TcpConnectionFacts }> {
+  const path = "/api/support/diagnose/tcp";
+  const response = await fetch(path, {
+    method: "POST", headers: { "content-type": "application/json" }, cache: "no-store", signal,
+    body: JSON.stringify({ token, gateway, consent: true, binding }),
+  });
+  if (!response.ok) {
+    noteRefusal(path, response.status);
+    const parsed: unknown = await response.json().catch(() => null);
+    const facts = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as { connection?: unknown }).connection : undefined;
+    throw new SupportTcpRefusal(response.status, validTcpConnection(facts, false) ? facts : null);
+  }
+  const payload: unknown = await response.json().catch(() => null);
+  let preview: SupportPreview;
+  try { preview = checkPreview(payload); } catch { throw new SupportTcpRefusal(0, null); }
+  const connection = (payload as { connection?: unknown }).connection;
+  if (!validTcpConnection(connection, true)) throw new SupportTcpRefusal(0, null);
+  return { ...preview, connection };
 }

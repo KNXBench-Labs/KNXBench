@@ -33,12 +33,13 @@ async function intercept(page: Page, language: Language, project?: OpenProject) 
     const method = request.method();
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (await answerBundleRoute(route, log)) return;
-    if (["/api/support/preview", "/api/support/diagnose"].includes(path) && method === "POST") {
+    if (["/api/support/preview", "/api/support/diagnose", "/api/support/diagnose/tcp"].includes(path) && method === "POST") {
       const body = request.postDataJSON() as Record<string, unknown>;
       support.push({ path, body });
       if (path.endsWith("diagnose") && (body.consent !== true || body.token !== supportToken)) return json({ error: "read refused" }, 400);
-      return json({ token: supportToken, digest: "c".repeat(64), report: { support: "unknown" }, summary: "Retained identity result",
-        localAddress: "1.1.67", mask: null, profile: "descriptor-only-v1", reads: ["DeviceDescriptorRead type 0"], deadlineSeconds: 30 });
+      const answer = { token: supportToken, digest: "c".repeat(64), report: { support: "unknown" }, summary: "Retained identity result",
+        localAddress: "1.1.67", mask: null, profile: "descriptor-only-v1", reads: ["DeviceDescriptorRead type 0"], deadlineSeconds: 30 };
+      return json(path.endsWith("/tcp") ? { ...answer, connection: { requestedTransport: "tcp", actualTransport: "tcp", assignedAddress: "1.1.250", skippedFramesBeforeDisconnect: 2 } } : answer);
     }
     if (path === "/api/auth/status") return json({ required: false, authenticated: true });
     if (path === "/api/settings" && method === "GET") return json({ schemaVersion: 1, status: "ok", settings: {
@@ -310,6 +311,27 @@ for (const language of ["en", "de"] as const) for (const width of [1440, 400]) {
     expect(unexpected).toEqual([]);
   });
 }
+
+test("identity read over explicit TCP sends the binding and shows the actual connection", async ({ page }) => {
+  const tree = { ...admitProjectHistory(structuredClone(HISTORY_FIXTURE)).project, is_modified: false, has_store_path: true,
+    server_incarnation: "fixture", project_incarnation: 1, snapshot_revision: 1 };
+  const { unexpected, support } = await intercept(page, "en", { tree, saveStatus: 200, saves: 0 });
+  await page.goto("/");
+  await page.locator(".file-menu > summary").click(); await openFileSubmenu(page, "help");
+  await page.locator("[data-identity-read-open]").click();
+  const acquire = page.getByRole("dialog", { name: en["identityRead.title"], exact: true });
+  await acquire.locator("[data-support-local-address]").fill("1.1.67");
+  await acquire.locator("[data-support-preview]").click();
+  await expect(acquire.locator("[data-support-preview-content]")).toContainText("descriptor-only-v1");
+  await acquire.locator("[data-support-gateway]").fill("192.0.2.10:3671");
+  await acquire.locator("[data-support-transport]").selectOption("tcp");
+  await expect(acquire.locator("[data-support-read]")).toBeDisabled();
+  await acquire.locator("[data-support-live-consent]").check(); await acquire.locator("[data-support-read]").click();
+  await expect(acquire.locator("[data-support-connection]")).toContainText("Opened TCP · assigned 1.1.250 · skipped frames before disconnect: 2");
+  expect(support.at(-1)).toEqual({ path: "/api/support/diagnose/tcp", body: { token: "b".repeat(64), gateway: "192.0.2.10:3671", consent: true,
+    binding: { serverIncarnation: "fixture", projectIncarnation: 1, revision: 1 } } });
+  expect(unexpected).toEqual([]);
+});
 
 test("Delete recordings asks first and runs once", async ({ page }) => {
   const { unexpected, log } = await intercept(page, "en");

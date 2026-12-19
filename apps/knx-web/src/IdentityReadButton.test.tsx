@@ -4,8 +4,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectTree } from "./bindings/ProjectTree";
-const support = vi.hoisted(() => ({ previewSupport: vi.fn(), diagnoseSupport: vi.fn() }));
-vi.mock("./supportApi", () => support);
+const support = vi.hoisted(() => ({ previewSupport: vi.fn(), diagnoseSupport: vi.fn(), diagnoseSupportTcp: vi.fn() }));
+vi.mock("./supportApi", () => ({ ...support, SupportTcpRefusal: class extends Error { constructor(readonly status: number, readonly connection: unknown) { super("refused"); } } }));
 import IdentityReadButton from "./IdentityReadButton";
 import { ReportProblemProvider } from "./ReportProblemEntry";
 import type { SupportPreview } from "./supportApi";
@@ -13,12 +13,14 @@ import type { SupportPreview } from "./supportApi";
 const PREVIEW: SupportPreview = { token: "a".repeat(64), digest: "b".repeat(64), report: {}, summary: "bounded", localAddress: "1.1.67", mask: null, profile: "descriptor-only-v1", reads: ["DeviceDescriptorRead type 0"], deadlineSeconds: 30 };
 const TREE: ProjectTree = { schema_version: 1, can_undo: false, can_redo: false, is_modified: false, errors: 0, warnings: 0,
   group_address_style: "ThreeLevel", installations: [], server_incarnation: "fixture", project_incarnation: 1, snapshot_revision: 1 };
+const OPENED = { requestedTransport: "tcp", actualTransport: "tcp", assignedAddress: "1.1.250", skippedFramesBeforeDisconnect: 2 };
 let host: HTMLDivElement; let root: Root;
 const opened = vi.fn();
 beforeEach(() => {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
   opened.mockReset(); Object.values(support).forEach((m) => m.mockReset());
   support.previewSupport.mockResolvedValue(PREVIEW); support.diagnoseSupport.mockResolvedValue(PREVIEW);
+  support.diagnoseSupportTcp.mockResolvedValue({ ...PREVIEW, connection: OPENED });
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 async function render(tree: ProjectTree | null = TREE) {
@@ -76,4 +78,37 @@ it("manual acquisition outside an open project never invents a project device", 
   expect(opened).toHaveBeenCalledExactlyOnceWith({ problemType: "deviceReading", operation: { relatedKey: "supportToken", relatedValue: PREVIEW.token } });
   expect(support.previewSupport.mock.calls[0].slice(1, 5)).toEqual([null, undefined, undefined, "1.1.67"]);
   expect(support.diagnoseSupport).toHaveBeenCalledTimes(1);
+});
+
+async function pick(value: string) {
+  await act(async () => {
+    const field = find<HTMLSelectElement>("[data-support-transport]");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+it("defaults to UDP and keeps the legacy route", async () => {
+  await open(); await consent();
+  expect(find<HTMLSelectElement>("[data-support-transport]").value).toBe("udp");
+  await click("[data-support-read]");
+  expect(support.diagnoseSupport).toHaveBeenCalledTimes(1); expect(support.diagnoseSupportTcp).not.toHaveBeenCalled();
+  expect(find("[data-support-connection]")).toBeNull();
+});
+it("changing the transport withdraws consent; TCP sends the project binding and shows the actual transport", async () => {
+  await open(); await consent(); await pick("tcp");
+  expect(find<HTMLInputElement>("[data-support-live-consent]").checked).toBe(false);
+  await click("[data-support-live-consent]"); await click("[data-support-read]");
+  expect(support.diagnoseSupport).not.toHaveBeenCalled();
+  expect(support.diagnoseSupportTcp.mock.calls[0].slice(0, 3)).toEqual([PREVIEW.token, "192.0.2.10:3671",
+    { serverIncarnation: "fixture", projectIncarnation: 1, revision: 1 }]);
+  expect(find("[data-support-connection]").textContent).toContain("TCP");
+});
+it("offers TCP only with a project binding and never falls back to UDP on failure", async () => {
+  await open(null); await click("[data-support-preview]");
+  expect(find<HTMLOptionElement>("[data-support-transport] option[value=tcp]").disabled).toBe(true);
+  await act(async () => root.unmount()); root = createRoot(host);
+  await open(); await consent(); await pick("tcp"); await click("[data-support-live-consent]");
+  support.diagnoseSupportTcp.mockRejectedValueOnce(new Error("refused"));
+  await click("[data-support-read]");
+  expect(support.diagnoseSupport).not.toHaveBeenCalled(); expect(find("[role=alert]")).not.toBeNull();
 });

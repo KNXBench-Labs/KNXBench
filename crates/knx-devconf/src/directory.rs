@@ -73,6 +73,7 @@ pub struct Directory {
     sha256: String,
     entries: Vec<Entry>,
     by_key: HashMap<String, usize>,
+    by_index: HashMap<i64, usize>,
     warnings: Vec<String>,
 }
 
@@ -220,6 +221,7 @@ impl Directory {
             sha256: format!("{:x}", Sha256::digest(bytes)),
             entries,
             by_key,
+            by_index: indexes,
             warnings,
         })
     }
@@ -249,6 +251,11 @@ impl Directory {
     /// The entry with this key.
     pub fn entry(&self, key: &str) -> Option<&Entry> {
         self.by_key.get(key).map(|&i| &self.entries[i])
+    }
+
+    /// The entry with this object number (reverse of `index`).
+    pub fn entry_by_index(&self, index: i64) -> Option<&Entry> {
+        self.by_index.get(&index).map(|&i| &self.entries[i])
     }
 
     /// Load-time warnings (one per entry without a DPT), as `path: message`.

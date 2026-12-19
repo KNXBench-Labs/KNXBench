@@ -617,8 +617,23 @@ impl Module {
         reason: &str,
         validation: &mut Validation,
     ) {
-        let mut visit = |path: String, val: &schema::Val| {
+        let mut visit = |path: String, val: &schema::Val, raw: Option<(String, &schema::Val)>| {
             let schema::Val::Str(key) = val else { return };
+            if let (true, Some(dir), Some((raw_path, schema::Val::Int(n)))) =
+                (key.is_empty(), usable, raw)
+            {
+                if let Some(entry) = dir.entry_by_index(*n) {
+                    validation.push_note(Finding::note(
+                        FindingKind::Warning,
+                        &raw_path,
+                        format!(
+                            "rawNumberHasKey: object number {n} is key \"{}\" in directory \"{}\"; consider object_key",
+                            entry.key,
+                            dir.id()
+                        ),
+                    ));
+                }
+            }
             if key.is_empty() {
                 return;
             }
@@ -638,6 +653,15 @@ impl Module {
                 )),
                 Some(entry) => {
                     validation.resolved += 1;
+                    if entry.dpt == "none" {
+                        validation.push_note(Finding::note(
+                            FindingKind::Warning,
+                            &path,
+                            format!(
+                                "key \"{key}\" has no DPT; the binding needs an explicit encoding"
+                            ),
+                        ));
+                    }
                     if let Some(by) = &entry.deprecated_by {
                         validation.push_note(Finding::note(
                             FindingKind::Warning,
@@ -650,7 +674,9 @@ impl Module {
         };
         for (i, m) in self.schema.root.iter().enumerate() {
             if matches!(m.ty, schema::Ty::ObjectKey) {
-                visit(format!("/{}", m.name), &doc.root[i]);
+                let raw = raw_partner(&self.schema.root, i)
+                    .map(|r| (format!("/{}", self.schema.root[r].name), &doc.root[r]));
+                visit(format!("/{}", m.name), &doc.root[i], raw);
             }
         }
         for (t, table) in self.schema.tables.iter().enumerate() {
@@ -658,8 +684,15 @@ impl Module {
                 if !matches!(col.ty, schema::Ty::ObjectKey) {
                     continue;
                 }
+                let partner = raw_partner(&table.columns, c);
                 for (r, row) in doc.tables[t].rows.iter().enumerate() {
-                    visit(format!("/{}/{r}/{}", table.name, col.name), &row[c]);
+                    let raw = partner.map(|p| {
+                        (
+                            format!("/{}/{r}/{}", table.name, table.columns[p].name),
+                            &row[p],
+                        )
+                    });
+                    visit(format!("/{}/{r}/{}", table.name, col.name), &row[c], raw);
                 }
             }
         }
@@ -711,6 +744,15 @@ impl Module {
             export::Refusal::Eval(e) => ExportError::Engine(e.into()),
         })
     }
+}
+
+/// The integer member that is the raw-number twin of the `object_key` member at `at`:
+/// `NAME_key` pairs with an `int` member `NAME` of the same row or root (ADR-0195 (b)).
+fn raw_partner(members: &[schema::Member], at: usize) -> Option<usize> {
+    let raw = members[at].name.strip_suffix("_key")?;
+    members
+        .iter()
+        .position(|m| m.name == raw && matches!(m.ty, schema::Ty::Int { .. }))
 }
 
 /// The outcome of checking one document: the typed document when valid, and all findings.

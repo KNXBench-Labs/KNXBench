@@ -75,13 +75,29 @@ when it cannot be resolved; `{"get": [{"entry": E}, m]}` reads `key`, `index`, `
 (`null` when unset). The compatibility checks of ADR-0195 (c) are ordinary module rules over
 these; the engine has no device-specific or binding-specific code.
 
+**Exclusivity is a module rule, by design.** The engine does not force exactly one of `object` and
+`object_key`: modules differ (a v1-style raw-only column, an optional feedback pair, a key that
+refines a raw number), so the choice stays an ordinary, visible rule such as `one-binding` in the
+demo module instead of hidden engine behavior.
+
+**`dpt` `none` warning.** Every non-empty `object_key` that resolves to an entry with `dpt` `none`
+yields one `warning` at the path of that key (per binding, not only once per directory).
+
+**`rawNumberHasKey` (ADR-0195 (b)).** For an `int` member or column `NAME` that has a sibling
+`object_key` member `NAME_key` (e.g. `object` / `object_key`, `feedback_object` /
+`feedback_object_key`) in the same row or root: when `NAME_key` is empty and the usable directory
+has an entry whose `index` equals the raw number, a `warning` is reported at the path of `NAME`; the
+message starts with `rawNumberHasKey` and names the key. It is a hint only: the document is never
+rewritten, the raw number stays valid and exports unchanged. With no usable directory no hint is
+given.
+
 ## Finding classes
 
 | Class | Finding kind | Meaning | Document valid? | Export |
 | --- | --- | --- | --- | --- |
 | `invalid` | `structure`, `rule` | document or rule violation | no | refused |
 | `unresolved` | `unresolved` | key not in the directory; no directory given; directory id is not the required one; directory version outside `version_range` | yes (alone) | refused |
-| `warning` | `warning` | key is deprecated (message names `deprecated_by`) | yes | allowed |
+| `warning` | `warning` | key is deprecated (message names `deprecated_by`); key resolves to an entry whose `dpt` is `none`; `rawNumberHasKey` (below) | yes | allowed |
 | (resolved) | count only | reference found | yes | allowed |
 
 When no usable directory applies, **every** non-empty `object_key` is reported unresolved with the

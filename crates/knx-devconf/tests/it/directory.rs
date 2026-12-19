@@ -1,4 +1,4 @@
-//! Object directories (ADR-0195): strict loading, keyed bindings, finding classes, format v1 intact.
+//! Object directories (ADR-0195): strict loading, keyed bindings, finding classes, format 1 intact.
 
 use crate::fixture;
 use knx_devconf::{Directory, ExportError, FindingKind, Module, MAX_MODULE_BYTES};

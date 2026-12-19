@@ -1,7 +1,7 @@
 # ADR 0195: Open mapping contract between device-configuration modules and the open coupler object directory
 
 Date: 2026-12-19
-Status: Proposed
+Status: Accepted
 Session: WP-42.5 (planning)
 
 ## Context
@@ -134,14 +134,26 @@ stored documents; no change to Q14 raw-number bindings.
 - Must be enforced: v1 modules/documents validate exactly as before; no stored
   byte is changed by validation; the directory format is strict like modules.
 
-## Open questions for the owner
+## Owner decisions (19 December 2026)
 
-1. Exact size classes and flag mapping of the firmware's objects (firmware owner).
-2. Is a directory entry's `dpt` mandatory, or may `none` stay allowed?
-3. Store directory identity in the project (schema bump) or keep it
-   installation-wide?
-4. Recommendation (d) accepted: no group addresses in profiles?
-5. May the first module move to `object_key` once a directory exists, or stay
-   raw-number until the owner says otherwise?
-6. Where does the directory live and who signs off its versions (firmware
-   repository vs. KNXBench `docs/` examples)?
+Question 4 was answered by the owner; the owner delegated the rest to the
+architect ("decide what makes sense"). Recorded decisions:
+
+1. **Size classes and flags:** an entry carries explicit `size_bits` limited to
+   the standard KNX object size classes (1..8 bit, 2, 3, 4, 6, 8, 10, 14 bytes)
+   and an optional `flags` string (`C R W T U`) kept verbatim. `direction` is
+   derived from the flags by a fixed table; the firmware owner may tighten the
+   list per directory version.
+2. **`dpt`:** mandatory member. The value `none` stays allowed and yields a
+   warning (explicit encoding required).
+3. **Directory identity:** installation-wide for now, no project schema bump.
+   Revisit when a stored document needs to pin a directory.
+4. **Group addresses:** accepted, not stored in profiles (owner).
+5. **First module:** stays on raw object numbers; moving to `object_key` is an
+   explicit migration step once a directory exists.
+6. **Location and sign-off:** the authoritative directory lives with the
+   firmware (open repository); KNXBench ships only a fictional demo directory
+   for docs and tests. The firmware owner signs off directory versions.
+
+Implementation of WP-42.5 stays offline (validator, CLI, editor display, tests);
+no device, bus, USB or flash access.

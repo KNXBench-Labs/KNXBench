@@ -1,7 +1,7 @@
 # WP-42.5: Open object-directory module and mapping contract
 
 Status: planned
-Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Proposed; implementation starts only after Accepted)
+Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Accepted 2026-12-19; implementation needs an explicit Go)
 Parent: [WP-42](../open-work/WP-42-device-configuration-modules.md)
 
 ## Objective
@@ -19,7 +19,7 @@ backward compatible with explicit object numbers.
 
 ## Dependencies
 
-- Owner acceptance of ADR-0195 and answers to its open questions.
+- ADR-0195 accepted with owner decisions recorded (19 December 2026).
 - A firmware-side directory example and validator for the differential test
   (private firmware repository; evidence summarised without local paths).
 - WP-42.1-42.3 (delivered).

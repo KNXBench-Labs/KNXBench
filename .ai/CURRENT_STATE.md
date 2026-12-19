@@ -1,4 +1,7 @@
-# Restart snapshot — open tracks (observed 2026-12-18 10:25)
+# Restart snapshot — open tracks (observed 2026-12-19)
+## WP-42.5 open object directory (slice 1 DELIVERED; slice 2 open; observed 2026-12-19)
+- Slice 1 (directory format v1, module format 2, engine, CLI `knx devconf check-directory`/`--directory`, `docs/contracts/object-directory.md`) is on `main` (head `d298184b9`); two independent reviews, change-scoped package gate green (4244 Rust tests, corpus 102/102).
+- Open: slice 2 editor display, differential test against the private firmware validator, key reuse across directory versions (not testable offline). Exclusivity of `object`/`object_key` stays a module rule (ADR-0195 amendment). Offline only: no bus, device, USB or flash.
 ## WP-11 native acceptance (ACTIVE correction; observed 2026-12-02)
 - Unsupported Slice 1/2 completion claims withdrawn in docs/evidence retraction commit `d1726f1d` (independently reviewed APPROVE 2026-12-02; scoped package gate green on retained receipt `target/package-gates/1796193055345102132/receipt.json`, inputs frozen at the reviewed dirty snapshot). No native acceptance: 0/9 cells, Q12 focus non-interference still open, Slice 2 blocked pending a fresh accepted Slice 1.
 - Work stays isolated to the WP-11 worktree and fictional fixtures. Root checkout stays untouched; preserve historical failures. No bus, real projects, hardware, release, deployment or GUI/native probes authorized.

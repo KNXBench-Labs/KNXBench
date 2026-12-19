@@ -1,5 +1,6 @@
 //! Rule expressions: compiled from JSON trees, type-checked at load and evaluated with limits.
 
+use crate::directory::{Directory, Entry};
 use crate::json::{fields, str_of, Json};
 use crate::schema::{valid_name, Doc, Schema, Ty, Val};
 use std::sync::Arc;
@@ -18,6 +19,7 @@ pub enum STy {
     Str(Option<Arc<[String]>>),
     Row(usize),
     Array(Box<STy>),
+    Entry,
 }
 
 impl STy {
@@ -29,6 +31,7 @@ impl STy {
             STy::Str(_) => "string",
             STy::Row(_) => "row",
             STy::Array(_) => "array",
+            STy::Entry => "directory entry",
         }
     }
 }
@@ -44,6 +47,7 @@ fn unify(a: &STy, b: &STy) -> Option<STy> {
             _ => None,
         }),
         (STy::Row(x), STy::Row(y)) if x == y => STy::Row(*x),
+        (STy::Entry, STy::Entry) => STy::Entry,
         (STy::Array(x), STy::Array(y)) => STy::Array(Box::new(unify(x, y)?)),
         _ => return None,
     })
@@ -123,10 +127,48 @@ pub enum Expr {
         parent: usize,
         root: i64,
     },
+    /// The directory entry for a key (null when unresolved).
+    Entry(Box<Expr>),
+    EntryGet {
+        entry: Box<Expr>,
+        member: EntryMember,
+    },
     Op {
         op: Op,
         args: Vec<Expr>,
     },
+}
+
+/// A readable member of a directory entry.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum EntryMember {
+    Key,
+    Index,
+    SizeBits,
+    Direction,
+    Dpt,
+    DeprecatedBy,
+}
+
+impl EntryMember {
+    fn parse(name: &str) -> Option<(EntryMember, STy)> {
+        Some(match name {
+            "key" => (EntryMember::Key, STy::Str(None)),
+            "index" => (EntryMember::Index, STy::Int),
+            "size_bits" => (EntryMember::SizeBits, STy::Int),
+            "direction" => (
+                EntryMember::Direction,
+                STy::Str(Some(
+                    ["read_only", "write_only", "read_write"]
+                        .map(String::from)
+                        .into(),
+                )),
+            ),
+            "dpt" => (EntryMember::Dpt, STy::Str(None)),
+            "deprecated_by" => (EntryMember::DeprecatedBy, STy::Str(None)),
+            _ => return None,
+        })
+    }
 }
 
 /// Names visible while compiling: the current table and the bound row variables.
@@ -150,7 +192,7 @@ fn member_sty(ty: &Ty, path: &str) -> Result<(Option<Expr>, STy), String> {
     Ok(match ty {
         Ty::Int { .. } | Ty::Ref { .. } => (None, STy::Int),
         Ty::Enum { values } => (None, STy::Str(Some(values.clone()))),
-        Ty::Text { .. } => (None, STy::Str(None)),
+        Ty::Text { .. } | Ty::ObjectKey => (None, STy::Str(None)),
         Ty::Array { item, .. } => (None, STy::Array(Box::new(member_sty(item, path)?.1))),
         Ty::Const(Json::Null) => (Some(Expr::Null), STy::Null),
         Ty::Const(Json::Bool(b)) => (Some(Expr::Bool(*b)), STy::Bool),
@@ -222,7 +264,7 @@ pub fn compile(
     };
     let form = [
         "field", "index", "lookup", "row", "get", "item", "ordinal", "length", "rows", "count",
-        "any", "all", "depth", "op",
+        "any", "all", "depth", "entry", "op",
     ]
     .into_iter()
     .find(|k| members.iter().any(|(n, _)| n == k))
@@ -318,6 +360,19 @@ pub fn compile(
                 return Err(format!("{}: expected a two-element array", sub("")));
             }
             let (first, sty) = compile(&args[0], scope, next, &sub("0"))?;
+            if form == "get" && matches!(sty, STy::Entry) {
+                let name = str_of(&args[1], &sub("1"))?;
+                let (member, result) = EntryMember::parse(name).ok_or_else(|| {
+                    format!("{}: a directory entry has no member \"{name}\"", sub("1"))
+                })?;
+                return Ok((
+                    Expr::EntryGet {
+                        entry: Box::new(first),
+                        member,
+                    },
+                    result,
+                ));
+            }
             if form == "get" {
                 let STy::Row(t) = sty else {
                     return Err(format!(
@@ -476,6 +531,19 @@ pub fn compile(
                 STy::Int,
             ))
         }
+        "entry" => {
+            fields(json, path, &["entry"], &[])?;
+            if !scope.schema.directory {
+                return Err(format!(
+                    "{path}: \"entry\" needs the module to declare requires_directory"
+                ));
+            }
+            let (key, sty) = compile(&members[0].1, scope, next, &sub(""))?;
+            if !matches!(sty, STy::Str(None) | STy::Null) {
+                return Err(format!("{}: a key text is required", sub("")));
+            }
+            Ok((Expr::Entry(Box::new(key)), STy::Entry))
+        }
         _ => compile_op(json, scope, next, path),
     }
 }
@@ -619,6 +687,7 @@ pub enum V<'a> {
     Str(&'a str),
     Row(usize, usize),
     Array(&'a [Val]),
+    Entry(&'a Entry),
 }
 
 /// Why an evaluation stopped without a value.
@@ -638,6 +707,8 @@ pub struct Env<'a> {
     pub vars: Vec<(usize, usize)>,
     pub steps: u64,
     pub limit: u64,
+    /// The directory object keys resolve against, when one applies.
+    pub dir: Option<&'a Directory>,
 }
 
 fn from_val(val: &Val) -> Result<V<'_>, EvalError> {
@@ -752,6 +823,25 @@ impl<'a> Env<'a> {
                 parent,
                 root,
             } => self.depth(*table, *parent, *root)?,
+            Expr::Entry(key) => match self.eval(key)? {
+                V::Str(s) if !s.is_empty() => {
+                    self.dir.and_then(|d| d.entry(s)).map_or(V::Null, V::Entry)
+                }
+                V::Str(_) | V::Null => V::Null,
+                _ => return Err(mismatch("entry")),
+            },
+            Expr::EntryGet { entry, member } => match self.eval(entry)? {
+                V::Entry(e) => match member {
+                    EntryMember::Key => V::Str(&e.key),
+                    EntryMember::Index => V::Int(e.index),
+                    EntryMember::SizeBits => V::Int(i64::from(e.size_bits)),
+                    EntryMember::Direction => V::Str(e.direction.as_str()),
+                    EntryMember::Dpt => V::Str(&e.dpt),
+                    EntryMember::DeprecatedBy => e.deprecated_by.as_deref().map_or(V::Null, V::Str),
+                },
+                V::Null => V::Null,
+                _ => return Err(mismatch("get")),
+            },
             Expr::Op { op, args } => self.op(*op, args)?,
         })
     }

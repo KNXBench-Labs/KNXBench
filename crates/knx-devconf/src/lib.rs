@@ -4,12 +4,14 @@
 //! a document type, rules as JSON expression trees and binary layouts. This crate is pure:
 //! no I/O, no project types, deterministic results and explicit limits.
 
+pub mod directory;
 mod export;
 mod expr;
 mod json;
 mod rules;
 mod schema;
 
+pub use directory::{Direction, Directory, Entry};
 pub use export::crc16_ccitt_false;
 pub use expr::EvalError;
 /// Strict JSON admission shared with project-side document checks (see `Json`).
@@ -30,13 +32,33 @@ pub const MAX_FINDINGS: usize = 1000;
 /// The module format this engine reads.
 pub const FORMAT: &str = "knxbench-device-configuration-module";
 /// The module format version this engine reads.
-pub const FORMAT_VERSION: i64 = 1;
+pub const FORMAT_VERSION: i64 = 2;
+/// The oldest module format version this engine still reads.
+pub const MIN_FORMAT_VERSION: i64 = 1;
 
 /// Whether a finding comes from the document's structure or from a module rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FindingKind {
+    /// The document does not fit the declared types; the document is invalid.
     Structure,
+    /// A module rule is violated; the document is invalid.
     Rule,
+    /// An object key cannot be resolved (no usable directory or key not in it); reported,
+    /// does not make the document invalid, but export refuses.
+    Unresolved,
+    /// A resolved key is deprecated; reported only.
+    Warning,
+}
+
+impl FindingKind {
+    /// Stable machine name of the finding class.
+    pub fn class(self) -> &'static str {
+        match self {
+            FindingKind::Structure | FindingKind::Rule => "invalid",
+            FindingKind::Unresolved => "unresolved",
+            FindingKind::Warning => "warning",
+        }
+    }
 }
 
 /// One problem in a document, located by JSON pointer.
@@ -54,6 +76,15 @@ impl Finding {
     pub(crate) fn structure(path: &str, message: String) -> Self {
         Finding {
             kind: FindingKind::Structure,
+            path: path.to_owned(),
+            rule: None,
+            message,
+        }
+    }
+
+    pub(crate) fn note(kind: FindingKind, path: &str, message: String) -> Self {
+        Finding {
+            kind,
             path: path.to_owned(),
             rule: None,
             message,
@@ -91,17 +122,69 @@ pub struct Validation {
     pub findings: Vec<Finding>,
     /// Findings beyond [`MAX_FINDINGS`] that were counted but not kept.
     pub omitted: usize,
+    /// Unresolved findings beyond the cap, counted only.
+    pub omitted_unresolved: usize,
+    /// Warnings beyond the cap, counted only.
+    pub omitted_warnings: usize,
+    /// Object key references that resolved to a directory entry.
+    pub resolved: usize,
+}
+
+/// Countable outcome of a validation: invalid, unresolved, warnings and resolved references.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Summary {
+    pub invalid: usize,
+    pub unresolved: usize,
+    pub warnings: usize,
+    pub resolved: usize,
 }
 
 impl Validation {
+    /// True when no structure or rule finding exists; unresolved keys and warnings do not count.
     pub fn is_valid(&self) -> bool {
-        self.findings.is_empty() && self.omitted == 0
+        self.omitted == 0
+            && !self
+                .findings
+                .iter()
+                .any(|f| matches!(f.kind, FindingKind::Structure | FindingKind::Rule))
+    }
+
+    /// Counts of every finding class, including findings beyond the cap.
+    pub fn summary(&self) -> Summary {
+        let count = |kinds: &[FindingKind]| {
+            self.findings
+                .iter()
+                .filter(|f| kinds.contains(&f.kind))
+                .count()
+        };
+        Summary {
+            invalid: count(&[FindingKind::Structure, FindingKind::Rule]) + self.omitted,
+            unresolved: count(&[FindingKind::Unresolved]) + self.omitted_unresolved,
+            warnings: count(&[FindingKind::Warning]) + self.omitted_warnings,
+            resolved: self.resolved,
+        }
     }
 
     pub(crate) fn empty() -> Self {
         Validation {
             findings: Vec::new(),
             omitted: 0,
+            omitted_unresolved: 0,
+            omitted_warnings: 0,
+            resolved: 0,
+        }
+    }
+
+    /// Like [`Validation::push`] for the reported classes; overflow is counted per class.
+    pub(crate) fn push_note(&mut self, finding: Finding) {
+        if self.findings.len() < MAX_FINDINGS {
+            self.findings.push(finding);
+            return;
+        }
+        match finding.kind {
+            FindingKind::Structure | FindingKind::Rule => self.omitted += 1,
+            FindingKind::Unresolved => self.omitted_unresolved += 1,
+            FindingKind::Warning => self.omitted_warnings += 1,
         }
     }
 
@@ -164,6 +247,8 @@ pub enum ExportError {
     UnknownExport(String),
     /// The document is not valid; nothing is exported.
     Invalid(Validation),
+    /// Object keys are unresolved; nothing is exported.
+    Unresolved(Validation),
     /// A value of a valid document does not fit the layout.
     Refused {
         path: String,
@@ -183,6 +268,11 @@ impl fmt::Display for ExportError {
                     v.findings.len() + v.omitted
                 )
             }
+            ExportError::Unresolved(v) => write!(
+                f,
+                "{} object key reference(s) are unresolved; nothing is exported",
+                v.summary().unresolved
+            ),
             ExportError::Refused { path, message } => {
                 let path = if path.is_empty() { "(document)" } else { path };
                 write!(f, "export refused at {path}: {message}")
@@ -207,7 +297,7 @@ pub struct ExportInfo {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemberInfo {
     pub name: String,
-    /// `int`, `enum`, `text`, `const`, `array`, `ref` or `table`.
+    /// `int`, `enum`, `text`, `const`, `array`, `ref`, `object_key` or `table`.
     pub kind: &'static str,
     pub title: Option<String>,
     pub description: Option<String>,
@@ -241,6 +331,7 @@ fn member_info(m: &schema::Member) -> MemberInfo {
         schema::Ty::Const(_) => "const",
         schema::Ty::Array { .. } => "array",
         schema::Ty::Ref { .. } => "ref",
+        schema::Ty::ObjectKey => "object_key",
         schema::Ty::Table(_) => "table",
     };
     MemberInfo {
@@ -259,12 +350,21 @@ pub struct Module {
     title: String,
     sha256: String,
     max_document_bytes: usize,
+    requires: Option<Requires>,
     schema: schema::Schema,
     rules: Vec<rules::Rule>,
     exports: Vec<export::Export>,
 }
 
-fn valid_module_id(id: &str) -> bool {
+/// The directory identity and version range a v2 module needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Requires {
+    pub id: String,
+    pub version_range: String,
+    range: directory::VersionRange,
+}
+
+pub(crate) fn valid_module_id(id: &str) -> bool {
     let bytes = id.as_bytes();
     (1..=64).contains(&bytes.len())
         && (bytes[0].is_ascii_lowercase() || bytes[0].is_ascii_digit())
@@ -273,7 +373,7 @@ fn valid_module_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'.' || *b == b'-')
 }
 
-fn valid_version(version: &str) -> bool {
+pub(crate) fn valid_version(version: &str) -> bool {
     let parts: Vec<&str> = version.split('.').collect();
     parts.len() == 3
         && parts.iter().all(|p| {
@@ -307,7 +407,7 @@ impl Module {
                 "rules",
                 "exports",
             ],
-            &[],
+            &["requires_directory"],
         )?;
         if f.str("format")? != FORMAT {
             return Err(format!(
@@ -315,11 +415,36 @@ impl Module {
             ));
         }
         let format_version = f.int("format_version", i64::MIN, i64::MAX)?;
-        if format_version != FORMAT_VERSION {
+        if !(MIN_FORMAT_VERSION..=FORMAT_VERSION).contains(&format_version) {
             return Err(format!(
-                "/format_version: unsupported version {format_version}; this KNXBench reads version {FORMAT_VERSION}"
+                "/format_version: unsupported version {format_version}; this KNXBench reads versions {MIN_FORMAT_VERSION} to {FORMAT_VERSION}"
             ));
         }
+        let v2 = format_version >= 2;
+        let requires = match f.opt("requires_directory") {
+            None => None,
+            Some(_) if !v2 => {
+                return Err("/requires_directory: needs format_version 2".into());
+            }
+            Some(json) => {
+                let r = json::fields(json, "/requires_directory", &["id", "version_range"], &[])?;
+                let rid = r.str("id")?;
+                if !valid_module_id(rid) {
+                    return Err(format!(
+                        "{}: \"{rid}\" is not a valid directory id",
+                        r.at("id")
+                    ));
+                }
+                let text = r.str("version_range")?;
+                let range = directory::VersionRange::parse(text)
+                    .map_err(|e| format!("{}: {e}", r.at("version_range")))?;
+                Some(Requires {
+                    id: rid.to_owned(),
+                    version_range: text.to_owned(),
+                    range,
+                })
+            }
+        };
         let id = f.str("id")?;
         if !valid_module_id(id) {
             return Err(format!("/id: \"{id}\" is not a valid module id"));
@@ -335,7 +460,11 @@ impl Module {
         let max_document_bytes =
             usize::try_from(f.int("max_document_bytes", 1, MAX_DOCUMENT_BYTES as i64)?)
                 .expect("bounded");
-        let schema = schema::load(f.req("document"), "/document")?;
+        let mut schema = schema::load(f.req("document"), "/document", v2)?;
+        schema.directory = requires.is_some();
+        if requires.is_none() && schema.uses_object_key() {
+            return Err("/document: object_key members need requires_directory".into());
+        }
         let rules = rules::load(f.req("rules"), &schema, "/rules")?;
         let exports = export::load(f.req("exports"), &schema, "/exports")?;
         Ok(Module {
@@ -344,6 +473,7 @@ impl Module {
             title: title.to_owned(),
             sha256: format!("{:x}", Sha256::digest(bytes)),
             max_document_bytes,
+            requires,
             schema,
             rules,
             exports,
@@ -406,61 +536,188 @@ impl Module {
         }
     }
 
-    fn check(
+    /// The directory this module requires, if it declares one.
+    pub fn requires_directory(&self) -> Option<&Requires> {
+        self.requires.as_ref()
+    }
+
+    /// Whether `dir` has the identity this module requires (id only; the version range is
+    /// enforced per reference by validation).
+    pub fn directory_identity_matches(&self, dir: &Directory) -> bool {
+        self.requires.as_ref().is_some_and(|r| r.id == dir.id())
+    }
+
+    fn check_full(
         &self,
         document: &[u8],
         limit: u64,
-    ) -> Result<Result<schema::Doc, Validation>, EngineError> {
+        dir: Option<&Directory>,
+    ) -> Result<Checked, EngineError> {
         let json = match json::parse(document, self.max_document_bytes) {
             Ok(json) => json,
             Err(e) => {
                 let mut validation = Validation::empty();
                 validation.push(|| Finding::structure("", e));
-                return Ok(Err(validation));
+                return Ok(Checked {
+                    doc: None,
+                    validation,
+                });
             }
         };
         let doc = match schema::check(&self.schema, &json) {
             Ok(doc) => doc,
-            Err(validation) => return Ok(Err(validation)),
+            Err(validation) => {
+                return Ok(Checked {
+                    doc: None,
+                    validation,
+                })
+            }
         };
-        let validation = rules::run(&self.rules, &self.schema, &doc, limit)?;
-        Ok(if validation.is_valid() {
-            Ok(doc)
-        } else {
-            Err(validation)
+        let (usable, reason) = self.usable_directory(dir);
+        let mut validation = rules::run(&self.rules, &self.schema, &doc, limit, usable)?;
+        self.resolve_references(&doc, usable, &reason, &mut validation);
+        Ok(Checked {
+            doc: validation.is_valid().then_some(doc),
+            validation,
         })
     }
 
-    /// Validates a document: structure first, then every rule.
+    /// The directory when it fits the module's requirement, else why references stay unresolved.
+    fn usable_directory<'d>(&self, dir: Option<&'d Directory>) -> (Option<&'d Directory>, String) {
+        match (&self.requires, dir) {
+            (None, _) => (None, "the module declares no directory".into()),
+            (Some(r), None) => (
+                None,
+                format!(
+                    "no directory given; the module needs \"{}\" {}",
+                    r.id, r.version_range
+                ),
+            ),
+            (Some(r), Some(d)) if d.id() != r.id => (
+                None,
+                format!("directory \"{}\" is not the required \"{}\"", d.id(), r.id),
+            ),
+            (Some(r), Some(d)) if !r.range.contains(d.version()) => (
+                None,
+                format!(
+                    "directory \"{}\" version {} is outside the required range {}",
+                    d.id(),
+                    d.version(),
+                    r.version_range
+                ),
+            ),
+            (Some(_), Some(d)) => (Some(d), String::new()),
+        }
+    }
+
+    fn resolve_references(
+        &self,
+        doc: &schema::Doc,
+        usable: Option<&Directory>,
+        reason: &str,
+        validation: &mut Validation,
+    ) {
+        let mut visit = |path: String, val: &schema::Val| {
+            let schema::Val::Str(key) = val else { return };
+            if key.is_empty() {
+                return;
+            }
+            let Some(dir) = usable else {
+                validation.push_note(Finding::note(FindingKind::Unresolved, &path, reason.into()));
+                return;
+            };
+            match dir.entry(key) {
+                None => validation.push_note(Finding::note(
+                    FindingKind::Unresolved,
+                    &path,
+                    format!(
+                        "key \"{key}\" is not in directory \"{}\" {}",
+                        dir.id(),
+                        dir.version()
+                    ),
+                )),
+                Some(entry) => {
+                    validation.resolved += 1;
+                    if let Some(by) = &entry.deprecated_by {
+                        validation.push_note(Finding::note(
+                            FindingKind::Warning,
+                            &path,
+                            format!("key \"{key}\" is deprecated; use \"{by}\""),
+                        ));
+                    }
+                }
+            }
+        };
+        for (i, m) in self.schema.root.iter().enumerate() {
+            if matches!(m.ty, schema::Ty::ObjectKey) {
+                visit(format!("/{}", m.name), &doc.root[i]);
+            }
+        }
+        for (t, table) in self.schema.tables.iter().enumerate() {
+            for (c, col) in table.columns.iter().enumerate() {
+                if !matches!(col.ty, schema::Ty::ObjectKey) {
+                    continue;
+                }
+                for (r, row) in doc.tables[t].rows.iter().enumerate() {
+                    visit(format!("/{}/{r}/{}", table.name, col.name), &row[c]);
+                }
+            }
+        }
+    }
+
+    /// Validates a document without a directory: structure first, then every rule.
     pub fn validate(&self, document: &[u8]) -> Result<Validation, EngineError> {
-        Ok(match self.check(document, STEP_LIMIT)? {
-            Ok(_) => Validation {
-                findings: Vec::new(),
-                omitted: 0,
-            },
-            Err(validation) => validation,
-        })
+        self.validate_with(document, None)
     }
 
-    /// Produces the bytes of export `export_id` for a valid document.
+    /// Validates a document; object keys resolve against `dir` when it fits `requires_directory`.
+    pub fn validate_with(
+        &self,
+        document: &[u8],
+        dir: Option<&Directory>,
+    ) -> Result<Validation, EngineError> {
+        Ok(self.check_full(document, STEP_LIMIT, dir)?.validation)
+    }
+
+    /// Produces the bytes of export `export_id` for a valid document without a directory.
     pub fn export(&self, document: &[u8], export_id: &str) -> Result<Vec<u8>, ExportError> {
+        self.export_with(document, export_id, None)
+    }
+
+    /// Produces the bytes of export `export_id`; refuses invalid documents and unresolved keys.
+    pub fn export_with(
+        &self,
+        document: &[u8],
+        export_id: &str,
+        dir: Option<&Directory>,
+    ) -> Result<Vec<u8>, ExportError> {
         let export = self
             .exports
             .iter()
             .find(|e| e.id == export_id)
             .ok_or_else(|| ExportError::UnknownExport(export_id.to_owned()))?;
-        let doc = match self
-            .check(document, STEP_LIMIT)
-            .map_err(ExportError::Engine)?
-        {
-            Ok(doc) => doc,
-            Err(validation) => return Err(ExportError::Invalid(validation)),
+        let checked = self
+            .check_full(document, STEP_LIMIT, dir)
+            .map_err(ExportError::Engine)?;
+        let Some(doc) = checked.doc else {
+            return Err(ExportError::Invalid(checked.validation));
         };
-        export::run(export, &self.schema, &doc, STEP_LIMIT).map_err(|r| match r {
+        if checked.validation.summary().unresolved > 0 {
+            return Err(ExportError::Unresolved(checked.validation));
+        }
+        let (usable, _) = self.usable_directory(dir);
+        export::run(export, &self.schema, &doc, STEP_LIMIT, usable).map_err(|r| match r {
             export::Refusal::Value { path, message } => ExportError::Refused { path, message },
             export::Refusal::Eval(e) => ExportError::Engine(e.into()),
         })
     }
+}
+
+/// The outcome of checking one document: the typed document when valid, and all findings.
+#[derive(Debug)]
+struct Checked {
+    doc: Option<schema::Doc>,
+    validation: Validation,
 }
 
 #[cfg(test)]
@@ -481,9 +738,16 @@ mod tests {
         let module = Module::load(&serde_json::to_vec(&package).unwrap()).unwrap();
         let rows: Vec<_> = (0..100).map(|_| serde_json::json!({ "v": 0 })).collect();
         let doc = serde_json::to_vec(&serde_json::json!({ "t": rows })).unwrap();
-        assert_eq!(module.check(&doc, 10_000).err(), Some(EngineError::Budget));
+        assert_eq!(
+            module.check_full(&doc, 10_000, None).err(),
+            Some(EngineError::Budget)
+        );
         assert!(
-            module.check(&doc, 10_000_000).unwrap().is_ok(),
+            module
+                .check_full(&doc, 10_000_000, None)
+                .unwrap()
+                .doc
+                .is_some(),
             "same work fits a larger budget"
         );
     }

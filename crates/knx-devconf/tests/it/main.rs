@@ -1,6 +1,7 @@
 //! knx-devconf integration tests in one binary: one link, one test pool (ADR-0144).
 
 mod demo;
+mod directory;
 mod expressions;
 mod module_load;
 

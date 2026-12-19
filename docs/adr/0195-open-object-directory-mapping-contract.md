@@ -157,3 +157,15 @@ architect ("decide what makes sense"). Recorded decisions:
 
 Implementation of WP-42.5 stays offline (validator, CLI, editor display, tests);
 no device, bus, USB or flash access.
+
+## Amendment 2026-12-19 (WP-42.5 slice 1)
+
+Status stays Accepted. Two points of (b) are refined by the implementation:
+
+- "Exactly one of `object` and `object_key`" is **not** an engine validation error. Exclusivity is
+  an ordinary module rule by design (see "Exclusivity is a module rule" in
+  `docs/contracts/object-directory.md`), because modules differ in how they pair the two members.
+  The demo module enforces it with the rule `one-binding`.
+- The `rawNumberHasKey` hint is reported in finding class `warning` (allowed on export, document
+  stays valid), not as a separate informational class.
+

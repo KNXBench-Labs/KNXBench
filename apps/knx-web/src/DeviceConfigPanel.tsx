@@ -1,6 +1,7 @@
 /** Device configuration profile panel: loads and edits one device's stored raw JSON document. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
+import DevconfFindings from "./DevconfFindings";
 import { useTranslate } from "./i18n";
 import type { ProjectTree } from "./bindings/ProjectTree";
 import { snapshotContextFromTree, type SnapshotContext } from "./snapshotIdentity";
@@ -276,6 +277,7 @@ function DeviceConfigEditor({ deviceId, context, onApplied }: { deviceId: number
         )}
         {dirty && <span className="device-config-dirty">{t("deviceConfig.unsaved")}</span>}
       </div>
+      <DevconfFindings document={baseline.exists && !baseline.undecodable ? decodeB64(baseline.b64) : null} />
       {pending && (
         <div className="device-config-confirm" role="group" aria-label={t("deviceConfig.confirmLabel")}>
           <p>{pending.noOp ? t("deviceConfig.noChange") : t("deviceConfig.confirmText")}</p>

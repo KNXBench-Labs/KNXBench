@@ -299,9 +299,12 @@ plus a required `connection` — `null` for UDP and historical records, the
 shared `ComparisonConnection` facts for a TCP operation. The panel's consent
 fieldset offers a transport select (UDP default, TCP option disabled without a
 project binding, local refusal with zero requests); the web client posts only
-the strict route, accepts only a v1-v6 status 2xx and never falls back to UDP,
+the strict route, accepts only a v6 status 2xx on the TCP routes (older versions are status-0
+refusals) and never falls back to UDP, recovery has its own visible transport
+select (UDP default, independent of the start select),
 and the status/refusal views show the connection facts (en+de).
-Loopback/intercepted evidence only. [Evidence and limits](../status/2026-12-19-server-web-tcp-system2-download.md).
+Loopback/intercepted evidence only (24 browser cases: start and recovery, en/de,
+1440 and 400 px). [Evidence and limits](../status/2026-12-19-server-web-tcp-system2-download.md).
 
 ## References
 

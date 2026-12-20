@@ -447,6 +447,8 @@ struct FindingView {
     path: String,
     rule: Option<String>,
     message: String,
+    /// Directory object number of a `resolved` row; `None` for every other class.
+    index: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -598,6 +600,7 @@ fn validate_blocking(request: ValidateRequest) -> Result<ValidateView, ApiError>
                 path: f.path,
                 rule: f.rule,
                 message: f.message,
+                index: None,
             })
             .chain(
                 resolved
@@ -608,6 +611,7 @@ fn validate_blocking(request: ValidateRequest) -> Result<ValidateView, ApiError>
                         path: row.path,
                         rule: None,
                         message: row.key,
+                        index: Some(row.index),
                     }),
             )
             .collect(),

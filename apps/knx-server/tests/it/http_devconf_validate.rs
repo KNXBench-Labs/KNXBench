@@ -70,6 +70,12 @@ async fn keyed_document_without_directory_is_unresolved_not_invalid() {
         .unwrap()
         .iter()
         .any(|f| f["class"] == "unresolved"));
+    // Without a directory there is no object number: no row may carry one.
+    assert!(view["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["index"] == Value::Null));
 }
 
 #[tokio::test]
@@ -90,10 +96,10 @@ async fn keyed_document_with_directory_resolves() {
     assert_eq!(
         rows,
         vec![
-            json!({"class":"resolved", "path":"/bindings/0/object_key", "rule":null, "message":"demo.switch.cmd"}),
-            json!({"class":"resolved", "path":"/bindings/1/object_key", "rule":null, "message":"demo.switch.state"}),
-            json!({"class":"resolved", "path":"/bindings/2/object_key", "rule":null, "message":"demo.level"}),
-            json!({"class":"resolved", "path":"/bindings/3/object_key", "rule":null, "message":"demo.raw"}),
+            json!({"class":"resolved", "path":"/bindings/0/object_key", "rule":null, "message":"demo.switch.cmd", "index":60}),
+            json!({"class":"resolved", "path":"/bindings/1/object_key", "rule":null, "message":"demo.switch.state", "index":61}),
+            json!({"class":"resolved", "path":"/bindings/2/object_key", "rule":null, "message":"demo.level", "index":62}),
+            json!({"class":"resolved", "path":"/bindings/3/object_key", "rule":null, "message":"demo.raw", "index":64}),
         ]
     );
     assert_eq!(view["omitted"], 0);
@@ -138,6 +144,14 @@ async fn resolved_rows_are_bounded_without_displacing_diagnostics() {
     assert_eq!(rows[1]["class"], "resolved");
     assert_eq!(rows[1]["path"], "/bindings/0/object_key");
     assert_eq!(rows[999]["path"], "/bindings/998/object_key");
+}
+
+#[tokio::test]
+async fn only_resolved_rows_carry_a_directory_index() {
+    let (_, view) = validate(MODULE, KEYED, Some(DIRECTORY)).await;
+    for f in view["findings"].as_array().unwrap() {
+        assert_eq!(f["index"].is_i64(), f["class"] == "resolved", "{f}");
+    }
 }
 
 #[tokio::test]

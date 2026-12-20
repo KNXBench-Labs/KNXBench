@@ -78,6 +78,8 @@ pub struct ResolvedReference {
     /// JSON pointer into the document.
     pub path: String,
     pub key: String,
+    /// The directory entry's object number, the join point to a device's communication objects.
+    pub index: i64,
 }
 
 impl Finding {
@@ -668,6 +670,7 @@ impl Module {
                             rows.push(ResolvedReference {
                                 path: path.clone(),
                                 key: key.to_owned(),
+                                index: entry.index,
                             });
                         }
                     }

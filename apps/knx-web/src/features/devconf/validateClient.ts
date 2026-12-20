@@ -14,9 +14,9 @@ export type DevconfValidation = Readonly<{
 }>;
 export type ValidateInput = Readonly<{ module: Uint8Array; document: Uint8Array; directory?: Uint8Array | null }>;
 export const FINDING_CLASSES: readonly FindingClass[] = ["invalid", "unresolved", "warning", "resolved"];
-export const MAX_MODULE_BYTES = 1024 * 1024;
+export const MAX_MODULE_BYTES = 256 * 1024;
 export const MAX_DOCUMENT_BYTES = 1024 * 1024;
-export const MAX_DIRECTORY_BYTES = 1024 * 1024;
+export const MAX_DIRECTORY_BYTES = 256 * 1024;
 const MAX_FINDINGS = 10000;
 const MAX_WIRE_BYTES = 4 * 1024 * 1024;
 

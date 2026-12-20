@@ -27,7 +27,15 @@ backward compatible with explicit object numbers.
   (private firmware repository; evidence summarised without local paths).
 - WP-42.1-42.3 (delivered).
 
-## Allowed files (once implementation is authorised)
+## Scope and owner approval
+
+Owner go-ahead (“Go und merken”), following independent review, covers the partial offline slice 2:
+stateless validation of supplied bytes and read-only findings for the stored device profile against
+a supplied module and optional directory. This includes server/web tests and contract updates.
+It does not authorize project mutation by validation, group-address display, bus, hardware, USB,
+flash, release or deployment. The firmware differential test and broader package closure remain open.
+
+## Allowed files for the format and engine slice
 
 - `docs/contracts/device-configuration-modules.md`, a new directory contract,
   the ADR and WP-42 status lines.

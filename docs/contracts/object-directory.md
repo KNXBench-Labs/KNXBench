@@ -98,9 +98,9 @@ given.
 | `invalid` | `structure`, `rule` | document or rule violation | no | refused |
 | `unresolved` | `unresolved` | key not in the directory; no directory given; directory id is not the required one; directory version outside `version_range` | yes (alone) | refused |
 | `warning` | `warning` | key is deprecated (message names `deprecated_by`); key resolves to an entry whose `dpt` is `none`; `rawNumberHasKey` (below) | yes | allowed |
-| (resolved) | count only | reference found | yes | allowed |
+| `resolved` | HTTP row; CLI count only | directory entry found (independent of rule findings) | yes (alone) | allowed |
 
-When no usable directory applies, **every** non-empty `object_key` is reported unresolved with the
+When no usable directory applies, each otherwise admissible non-empty `object_key` is reported unresolved with the
 reason in the message; the document is never rewritten. Rules still run; `entry` is `null` there,
 so modules guard with `is_null`. `Validation::summary()` counts invalid, unresolved, warnings and
 resolved (counted beyond the 1000-finding report cap too).
@@ -133,11 +133,16 @@ and findings with `kind` and `class`.
 ## Stateless validate route (slice 2)
 
 `POST /api/devconf/validate` takes `{ moduleB64, documentB64, directoryB64? }` (base64url, no
-padding; unknown members refused). Caps: module, document and directory 1 MiB each (413
-`devconfTooLarge`). Unusable module, document encoding or directory: 422 `devconfModuleInvalid`,
+padding; unknown members refused; omitted or `null` `directoryB64` means no directory).
+Inclusive decoded caps: module and directory 256 KiB each, document 1 MiB (413 `devconfTooLarge`).
+The JSON body cap is 3 MiB (413); a module may impose a smaller semantic document limit.
+Unusable module, document encoding or directory: 422 `devconfModuleInvalid`,
 `devconfDocumentInvalid`, `devconfDirectoryInvalid`; a directory for a module without
 `requires_directory` or with another id: 422 `devconfDirectoryMismatch`. Document findings are a
 200 answer: `valid`, `summary` (`invalid`, `unresolved`, `warnings`, `resolved`), `findings`
-(`class`, `path`, `rule`, `message`) and `omitted`. Without a directory every key is `unresolved`,
-never `invalid` (ADR-0195 (e)). The route reads no project, file, bus or device and stores nothing.
+(`class`, `path`, `rule`, `message`) and `omitted`. Up to 1000 rows are listed: diagnostics first,
+then resolved lookups in schema/document order (`path` is the binding path, `message` is the key,
+`rule` is null). Totals include unlisted rows. Without a directory, otherwise admissible key
+references are `unresolved`, not structural errors; separate document and rule errors still apply
+(ADR-0195 (e)). The route reads no project, file, bus or device and stores nothing.
 The panel shows the same findings read-only and never rewrites the stored document.

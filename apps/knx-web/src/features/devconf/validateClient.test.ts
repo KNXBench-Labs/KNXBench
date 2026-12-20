@@ -1,3 +1,4 @@
+/** Verifies validation request limits and response admission. */
 import { describe, expect, it, vi } from "vitest";
 import { DevconfValidateError, encodeBytes, validateDevconf } from "./validateClient";
 
@@ -18,10 +19,12 @@ describe("validateDevconf", () => {
     await validateDevconf({ module: bytes("{}"), document: bytes("{}"), directory: bytes("[]") }, transport);
     expect(JSON.parse((transport as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body).directoryB64).toBe(encodeBytes(bytes("[]")));
   });
-  it("refuses oversize input before any request", async () => {
+  it.each([["module", 256 * 1024], ["directory", 256 * 1024], ["document", 1024 * 1024]] as const)("admits %s at the cap and refuses one byte more locally", async (member, cap) => {
     const transport = reply(view);
-    await expect(validateDevconf({ module: new Uint8Array(1024 * 1024 + 1), document: bytes("{}") }, transport)).rejects.toMatchObject({ kind: "devconfTooLarge" });
-    expect(transport).not.toHaveBeenCalled();
+    const input = { module: bytes("{}"), document: bytes("{}") };
+    await expect(validateDevconf({ ...input, [member]: new Uint8Array(cap) }, transport)).resolves.toEqual(view);
+    await expect(validateDevconf({ ...input, [member]: new Uint8Array(cap + 1) }, transport)).rejects.toMatchObject({ kind: "devconfTooLarge" });
+    expect(transport).toHaveBeenCalledTimes(1);
   });
   it("surfaces server refusals with their kind", async () => {
     await expect(validateDevconf({ module: bytes("{}"), document: bytes("{}") }, reply({ error: "bad", kind: "devconfModuleInvalid" }, 422))).rejects.toMatchObject({ message: "bad", kind: "devconfModuleInvalid", status: 422 });

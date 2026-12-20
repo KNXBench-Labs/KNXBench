@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+/** Verifies findings display and request ownership across file selections. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -48,6 +49,47 @@ describe("DevconfFindings", () => {
     expect(container!.querySelectorAll('[data-finding-class="unresolved"] li')).toHaveLength(2);
     expect(container!.querySelector('[data-finding-class="invalid"]')).toBeNull();
   });
+  it.each(["findings-module", "findings-directory"])("isolates in-flight checks after replacing %s with the same filename", async (input) => {
+    const pending = Array.from({ length: 3 }, () => {
+      let resolve!: (response: Response) => void;
+      let reject!: (error: Error) => void;
+      const promise = new Promise<Response>((yes, no) => { resolve = yes; reject = no; });
+      return { promise, resolve, reject };
+    });
+    let next = 0;
+    const fetchMock = vi.fn((_url: string, _init: RequestInit) => pending[next++].promise);
+    vi.stubGlobal("fetch", fetchMock);
+    const resolved = { ...view, directory: { id: "d", version: "1", sha256: "a".repeat(64) },
+      summary: { invalid: 0, unresolved: 0, warnings: 0, resolved: 1 },
+      findings: [{ class: "resolved", path: "/bindings/0/object_key", rule: null, message: "switch.cmd" }] };
+    await show(new TextEncoder().encode("{}"));
+    await pick("findings-module", new File(["old"], "m.json"));
+    await pick("findings-directory", new File(["old"], "d.json"));
+    await click();
+    const name = input === "findings-module" ? "m.json" : "d.json";
+    await pick(input, new File(["replacement"], name));
+    expect(fetchMock.mock.calls[0][1].signal?.aborted).toBe(true);
+    await click();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const wireMember = input === "findings-module" ? "moduleB64" : "directoryB64";
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)[wireMember]).toBe("cmVwbGFjZW1lbnQ");
+    await act(async () => { pending[0].resolve(new Response(JSON.stringify(view))); });
+    expect(container!.querySelector("button")?.disabled).toBe(true);
+    expect(container!.querySelector('[data-finding-class="unresolved"]')).toBeNull();
+    await pick(input, new File(["newest"], name));
+    await click();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await act(async () => { pending[2].resolve(new Response(JSON.stringify(resolved))); });
+    const row = container!.querySelector('[data-finding-class="resolved"] li');
+    expect(row?.textContent).toContain("/bindings/0/object_key");
+    expect(row?.textContent).toContain("switch.cmd");
+    await act(async () => { pending[1].reject(new Error("old refusal")); });
+    expect(container!.querySelector('[role="alert"]')).toBeNull();
+    expect(container!.querySelector('[data-finding-class="resolved"] li')).toBe(row);
+    expect(container!.querySelector("button")?.disabled).toBe(false);
+    await pick(input, new File(["again"], name));
+    expect(container!.querySelector('[data-finding-class="resolved"]')).toBeNull();
+  });
   it("sends an optionally loaded directory and shows server refusals", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "wrong directory", kind: "devconfDirectoryMismatch" }), { status: 422 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -57,5 +99,7 @@ describe("DevconfFindings", () => {
     await click();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toHaveProperty("directoryB64");
     expect(container!.querySelector('[role="alert"]')?.textContent).toBe("wrong directory");
+    await pick("findings-directory", new File(["replacement"], "d.json"));
+    expect(container!.querySelector('[role="alert"]')).toBeNull();
   });
 });

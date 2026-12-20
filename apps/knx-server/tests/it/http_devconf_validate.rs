@@ -79,7 +79,65 @@ async fn keyed_document_with_directory_resolves() {
     assert_eq!(view["valid"], true);
     assert_eq!(view["summary"]["unresolved"], 0);
     assert_eq!(view["directory"]["id"], "example.demo-objects");
-    assert!(view["summary"]["resolved"].as_u64().unwrap() > 0);
+    assert_eq!(view["summary"]["resolved"], 4);
+    let rows: Vec<_> = view["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["class"] == "resolved")
+        .cloned()
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            json!({"class":"resolved", "path":"/bindings/0/object_key", "rule":null, "message":"demo.switch.cmd"}),
+            json!({"class":"resolved", "path":"/bindings/1/object_key", "rule":null, "message":"demo.switch.state"}),
+            json!({"class":"resolved", "path":"/bindings/2/object_key", "rule":null, "message":"demo.level"}),
+            json!({"class":"resolved", "path":"/bindings/3/object_key", "rule":null, "message":"demo.raw"}),
+        ]
+    );
+    assert_eq!(view["omitted"], 0);
+}
+
+#[tokio::test]
+async fn resolved_rows_are_bounded_without_displacing_diagnostics() {
+    let mut module: Value = serde_json::from_slice(MODULE).unwrap();
+    let table = &mut module["document"]["members"]["bindings"];
+    table["max_rows"] = json!(1001);
+    table["row"]["members"]["id"]["max"] = json!(1001);
+    module["max_document_bytes"] = json!(1024 * 1024);
+    let fixture: Value = serde_json::from_slice(KEYED).unwrap();
+    let mut bindings: Vec<_> = (0..1000)
+        .map(|id| {
+            let mut row = fixture["bindings"][0].clone();
+            row["id"] = json!(id);
+            row
+        })
+        .collect();
+    let mut warning = fixture["bindings"][3].clone();
+    warning["id"] = json!(1000);
+    bindings.push(warning);
+    let document = json!({"bindings": bindings});
+    let (status, view) = validate(
+        module.to_string().as_bytes(),
+        document.to_string().as_bytes(),
+        Some(DIRECTORY),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["valid"], true);
+    assert_eq!(
+        view["summary"],
+        json!({"invalid":0,"unresolved":0,"warnings":1,"resolved":1001})
+    );
+    assert_eq!(view["omitted"], 2);
+    let rows = view["findings"].as_array().unwrap();
+    assert_eq!(rows.len(), 1000);
+    assert_eq!(rows[0]["class"], "warning");
+    assert_eq!(rows[0]["path"], "/bindings/1000/object_key");
+    assert_eq!(rows[1]["class"], "resolved");
+    assert_eq!(rows[1]["path"], "/bindings/0/object_key");
+    assert_eq!(rows[999]["path"], "/bindings/998/object_key");
 }
 
 #[tokio::test]
@@ -165,17 +223,42 @@ async fn strict_admission_refuses_bad_requests() {
 }
 
 #[tokio::test]
-async fn oversize_members_and_bodies_are_refused() {
-    let big = vec![b' '; 1024 * 1024 + 1];
-    let (status, view) = validate(MODULE, &big, None).await;
-    assert_eq!(
-        (status, &view["kind"]),
-        (StatusCode::PAYLOAD_TOO_LARGE, &json!("devconfTooLarge"))
-    );
-    let huge = vec![b'a'; 4 * 1024 * 1024];
-    let body = json!({"moduleB64": b64(MODULE), "documentB64": String::from_utf8(huge).unwrap()});
-    assert_eq!(
-        post(body.to_string().into_bytes()).await.0,
-        StatusCode::PAYLOAD_TOO_LARGE
-    );
+async fn decoded_member_caps_are_inclusive_before_semantic_validation() {
+    let cases = [
+        ("moduleB64", 256 * 1024, MODULE),
+        ("documentB64", 1024 * 1024, KEYED),
+        ("directoryB64", 256 * 1024, DIRECTORY),
+    ];
+    for (member, cap, bytes) in cases {
+        let mut body = json!({"moduleB64": b64(MODULE), "documentB64": b64(KEYED), "directoryB64": b64(DIRECTORY)});
+        let mut padded = bytes.to_vec();
+        padded.resize(cap, b' ');
+        body[member] = json!(b64(&padded));
+        let (status, view) = post(body.to_string().into_bytes()).await;
+        assert_eq!(status, StatusCode::OK, "{member}: {view}");
+        // The module's smaller document limit is semantic, not a route admission limit.
+        assert_eq!(view["valid"], member != "documentB64", "{member}: {view}");
+        padded.push(b' ');
+        body[member] = json!(b64(&padded));
+        let (status, view) = post(body.to_string().into_bytes()).await;
+        assert_eq!(
+            (status, &view["kind"]),
+            (StatusCode::PAYLOAD_TOO_LARGE, &json!("devconfTooLarge")),
+            "{member}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn body_cap_is_inclusive_and_explicit_null_means_no_directory() {
+    let mut body =
+        json!({"moduleB64": b64(MODULE), "documentB64": b64(KEYED), "directoryB64": null})
+            .to_string()
+            .into_bytes();
+    body.resize(3 * 1024 * 1024, b' ');
+    let (status, view) = post(body.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["summary"]["unresolved"], 4);
+    body.push(b' ');
+    assert_eq!(post(body).await.0, StatusCode::PAYLOAD_TOO_LARGE);
 }

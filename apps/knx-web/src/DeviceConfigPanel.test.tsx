@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+/** Verifies stored-profile and draft ownership in the device configuration panel. */
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -65,6 +66,47 @@ function deferred() {
 const ORIGINAL = '{ "known" : 1,\n  "unknown_member": [true, null] }';
 
 describe("DeviceConfigPanel", () => {
+  it.each(["success", "error"])("isolates a late %s after the stored profile changes on the same device", async (settlement) => {
+    const late = deferred();
+    const replacement = ORIGINAL.replace("known", "knowm");
+    const result = (message: string) => json({ valid: true, moduleId: "m", moduleVersion: "1", requiresDirectory: false,
+      directory: null, summary: { invalid: 0, unresolved: 0, warnings: 0, resolved: 1 }, omitted: 0,
+      findings: [{ class: "resolved", path: "/key", rule: null, message }] });
+    let current = deviceView(1, 7, ORIGINAL);
+    let checked = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/devices/3")) return json(current);
+      if (url === "/api/devconf/validate") {
+        expect(JSON.parse(init!.body as string).documentB64).toBe(b64(checked === 0 ? ORIGINAL : replacement));
+        return checked++ === 0 ? late.promise : result("current binding");
+      }
+      throw new Error(`unexpected route: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const check = async () => {
+      const input = document.querySelector('[data-testid="findings-module"]')!;
+      Object.defineProperty(input, "files", { value: [new File(["{}"], "module.json")], configurable: true });
+      await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+      await act(async () => { button("deviceConfig.findings.check").click(); });
+      await flush();
+    };
+    await show(treeOf(1, 7));
+    await type('{"unsaved":true}');
+    await check();
+    expect(checked).toBe(1);
+    current = deviceView(1, 8, replacement, "e".repeat(64));
+    await show(treeOf(1, 8));
+    expect(button("deviceConfig.findings.check").disabled).toBe(true);
+    expect(fetchMock.mock.calls.find(([url]) => url === "/api/devconf/validate")?.[1]?.signal?.aborted).toBe(true);
+    expect(textarea().value).toBe('{"unsaved":true}');
+    await check();
+    expect(checked).toBe(2);
+    await act(async () => { late.resolve(settlement === "success" ? result("old binding") : json({ error: "old refusal" }, 422)); });
+    expect(document.querySelector('[data-finding-class="resolved"] li')?.textContent).toContain("current binding");
+    expect(body()).not.toContain("old binding");
+    expect(body()).not.toContain("old refusal");
+    expect(button("deviceConfig.findings.check").disabled).toBe(false);
+  });
   it("shows the stored document verbatim and previews it back as the exact stored bytes", async () => {
     const calls: string[] = [];
     const transport = vi.fn(async (url: string, init?: { body?: string }) => {

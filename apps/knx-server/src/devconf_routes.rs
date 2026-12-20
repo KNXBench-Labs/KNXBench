@@ -421,7 +421,7 @@ pub fn router(app: SharedState) -> Router<SharedState> {
         .merge(validate_router())
 }
 
-/// Largest request body of the stateless validate route: three base64url members at their caps.
+/// Largest request body of the stateless validate route: including base64url members and JSON overhead.
 const VALIDATE_BODY_LIMIT: usize = 3 * 1024 * 1024;
 
 fn validate_router() -> Router<SharedState> {
@@ -477,7 +477,7 @@ struct ValidateView {
     directory: Option<DirectoryIdentity>,
     summary: SummaryView,
     findings: Vec<FindingView>,
-    /// Findings counted in `summary` but not listed (beyond the engine's report cap).
+    /// Findings and resolved rows counted in `summary` but not listed.
     omitted: usize,
 }
 
@@ -509,7 +509,7 @@ fn decode_capped(
 
 /// Pure check of supplied bytes: no project, filesystem, bus or device is read or changed.
 fn validate_blocking(request: ValidateRequest) -> Result<ValidateView, ApiError> {
-    use knx_devconf::{Directory, Module, MAX_DOCUMENT_BYTES, MAX_MODULE_BYTES};
+    use knx_devconf::{Directory, Module, MAX_DOCUMENT_BYTES, MAX_FINDINGS, MAX_MODULE_BYTES};
     let module_bytes = decode_capped(
         "module",
         &request.module_b64,
@@ -561,12 +561,17 @@ fn validate_blocking(request: ValidateRequest) -> Result<ValidateView, ApiError>
             Some(_) => {}
         }
     }
-    let validation = module
-        .validate_with(&document, directory.as_ref())
+    let (validation, resolved) = module
+        .validate_with_resolved(&document, directory.as_ref())
         .map_err(|e| ApiError::refused("devconfEngine", e.to_string()))?;
     let summary = validation.summary();
+    let valid = validation.is_valid();
+    // Keep diagnostic slots before spending the report budget on successful lookups.
+    let listed_resolved = resolved
+        .len()
+        .min(MAX_FINDINGS.saturating_sub(validation.findings.len()));
     Ok(ValidateView {
-        valid: validation.is_valid(),
+        valid,
         module_id: module.id().to_owned(),
         module_version: module.version().to_owned(),
         requires_directory: module.requires_directory().is_some(),
@@ -581,16 +586,30 @@ fn validate_blocking(request: ValidateRequest) -> Result<ValidateView, ApiError>
             warnings: summary.warnings,
             resolved: summary.resolved,
         },
-        omitted: validation.omitted + validation.omitted_unresolved + validation.omitted_warnings,
+        omitted: validation.omitted
+            + validation.omitted_unresolved
+            + validation.omitted_warnings
+            + (summary.resolved - listed_resolved),
         findings: validation
             .findings
-            .iter()
+            .into_iter()
             .map(|f| FindingView {
                 class: f.kind.class(),
-                path: f.path.clone(),
-                rule: f.rule.clone(),
-                message: f.message.clone(),
+                path: f.path,
+                rule: f.rule,
+                message: f.message,
             })
+            .chain(
+                resolved
+                    .into_iter()
+                    .take(listed_resolved)
+                    .map(|row| FindingView {
+                        class: "resolved",
+                        path: row.path,
+                        rule: None,
+                        message: row.key,
+                    }),
+            )
             .collect(),
     })
 }

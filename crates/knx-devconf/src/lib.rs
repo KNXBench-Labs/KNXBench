@@ -72,6 +72,14 @@ pub struct Finding {
     pub message: String,
 }
 
+/// A successful directory lookup, separate from the validation diagnostics.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedReference {
+    /// JSON pointer into the document.
+    pub path: String,
+    pub key: String,
+}
+
 impl Finding {
     pub(crate) fn structure(path: &str, message: String) -> Self {
         Finding {
@@ -552,6 +560,7 @@ impl Module {
         document: &[u8],
         limit: u64,
         dir: Option<&Directory>,
+        resolved: Option<&mut Vec<ResolvedReference>>,
     ) -> Result<Checked, EngineError> {
         let json = match json::parse(document, self.max_document_bytes) {
             Ok(json) => json,
@@ -575,7 +584,7 @@ impl Module {
         };
         let (usable, reason) = self.usable_directory(dir);
         let mut validation = rules::run(&self.rules, &self.schema, &doc, limit, usable)?;
-        self.resolve_references(&doc, usable, &reason, &mut validation);
+        self.resolve_references(&doc, usable, &reason, &mut validation, resolved);
         Ok(Checked {
             doc: validation.is_valid().then_some(doc),
             validation,
@@ -616,6 +625,7 @@ impl Module {
         usable: Option<&Directory>,
         reason: &str,
         validation: &mut Validation,
+        mut resolved: Option<&mut Vec<ResolvedReference>>,
     ) {
         let mut visit = |path: String, val: &schema::Val, raw: Option<(String, &schema::Val)>| {
             let schema::Val::Str(key) = val else { return };
@@ -653,6 +663,14 @@ impl Module {
                 )),
                 Some(entry) => {
                     validation.resolved += 1;
+                    if let Some(rows) = resolved.as_deref_mut() {
+                        if rows.len() < MAX_FINDINGS {
+                            rows.push(ResolvedReference {
+                                path: path.clone(),
+                                key: key.to_owned(),
+                            });
+                        }
+                    }
                     if entry.dpt == "none" {
                         validation.push_note(Finding::note(
                             FindingKind::Warning,
@@ -709,7 +727,18 @@ impl Module {
         document: &[u8],
         dir: Option<&Directory>,
     ) -> Result<Validation, EngineError> {
-        Ok(self.check_full(document, STEP_LIMIT, dir)?.validation)
+        Ok(self.check_full(document, STEP_LIMIT, dir, None)?.validation)
+    }
+
+    /// Validate and collect up to `MAX_FINDINGS` resolved references in schema/document order.
+    pub fn validate_with_resolved(
+        &self,
+        document: &[u8],
+        dir: Option<&Directory>,
+    ) -> Result<(Validation, Vec<ResolvedReference>), EngineError> {
+        let mut rows = Vec::new();
+        let checked = self.check_full(document, STEP_LIMIT, dir, Some(&mut rows))?;
+        Ok((checked.validation, rows))
     }
 
     /// Produces the bytes of export `export_id` for a valid document without a directory.
@@ -730,7 +759,7 @@ impl Module {
             .find(|e| e.id == export_id)
             .ok_or_else(|| ExportError::UnknownExport(export_id.to_owned()))?;
         let checked = self
-            .check_full(document, STEP_LIMIT, dir)
+            .check_full(document, STEP_LIMIT, dir, None)
             .map_err(ExportError::Engine)?;
         let Some(doc) = checked.doc else {
             return Err(ExportError::Invalid(checked.validation));
@@ -781,12 +810,12 @@ mod tests {
         let rows: Vec<_> = (0..100).map(|_| serde_json::json!({ "v": 0 })).collect();
         let doc = serde_json::to_vec(&serde_json::json!({ "t": rows })).unwrap();
         assert_eq!(
-            module.check_full(&doc, 10_000, None).err(),
+            module.check_full(&doc, 10_000, None, None).err(),
             Some(EngineError::Budget)
         );
         assert!(
             module
-                .check_full(&doc, 10_000_000, None)
+                .check_full(&doc, 10_000_000, None, None)
                 .unwrap()
                 .doc
                 .is_some(),

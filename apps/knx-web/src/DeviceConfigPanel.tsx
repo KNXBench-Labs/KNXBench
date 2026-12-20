@@ -112,6 +112,7 @@ function DeviceConfigEditor({ deviceId, context, onApplied }: { deviceId: number
   const client = useMemo(() => createDevconfClient(), []);
   const [baseline, setBaseline] = useState<Baseline | null>(null);
   const [incoming, setIncoming] = useState<Baseline | null>(null);
+  const [storedRevision, setStoredRevision] = useState<SnapshotContext["snapshotRevision"] | null>(null);
   const [draft, setDraft] = useState<Draft>({ raw: "", moduleId: "", moduleVersion: "", moduleSha256: "" });
   const [outdated, setOutdated] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -146,6 +147,7 @@ function DeviceConfigEditor({ deviceId, context, onApplied }: { deviceId: number
       setOutdated(false);
       setLoadError(null);
       const next = baselineFrom(view);
+      setStoredRevision(requested.snapshotRevision);
       const { baseline: base, draft: current } = latest.current;
       if (!base || !isDirty(base, current)) {
         setBaseline(next); setDraft(draftOf(next)); setIncoming(null); setDraftError(null);
@@ -223,6 +225,8 @@ function DeviceConfigEditor({ deviceId, context, onApplied }: { deviceId: number
   if (!baseline) return <p role="status">{t("deviceConfig.loading")}</p>;
 
   const dirty = isDirty(baseline, draft);
+  // Findings belong to the confirmed stored profile, not to the draft or its older base.
+  const stored = incoming ?? baseline;
   return (
     <div className="device-config-panel">
       <h3>{t("deviceConfig.heading")}</h3>
@@ -277,7 +281,9 @@ function DeviceConfigEditor({ deviceId, context, onApplied }: { deviceId: number
         )}
         {dirty && <span className="device-config-dirty">{t("deviceConfig.unsaved")}</span>}
       </div>
-      <DevconfFindings document={baseline.exists && !baseline.undecodable ? decodeB64(baseline.b64) : null} />
+      {storedRevision === snapshotRevision && stored.exists && !stored.undecodable && (
+        <DevconfFindings key={`${storedRevision}:${stored.identity}`} document={decodeB64(stored.b64)} />
+      )}
       {pending && (
         <div className="device-config-confirm" role="group" aria-label={t("deviceConfig.confirmLabel")}>
           <p>{pending.noOp ? t("deviceConfig.noChange") : t("deviceConfig.confirmText")}</p>

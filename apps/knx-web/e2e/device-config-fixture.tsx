@@ -21,7 +21,7 @@ function App() {
     return () => window.removeEventListener("device-config-external-change", reload);
   }, []);
   // The real parent re-reads the project after an apply; so does this stand-in.
-  return <DeviceConfigPanel deviceId={3} tree={tree} onApplied={async () => { setTree(await api.currentProject()); }} />;
+  return <DeviceConfigPanel deviceId={3} tree={tree} comObjects={[]} onApplied={async () => { setTree(await api.currentProject()); }} />;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

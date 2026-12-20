@@ -3,7 +3,7 @@
 Status: slices 1 (format, engine, CLI, fixtures, tests) and 2 (stateless `POST /api/devconf/validate`,
 read-only findings display in the device config panel, offline) and the read-only linked group
 address display for resolved keys implemented; the differential test against the firmware validator
-is open. Package not closed.
+ran for the controls module (raw object numbers; key resolution not covered). Package not closed.
 Contract: [object directory](../contracts/object-directory.md)
 Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Accepted 2026-12-19; implementation needs an explicit Go)
 Parent: [WP-42](../open-work/WP-42-device-configuration-modules.md)
@@ -34,9 +34,9 @@ Owner go-ahead (“Go und merken”), following independent review, covers the p
 stateless validation of supplied bytes and read-only findings for the stored device profile against
 a supplied module and optional directory. This includes server/web tests and contract updates.
 On 20 December 2026 the owner additionally authorised the read-only group-address display and the
-firmware differential test. The display is implemented; the differential test is not yet done.
+firmware differential test. The display is implemented; the differential test ran offline (27556 cases, 0 disagreements).
 It does not authorize project mutation by validation, bus, hardware, USB,
-flash, release or deployment. The firmware differential test and broader package closure remain open.
+flash, release or deployment. Broader package closure remains open.
 
 ## Allowed files for the format and engine slice
 
@@ -50,7 +50,7 @@ flash, release or deployment. The firmware differential test and broader package
 
 - Golden vectors and negative cases from the ADR test plan pass.
 - Keyed and raw-number bindings export identical bytes.
-- Differential test against the firmware validator agrees on all vectors (**open**: needs the private firmware validator).
+- Differential test against the firmware validator agrees on all vectors (**done for the controls module**: `test_devconf_parity.py` in the private firmware repository, 27556 cases, 2780 accepted with identical bytes, 24776 refused by both, 0 problems, seed 20261115; keyed rows are not covered because the firmware side has no directory).
 - `python3 tools/run_package_gate.py --base origin/main` passes.
 - `python3 tools/check_local_info.py` passes.
 

@@ -1,7 +1,8 @@
 # Object directory
 
 Status: WP-42.5 slices 1 (format, engine, CLI) and 2 (stateless validate route, read-only findings
-display). The differential test against a firmware validator is open.
+display). A differential test of the controls module against the firmware validator ran offline
+(20 December 2026); key resolution against a directory is not covered by it.
 Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md).
 
 An **object directory** is an open, versioned, declarative list of the communication objects a
@@ -126,7 +127,9 @@ and findings with `kind` and `class`.
 
 - Key reuse (a retired key reused for another meaning across directory versions) cannot be checked
   from one directory file and is not tested offline.
-- No differential test against a firmware validator yet (open acceptance item of WP-42.5).
+- The differential test against the firmware validator covers the controls module with raw
+  object numbers (27556 cases, 0 disagreements). The firmware side has no directory or
+  `object_key`, so key resolution is not differentially tested.
 - No directory storage in profiles; the findings view works on files loaded for one check only.
 - No linked group addresses for raw `object` numbers; only resolved `object_key` rows show them.
 

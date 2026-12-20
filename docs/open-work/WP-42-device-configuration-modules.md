@@ -70,7 +70,7 @@ against the firmware's own validator are maintained with that firmware.
   contract, [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Accepted),
   [package brief](../packages/WP42-5-open-object-directory.md) (slice 1 implemented: format, engine,
   CLI, [contract](../contracts/object-directory.md); slice 2: stateless validate route and read-only findings display; linked group-address display for resolved keys
-  delivered 20 December 2026; the differential test against the firmware validator open).
+  delivered 20 December 2026; the differential test against the firmware validator done for the controls module, key resolution not covered).
 
 ## Follow-up WP-48.4 (F04–F06)
 

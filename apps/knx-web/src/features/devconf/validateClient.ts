@@ -1,6 +1,6 @@
 /** Stateless device-config validation client: strict admission of the findings response. */
 export type FindingClass = "invalid" | "unresolved" | "warning" | "resolved";
-export type DevconfFinding = Readonly<{ class: FindingClass; path: string; rule: string | null; message: string }>;
+export type DevconfFinding = Readonly<{ class: FindingClass; path: string; rule: string | null; message: string; index: number | null }>;
 export type DevconfSummary = Readonly<{ invalid: number; unresolved: number; warnings: number; resolved: number }>;
 export type DevconfValidation = Readonly<{
   valid: boolean;
@@ -45,7 +45,7 @@ function admit(value: unknown): DevconfValidation {
   if (d !== null && (!record(d) || !keys(d, ["id", "version", "sha256"]) || !str(d.id, 128) || !str(d.version, 64) || !str(d.sha256, 64))) throw bad();
   if (!Array.isArray(value.findings) || value.findings.length > MAX_FINDINGS) throw bad();
   for (const f of value.findings) {
-    if (!record(f) || !keys(f, ["class", "path", "rule", "message"]) || !FINDING_CLASSES.includes(f.class as FindingClass) || !str(f.path, 2048) || !(f.rule === null || str(f.rule, 256)) || !str(f.message, 4096)) throw bad();
+    if (!record(f) || !keys(f, ["class", "path", "rule", "message", "index"]) || !(f.index === null || (typeof f.index === "number" && Number.isSafeInteger(f.index))) || (f.class !== "resolved" && f.index !== null) || !FINDING_CLASSES.includes(f.class as FindingClass) || !str(f.path, 2048) || !(f.rule === null || str(f.rule, 256)) || !str(f.message, 4096)) throw bad();
   }
   return value as unknown as DevconfValidation;
 }

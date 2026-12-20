@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import DevconfFindings from "./DevconfFindings";
+import type { ComObjectNode } from "./bindings/ComObjectNode";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("./i18n", () => ({ useTranslate: () => (key: string, params?: Record<string, string>) => params ? Object.entries(params).reduce((a, [k, v]) => a.replaceAll(`{${k}}`, v), key) : key }));
@@ -13,13 +14,13 @@ let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); container?.remove(); root = null; container = null; vi.unstubAllGlobals(); });
 
 const view = { valid: true, moduleId: "m", moduleVersion: "1", requiresDirectory: true, directory: null, summary: { invalid: 0, unresolved: 2, warnings: 1, resolved: 0 }, omitted: 0,
-  findings: [{ class: "unresolved", path: "/a", rule: null, message: "key a unresolved" }, { class: "unresolved", path: "/b", rule: null, message: "key b unresolved" }, { class: "warning", path: "/c", rule: null, message: "deprecated c" }] };
+  findings: [{ class: "unresolved", path: "/a", rule: null, message: "key a unresolved", index: null }, { class: "unresolved", path: "/b", rule: null, message: "key b unresolved", index: null }, { class: "warning", path: "/c", rule: null, message: "deprecated c", index: null }] };
 
-async function show(document: Uint8Array | null) {
+async function show(document: Uint8Array | null, comObjects: ComObjectNode[] = []) {
   container = window.document.createElement("div");
   window.document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => { root!.render(<DevconfFindings document={document} />); });
+  await act(async () => { root!.render(<DevconfFindings document={document} comObjects={comObjects} />); });
 }
 async function pick(testId: string, file: File) {
   const input = container!.querySelector(`[data-testid="${testId}"]`) as HTMLInputElement;
@@ -61,7 +62,7 @@ describe("DevconfFindings", () => {
     vi.stubGlobal("fetch", fetchMock);
     const resolved = { ...view, directory: { id: "d", version: "1", sha256: "a".repeat(64) },
       summary: { invalid: 0, unresolved: 0, warnings: 0, resolved: 1 },
-      findings: [{ class: "resolved", path: "/bindings/0/object_key", rule: null, message: "switch.cmd" }] };
+      findings: [{ class: "resolved", path: "/bindings/0/object_key", rule: null, message: "switch.cmd", index: null }] };
     await show(new TextEncoder().encode("{}"));
     await pick("findings-module", new File(["old"], "m.json"));
     await pick("findings-directory", new File(["old"], "d.json"));
@@ -101,5 +102,23 @@ describe("DevconfFindings", () => {
     expect(container!.querySelector('[role="alert"]')?.textContent).toBe("wrong directory");
     await pick("findings-directory", new File(["replacement"], "d.json"));
     expect(container!.querySelector('[role="alert"]')).toBeNull();
+  });
+  it("shows linked group addresses next to a resolved key and ignores a non-resolved index", async () => {
+    const resolved = { ...view, directory: { id: "d", version: "1", sha256: "a".repeat(64) },
+      summary: { invalid: 0, unresolved: 0, warnings: 0, resolved: 1 },
+      findings: [{ class: "resolved", path: "/bindings/0/object_key", rule: null, message: "switch.cmd", index: 60 }] };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(resolved))));
+    await show(new TextEncoder().encode("{}"), [{ id: 1, number: 60, name: null, links: [{ ga_id: 4, address: "2/3/4", name: "Light", direction: "send" }] } as unknown as ComObjectNode]);
+    await pick("findings-module", new File(["m"], "m.json"));
+    await click();
+    expect(container!.querySelector('[data-finding-class="resolved"] li')?.textContent).toContain("2/3/4");
+  });
+  it("rejects a response whose non-resolved row carries an index", async () => {
+    const bad = { ...view, findings: [{ ...view.findings[0], index: 5 }] };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(bad))));
+    await show(new TextEncoder().encode("{}"));
+    await pick("findings-module", new File(["m"], "m.json"));
+    await click();
+    expect(container!.querySelector('[role="alert"]')).not.toBeNull();
   });
 });

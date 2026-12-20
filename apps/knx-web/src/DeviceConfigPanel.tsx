@@ -1,6 +1,7 @@
 /** Device configuration profile panel: loads and edits one device's stored raw JSON document. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
+import type { ComObjectNode } from "./bindings/ComObjectNode";
 import DevconfFindings from "./DevconfFindings";
 import { useTranslate } from "./i18n";
 import type { ProjectTree } from "./bindings/ProjectTree";
@@ -11,6 +12,8 @@ import { createDevconfClient, type DevconfAction, type DevconfDeviceView, type D
 export interface DeviceConfigPanelProps {
   deviceId: number;
   tree: ProjectTree;
+  /** The device's communication objects as the project holds them; read-only, for linked group addresses. */
+  comObjects?: readonly ComObjectNode[];
   onApplied: (tree: ProjectTree) => void | Promise<void>;
 }
 
@@ -100,14 +103,14 @@ const sameContext = (a: SnapshotContext, b: SnapshotContext) =>
  * preview request is in flight bumps `draftVersion`, and the late answer is dropped and
  * its token cancelled, so Apply can never write text the user no longer sees.
  */
-export default function DeviceConfigPanel({ deviceId, tree, onApplied }: DeviceConfigPanelProps) {
+export default function DeviceConfigPanel({ deviceId, tree, comObjects = [], onApplied }: DeviceConfigPanelProps) {
   const t = useTranslate();
   const context = snapshotContextFromTree(tree);
   if (!context) return <p role="status">{t("deviceConfig.unavailable")}</p>;
-  return <DeviceConfigEditor key={`${context.serverIncarnation}:${context.projectIncarnation}:${deviceId}`} deviceId={deviceId} context={context} onApplied={onApplied} />;
+  return <DeviceConfigEditor key={`${context.serverIncarnation}:${context.projectIncarnation}:${deviceId}`} deviceId={deviceId} context={context} comObjects={comObjects} onApplied={onApplied} />;
 }
 
-function DeviceConfigEditor({ deviceId, context, onApplied }: { deviceId: number; context: SnapshotContext; onApplied: DeviceConfigPanelProps["onApplied"] }) {
+function DeviceConfigEditor({ deviceId, context, comObjects, onApplied }: { deviceId: number; context: SnapshotContext; comObjects: readonly ComObjectNode[]; onApplied: DeviceConfigPanelProps["onApplied"] }) {
   const t = useTranslate();
   const client = useMemo(() => createDevconfClient(), []);
   const [baseline, setBaseline] = useState<Baseline | null>(null);
@@ -282,7 +285,7 @@ function DeviceConfigEditor({ deviceId, context, onApplied }: { deviceId: number
         {dirty && <span className="device-config-dirty">{t("deviceConfig.unsaved")}</span>}
       </div>
       {storedRevision === snapshotRevision && stored.exists && !stored.undecodable && (
-        <DevconfFindings key={`${storedRevision}:${stored.identity}`} document={decodeB64(stored.b64)} />
+        <DevconfFindings key={`${storedRevision}:${stored.identity}`} document={decodeB64(stored.b64)} comObjects={comObjects} />
       )}
       {pending && (
         <div className="device-config-confirm" role="group" aria-label={t("deviceConfig.confirmLabel")}>

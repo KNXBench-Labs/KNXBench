@@ -1,8 +1,9 @@
 # WP-42.5: Open object-directory module and mapping contract
 
 Status: slices 1 (format, engine, CLI, fixtures, tests) and 2 (stateless `POST /api/devconf/validate`,
-read-only findings display in the device config panel, offline) implemented; group-address display and
-the differential test against the firmware validator are open. Package not closed.
+read-only findings display in the device config panel, offline) and the read-only linked group
+address display for resolved keys implemented; the differential test against the firmware validator
+is open. Package not closed.
 Contract: [object directory](../contracts/object-directory.md)
 Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md) (Accepted 2026-12-19; implementation needs an explicit Go)
 Parent: [WP-42](../open-work/WP-42-device-configuration-modules.md)
@@ -32,7 +33,9 @@ backward compatible with explicit object numbers.
 Owner go-ahead (“Go und merken”), following independent review, covers the partial offline slice 2:
 stateless validation of supplied bytes and read-only findings for the stored device profile against
 a supplied module and optional directory. This includes server/web tests and contract updates.
-It does not authorize project mutation by validation, group-address display, bus, hardware, USB,
+On 20 December 2026 the owner additionally authorised the read-only group-address display and the
+firmware differential test. The display is implemented; the differential test is not yet done.
+It does not authorize project mutation by validation, bus, hardware, USB,
 flash, release or deployment. The firmware differential test and broader package closure remain open.
 
 ## Allowed files for the format and engine slice

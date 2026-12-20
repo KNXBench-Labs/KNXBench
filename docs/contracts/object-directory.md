@@ -127,8 +127,8 @@ and findings with `kind` and `class`.
 - Key reuse (a retired key reused for another meaning across directory versions) cannot be checked
   from one directory file and is not tested offline.
 - No differential test against a firmware validator yet (open acceptance item of WP-42.5).
-- No group-address display next to keys and no directory storage in profiles; the findings view
-  works on files loaded for one check only.
+- No directory storage in profiles; the findings view works on files loaded for one check only.
+- No linked group addresses for raw `object` numbers; only resolved `object_key` rows show them.
 
 ## Stateless validate route (slice 2)
 
@@ -140,9 +140,18 @@ Unusable module, document encoding or directory: 422 `devconfModuleInvalid`,
 `devconfDocumentInvalid`, `devconfDirectoryInvalid`; a directory for a module without
 `requires_directory` or with another id: 422 `devconfDirectoryMismatch`. Document findings are a
 200 answer: `valid`, `summary` (`invalid`, `unresolved`, `warnings`, `resolved`), `findings`
-(`class`, `path`, `rule`, `message`) and `omitted`. Up to 1000 rows are listed: diagnostics first,
+(`class`, `path`, `rule`, `message`, `index`) and `omitted`. Up to 1000 rows are listed: diagnostics first,
 then resolved lookups in schema/document order (`path` is the binding path, `message` is the key,
-`rule` is null). Totals include unlisted rows. Without a directory, otherwise admissible key
+`rule` is null, `index` is the directory entry's object number; every non-resolved row has
+`index` null). Totals include unlisted rows. Without a directory, otherwise admissible key
 references are `unresolved`, not structural errors; separate document and rule errors still apply
 (ADR-0195 (e)). The route reads no project, file, bus or device and stores nothing.
 The panel shows the same findings read-only and never rewrites the stored document.
+
+**Linked group addresses (ADR-0195 (d)).** Next to each resolved row the panel joins `index` to
+the communication objects of the open device (`number == index`, already in the loaded project)
+and lists the linked group addresses (address, name, direction), at most 20 per object with an
+omitted count. The route itself knows no project. A device with no object of that number, an
+object without links, and a number held by several objects are each stated visibly (duplicates
+are all listed). Unresolved rows and a missing directory show no addresses. Display only: no
+command, no document rewrite, and profiles still store no group addresses.

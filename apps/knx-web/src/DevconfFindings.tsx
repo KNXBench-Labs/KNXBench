@@ -1,6 +1,8 @@
 /** Read-only findings view: checks the stored document against a module and optional directory. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslate } from "./i18n";
+import type { ComObjectNode } from "./bindings/ComObjectNode";
+import { LinkedGroupAddresses } from "./DevconfLinkedGas";
 import { FINDING_CLASSES, MAX_DIRECTORY_BYTES, MAX_MODULE_BYTES, validateDevconf, type DevconfValidation, type FindingClass } from "./features/devconf/validateClient";
 
 const COUNT_KEY: Record<FindingClass, "invalid" | "unresolved" | "warnings" | "resolved"> = { invalid: "invalid", unresolved: "unresolved", warning: "warnings", resolved: "resolved" };
@@ -11,7 +13,7 @@ async function readFile(file: File, limit: number): Promise<Uint8Array | null> {
 }
 
 /** The parent keys this view by the stored document's identity and revision. */
-export default function DevconfFindings({ document }: { document: Uint8Array | null }) {
+export default function DevconfFindings({ document, comObjects }: { document: Uint8Array | null; comObjects: readonly ComObjectNode[] }) {
   const t = useTranslate();
   const [moduleFile, setModuleFile] = useState<File | null>(null);
   const [directoryFile, setDirectoryFile] = useState<File | null>(null);
@@ -74,7 +76,7 @@ export default function DevconfFindings({ document }: { document: Uint8Array | n
             return items.length === 0 ? null : (
               <div key={c} data-finding-class={c}>
                 <h5>{t(`deviceConfig.findings.class.${c}`)}</h5>
-                <ul>{items.map((f, i) => <li key={i}><code>{f.path || "/"}</code> {f.message}</li>)}</ul>
+                <ul>{items.map((f, i) => <li key={i}><code>{f.path || "/"}</code> {f.message}{f.class === "resolved" && <LinkedGroupAddresses index={f.index} comObjects={comObjects} />}</li>)}</ul>
               </div>
             );
           })}

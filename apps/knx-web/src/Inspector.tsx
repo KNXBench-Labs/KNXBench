@@ -1152,7 +1152,7 @@ export function DeviceWorkspace(props: {
         onApplied={onApplied} onDirtyChange={props.onInstructionDraftChange} />}
     </div>
     <div role="tabpanel" id={`device-panel-${detail.id}-${tabs.length - 1}`} aria-labelledby={`device-tab-${detail.id}-${tabs.length - 1}`} hidden={tab !== tabs.length - 1} tabIndex={0}>
-      {tab === tabs.length - 1 && <DeviceConfigPanel deviceId={detail.id} tree={tree} onApplied={onApplied} />}
+      {tab === tabs.length - 1 && <DeviceConfigPanel deviceId={detail.id} tree={tree} comObjects={detail.com_objects} onApplied={onApplied} />}
     </div>
   </section>;
 }

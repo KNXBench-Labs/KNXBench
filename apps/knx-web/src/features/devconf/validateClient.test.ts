@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DevconfValidateError, encodeBytes, validateDevconf } from "./validateClient";
 
-const view = { valid: true, moduleId: "m", moduleVersion: "1", requiresDirectory: true, directory: null, summary: { invalid: 0, unresolved: 1, warnings: 0, resolved: 0 }, findings: [{ class: "unresolved", path: "/a", rule: null, message: "x" }], omitted: 0 };
+const view = { valid: true, moduleId: "m", moduleVersion: "1", requiresDirectory: true, directory: null, summary: { invalid: 0, unresolved: 1, warnings: 0, resolved: 0 }, findings: [{ class: "unresolved", path: "/a", rule: null, message: "x", index: null }], omitted: 0 };
 const reply = (body: unknown, status = 200) => vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 const bytes = (s: string) => new TextEncoder().encode(s);
 

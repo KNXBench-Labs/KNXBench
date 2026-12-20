@@ -71,7 +71,7 @@ describe("DeviceConfigPanel", () => {
     const replacement = ORIGINAL.replace("known", "knowm");
     const result = (message: string) => json({ valid: true, moduleId: "m", moduleVersion: "1", requiresDirectory: false,
       directory: null, summary: { invalid: 0, unresolved: 0, warnings: 0, resolved: 1 }, omitted: 0,
-      findings: [{ class: "resolved", path: "/key", rule: null, message }] });
+      findings: [{ class: "resolved", path: "/key", rule: null, message, index: null }] });
     let current = deviceView(1, 7, ORIGINAL);
     let checked = 0;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {

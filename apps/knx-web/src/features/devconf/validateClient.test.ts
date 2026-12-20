@@ -34,4 +34,11 @@ describe("validateDevconf", () => {
       await expect(validateDevconf({ module: bytes("{}"), document: bytes("{}") }, reply(broken))).rejects.toBeInstanceOf(DevconfValidateError);
     }
   });
+  it("rejects a resolved row with a non-integer, string, unsafe or missing index", async () => {
+    const resolved = { class: "resolved", path: "/a", rule: null, message: "x", index: 60 };
+    const { index: _omit, ...withoutIndex } = resolved;
+    for (const broken of [{ ...resolved, index: 1.5 }, { ...resolved, index: "60" }, { ...resolved, index: Number.MAX_SAFE_INTEGER + 1 }, withoutIndex]) {
+      await expect(validateDevconf({ module: bytes("{}"), document: bytes("{}") }, reply({ ...view, findings: [broken] }))).rejects.toBeInstanceOf(DevconfValidateError);
+    }
+  });
 });

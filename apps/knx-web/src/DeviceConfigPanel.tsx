@@ -13,7 +13,7 @@ export interface DeviceConfigPanelProps {
   deviceId: number;
   tree: ProjectTree;
   /** The device's communication objects as the project holds them; read-only, for linked group addresses. */
-  comObjects?: readonly ComObjectNode[];
+  comObjects: readonly ComObjectNode[];
   onApplied: (tree: ProjectTree) => void | Promise<void>;
 }
 
@@ -103,7 +103,7 @@ const sameContext = (a: SnapshotContext, b: SnapshotContext) =>
  * preview request is in flight bumps `draftVersion`, and the late answer is dropped and
  * its token cancelled, so Apply can never write text the user no longer sees.
  */
-export default function DeviceConfigPanel({ deviceId, tree, comObjects = [], onApplied }: DeviceConfigPanelProps) {
+export default function DeviceConfigPanel({ deviceId, tree, comObjects, onApplied }: DeviceConfigPanelProps) {
   const t = useTranslate();
   const context = snapshotContextFromTree(tree);
   if (!context) return <p role="status">{t("deviceConfig.unavailable")}</p>;

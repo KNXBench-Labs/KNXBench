@@ -25,7 +25,7 @@ async function show(tree: ProjectTree, deviceId = 3, onApplied: (tree: ProjectTr
     document.body.appendChild(container);
     root = createRoot(container);
   }
-  await act(async () => { root!.render(<DeviceConfigPanel deviceId={deviceId} tree={tree} onApplied={onApplied} />); });
+  await act(async () => { root!.render(<DeviceConfigPanel deviceId={deviceId} tree={tree} comObjects={[]} onApplied={onApplied} />); });
 }
 async function flush() { for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); }
 const body = () => document.body.textContent ?? "";

@@ -19,7 +19,7 @@ export function LinkedGroupAddresses({ index, comObjects }: { index: number | nu
         {": "}
         {o.links.length === 0 ? t("deviceConfig.ga.noLinks") : (
           <>
-            {shown.map((l, i) => <span key={`${l.ga_id}-${l.direction}`}>{i > 0 && ", "}<code>{l.address ?? `#${l.ga_id}`}</code>{l.name ? ` ${l.name}` : ""} ({l.direction})</span>)}
+            {shown.map((l, i) => <span key={`${i}-${l.ga_id}-${l.direction}`}>{i > 0 && ", "}<code>{l.address ?? `#${l.ga_id}`}</code>{l.name ? ` ${l.name}` : ""} ({l.direction})</span>)}
             {o.links.length > shown.length && <> {t("deviceConfig.ga.omitted", { count: String(o.links.length - shown.length) })}</>}
           </>
         )}

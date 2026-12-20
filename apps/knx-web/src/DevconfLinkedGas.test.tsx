@@ -44,6 +44,11 @@ describe("LinkedGroupAddresses", () => {
     const spans = container!.querySelectorAll("[data-ga-state='linked']");
     expect(spans.length).toBe(2);
     expect(spans[0].textContent).toContain("deviceConfig.ga.duplicate|1,2");
+    expect(spans[0].textContent).toContain("1/1/1");
+    expect(spans[0].textContent).not.toContain("GA 2");
+    expect(spans[1].textContent).toContain("deviceConfig.ga.duplicate|2,2");
+    expect(spans[1].textContent).toContain("GA 2");
+    expect(spans[1].textContent).not.toContain("1/1/1");
   });
   it("caps a long list and counts the omitted addresses", async () => {
     const many = Array.from({ length: MAX_LISTED_GAS + 5 }, (_, i) => link(i + 1));

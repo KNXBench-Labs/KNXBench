@@ -1,7 +1,7 @@
 # Object directory
 
 Status: WP-42.5 slices 1 (format, engine, CLI) and 2 (stateless validate route, read-only findings
-display). The differential test against a firmware validator and group-address display are open.
+display). The differential test against a firmware validator is open.
 Decision: [ADR-0195](../adr/0195-open-object-directory-mapping-contract.md).
 
 An **object directory** is an open, versioned, declarative list of the communication objects a

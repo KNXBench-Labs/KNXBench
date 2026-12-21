@@ -1449,6 +1449,8 @@ pub struct ModuleScope {
 /// declared `@Name` and the `@Value` one `Module` bound to it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BoundArgument {
+    /// `Argument/@Id`, the target of `Memory/@BaseOffset` (an IDREF).
+    pub id: String,
     pub name: String,
     pub value: String,
 }
@@ -1459,6 +1461,15 @@ impl ModuleScope {
     /// `ModuleDef`'s own argument (**[D]**, §1.1.3.9), the corpus has no
     /// nested `Module` at all to show otherwise (**[V]**), and inventing
     /// outer-scope inheritance would be inventing semantics.
+    /// Looked up by `Argument/@Id`, as `Memory/@BaseOffset` refers to it.
+    pub fn argument_by_id(&self, id: &str) -> Option<&str> {
+        self.arguments
+            .iter()
+            .find(|a| a.id == id)
+            .map(|a| a.value.as_str())
+    }
+
+    /// The value bound to the argument named `name` in this scope.
     pub fn argument(&self, name: &str) -> Option<&str> {
         self.arguments
             .iter()
@@ -2704,6 +2715,7 @@ fn bind_arguments(
                             return None;
                         }
                         Some(BoundArgument {
+                            id: decl.id.clone(),
                             name: name.to_string(),
                             value: value.to_string(),
                         })

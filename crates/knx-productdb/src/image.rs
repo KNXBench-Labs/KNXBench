@@ -866,15 +866,16 @@ fn build_image_selected(
                         "{parameter}: a module Memory (BaseOffset) outside any module scope"
                     ),
                 })?;
-                let raw =
-                    scope
-                        .argument(base_offset_arg)
-                        .ok_or_else(|| ImageError::Unsupported {
-                            what: format!(
+                // `BaseOffset` is an IDREF; the name match keeps older fixtures.
+                let raw = scope
+                    .argument_by_id(base_offset_arg)
+                    .or_else(|| scope.argument(base_offset_arg))
+                    .ok_or_else(|| ImageError::Unsupported {
+                        what: format!(
                             "{parameter}: BaseOffset argument {base_offset_arg:?} of {:?} unbound",
                             scope.module_id
                         ),
-                        })?;
+                    })?;
                 let base_value: u64 = raw.parse().map_err(|_| ImageError::Unsupported {
                     what: format!(
                         "{parameter}: BaseOffset argument {base_offset_arg:?} is not numeric ({raw:?})"

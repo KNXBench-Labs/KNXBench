@@ -323,6 +323,7 @@ mod tests {
             arguments: arguments
                 .iter()
                 .map(|(name, value)| super::super::BoundArgument {
+                    id: format!("MD-1_{name}"),
                     name: name.to_string(),
                     value: value.to_string(),
                 })

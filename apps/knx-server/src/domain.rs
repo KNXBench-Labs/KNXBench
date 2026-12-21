@@ -8409,6 +8409,7 @@ mod tests {
                     module_id: Some("DUPLICATE".into()),
                     module_def_id: format!("MD-{index}"),
                     arguments: vec![BoundArgument {
+                        id: format!("MD-{index}_A-1"),
                         name: "Caption".into(),
                         value: "synthetic-core-only-value".into(),
                     }],

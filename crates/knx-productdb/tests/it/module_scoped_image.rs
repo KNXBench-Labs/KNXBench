@@ -963,3 +963,12 @@ fn d36_three_distinct_value_sources_scoped_beats_unscoped_beats_default() {
         "sibling scoped 2 at octet 12 only; octet 6 stays at the default 1"
     );
 }
+
+/// Real products name the argument by its `Id` (`Memory/@BaseOffset` is an IDREF).
+#[test]
+fn base_offset_resolves_by_argument_id() {
+    let xml = PROGRAM.replace(r#"BaseOffset="Base""#, r#"BaseOffset="MD_A-1""#);
+    let (_dir, conn, request) = fixture(&xml);
+    let image = build(&conn, &request).unwrap();
+    assert_eq!(image.segment("S").unwrap().octets[6], 1);
+}

@@ -11,6 +11,7 @@ fn scope(value: &str) -> ModuleScope {
         module_id: None,
         module_def_id: "public".into(),
         arguments: vec![BoundArgument {
+            id: "public_A-1".into(),
             name: "name".into(),
             value: value.into(),
         }],

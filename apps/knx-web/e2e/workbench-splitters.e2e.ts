@@ -56,7 +56,20 @@ async function openProject(page: Page, stored?: Record<string, unknown>) {
 
 const height = async (block: Locator) => (await block.boundingBox())!.height;
 
+/**
+ * Dismisses transient activity notices through their real UI. At a 1.5
+ * application scale a stack of project-created and seasonal notices covers the
+ * Properties resizer, so a pointer drag meant for the separator lands on a
+ * toast instead (and the drag never starts).
+ */
+async function dismissNotifications(page: Page) {
+  const dismiss = page.locator(".toast:not(.toast--leaving) .toast-dismiss");
+  for (let round = 0; round < 20 && await dismiss.count() > 0; round++) await dismiss.first().click();
+  await expect(page.locator(".toast")).toHaveCount(0);
+}
+
 async function drag(page: Page, separator: Locator, dy: number) {
+  await dismissNotifications(page);
   const box = (await separator.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -106,6 +119,7 @@ test("with both blocks dragged to their maximum, the explorer keeps a visible mi
 });
 
 async function dragX(page: Page, separator: Locator, dx: number) {
+  await dismissNotifications(page);
   const box = (await separator.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;

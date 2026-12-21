@@ -110,13 +110,12 @@ fn every_required_relative_field_must_be_explicit_and_well_formed() {
 }
 
 #[test]
-fn data_mask_invalid_base64_and_decoded_length_mismatches_refuse() {
+fn data_mask_invalid_base64_and_oversized_blobs_refuse() {
     for child in [
         "<Data>?</Data>",
         "<Mask>?</Mask>",
-        "<Data>AQ==</Data>",
-        "<Mask>AQ==</Mask>",
-        "<Data/>",
+        "<Data>AQIDBA==</Data>",
+        "<Mask>AQIDBA==</Mask>",
     ] {
         let source = format!(
             r#"<RelativeSegment Id="R" Offset="0" Size="3" LoadStateMachine="4">{child}</RelativeSegment>"#
@@ -165,4 +164,18 @@ fn foreign_application_and_outside_code_segments_are_not_selected() {
             .unwrap()
             .is_none()
     );
+}
+
+/// 07B0h programs ship a prefix; the allocation fills the rest.
+#[test]
+fn shorter_blobs_are_retained_as_shipped() {
+    let code = parse(r#"<RelativeSegment Id="R" Offset="0" Size="3" LoadStateMachine="4"><Data>AQ==</Data><Mask/></RelativeSegment>"#)
+        .unwrap()
+        .unwrap();
+    let segment = &code.relative_segments[0];
+    assert_eq!(
+        (segment.size, segment.data.as_deref()),
+        (3, Some(&[1u8][..]))
+    );
+    assert_eq!(segment.mask.as_deref(), Some(&[][..]));
 }

@@ -121,7 +121,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use knx_core::commissioning::group_object_table::{
-    write_group_object_table, ActiveObject, GroupObjectTableError, TransmissionPriority, ValueType,
+    write_group_object_table, ActiveObject, GroupObjectTableError, ObjectFlags,
+    TransmissionPriority, ValueType,
 };
 use knx_core::commissioning::group_tables::{
     build_group_tables, GroupTableError, TableCapacity, TableLink,
@@ -129,6 +130,7 @@ use knx_core::commissioning::group_tables::{
 use knx_core::commissioning::parameter_image::{
     reverse_octets, ParameterField, ParameterImage, ParameterImageError,
 };
+pub use knx_core::commissioning::systemb_group_tables::AssociationFormat;
 use knx_core::IndividualAddress;
 use rusqlite::Connection;
 
@@ -569,11 +571,20 @@ enum ImageLayout {
     Easy3,
     System1,
     System2,
+    /// Relative segments, generated tables; the format comes from the device.
+    SystemB(AssociationFormat),
 }
 
 impl ImageLayout {
     fn legacy(self) -> bool {
-        self != Self::Easy3
+        matches!(self, Self::System1 | Self::System2)
+    }
+
+    fn system_b(self) -> Option<AssociationFormat> {
+        match self {
+            Self::SystemB(format) => Some(format),
+            _ => None,
+        }
     }
 
     fn family(self) -> &'static str {
@@ -581,6 +592,7 @@ impl ImageLayout {
             Self::Easy3 => "Easy3",
             Self::System1 => "System1",
             Self::System2 => "System2",
+            Self::SystemB(_) => "SystemB",
         }
     }
 
@@ -591,6 +603,7 @@ impl ImageLayout {
                 knx_core::commissioning::group_object_table::DESCRIPTOR_OCTETS,
             ),
             Self::System1 | Self::System2 => (2, 3),
+            Self::SystemB(_) => (2, 2),
         }
     }
 }
@@ -603,12 +616,54 @@ fn build_image(
     build_image_selected(conn, request, layout, None)
 }
 
+/// The three System-B tables, each count-prefixed and big-endian.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemBTables {
+    pub address: Vec<u8>,
+    pub association: Vec<u8>,
+    /// Format-1 descriptors for ASAPs 1..=highest active object.
+    pub objects: Vec<u8>,
+}
+
+/// A System-B (07B0h) image: relative parameter segments plus generated tables.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemBImage {
+    /// `segments` hold relative segments; `address` is the declared relative offset.
+    pub image: DownloadImage,
+    pub tables: SystemBTables,
+}
+
+/// Builds a System-B image offline; `format` must come from device evidence.
+///
+/// ASAP = `ComObject/@Number`; unlisted ASAPs below the highest active one
+/// get an all-zero (communication-disabled) descriptor. Not an executable plan.
+pub fn build_system_b_image(
+    conn: &Connection,
+    request: &ImageRequest,
+    format: AssociationFormat,
+) -> Result<SystemBImage, ImageError> {
+    let (image, tables) = build_image_parts(conn, request, ImageLayout::SystemB(format), None)?;
+    let tables = tables.ok_or_else(|| ImageError::Unsupported {
+        what: "SystemB program declares no AddressTable/AssociationTable".into(),
+    })?;
+    Ok(SystemBImage { image, tables })
+}
+
 fn build_image_selected(
     conn: &Connection,
     request: &ImageRequest,
     layout: ImageLayout,
     experimental: Option<&experimental::Prepared>,
 ) -> Result<DownloadImage, ImageError> {
+    build_image_parts(conn, request, layout, experimental).map(|(image, _)| image)
+}
+
+fn build_image_parts(
+    conn: &Connection,
+    request: &ImageRequest,
+    layout: ImageLayout,
+    experimental: Option<&experimental::Prepared>,
+) -> Result<(DownloadImage, Option<SystemBTables>), ImageError> {
     let program_id = request.program_id.as_str();
     let code = load_program_code(conn, program_id)?
         .ok_or_else(|| ImageError::UnknownProgram(program_id.to_string()))?;
@@ -622,7 +677,22 @@ fn build_image_selected(
             ),
         });
     }
-    if !code.relative_segments.is_empty() {
+    if layout.system_b().is_some() {
+        if !code.segments.is_empty() {
+            return Err(ImageError::Unsupported {
+                what: "SystemB absolute source segments".into(),
+            });
+        }
+        if let Some(policy) = code
+            .options
+            .get("DownloadInvisibleParameters")
+            .filter(|policy| policy.as_str() != "None")
+        {
+            return Err(ImageError::Unsupported {
+                what: format!("SystemB DownloadInvisibleParameters={policy:?}"),
+            });
+        }
+    } else if !code.relative_segments.is_empty() {
         return Err(ImageError::Unsupported {
             what: "relative source segments require a relative image builder".into(),
         });
@@ -700,8 +770,37 @@ fn build_image_selected(
     let experimental_base = experimental
         .map(|policy| policy.background(conn, &code, &types, &activation, &protected_tables))
         .transpose()?;
-    let mut images: Vec<(&AbsoluteSegment, ParameterImage)> = code
-        .segments
+    // System B: relative segments, `address` holding the relative offset.
+    let relative: Vec<AbsoluteSegment> = if layout.system_b().is_some() {
+        code.relative_segments
+            .iter()
+            .map(|segment| {
+                // The allocation fills past a short `Data` (Fill 0); no mask there.
+                let pad = |bytes: &Option<Vec<u8>>, fill: u8| {
+                    bytes.clone().map(|mut bytes| {
+                        bytes.resize(segment.size as usize, fill);
+                        bytes
+                    })
+                };
+                AbsoluteSegment {
+                    id: segment.id.clone(),
+                    address: segment.offset,
+                    size: segment.size,
+                    data: pad(&segment.data, 0),
+                    mask: pad(&segment.mask, 0xFF),
+                    other: segment.other.clone(),
+                }
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let sources = if layout.system_b().is_some() {
+        &relative
+    } else {
+        &code.segments
+    };
+    let mut images: Vec<(&AbsoluteSegment, ParameterImage)> = sources
         .iter()
         .filter_map(|segment| {
             let data = experimental_base
@@ -714,7 +813,11 @@ fn build_image_selected(
         .collect();
 
     // 1. Parameters.
-    let group_objects = com_object_span_with_layout(&code, layout)?;
+    let group_objects = if layout.system_b().is_some() {
+        None // Its own load state machine, not a segment.
+    } else {
+        com_object_span_with_layout(&code, layout)?
+    };
     let defaults = if layout.legacy() {
         Some(resolve_values(conn, program_id, &Default::default())?)
     } else {
@@ -732,6 +835,12 @@ fn build_image_selected(
             rule: "system2-source-image",
             detail: "Offline source interpretation: Type2 descriptors, indexed association slots, big-endian fields and retained source masks; not device or executable-plan evidence".into(),
             reference: "docs/contracts/offline-download-system2-image.md",
+        });
+    } else if layout.system_b().is_some() {
+        inferences.push(Inference {
+            rule: "systemb-source-image",
+            detail: "Offline System-B interpretation: relative parameter segments, generated Type7 tables, ASAP = ComObject Number, zero descriptors for inactive ASAPs; not device or executable-plan evidence".into(),
+            reference: "docs/contracts/offline-systemb-link-tables.md",
         });
     } else if layout == ImageLayout::System1 {
         inferences.push(Inference {
@@ -786,6 +895,18 @@ fn build_image_selected(
         // value's type (census 3, G10).
         if let ParameterPlacement::Unmodelled { name, .. } = placement {
             return Err(unwritable_placement(parameter, name));
+        }
+        // System B, policy "None": an invisible property parameter is not downloaded.
+        if layout.system_b().is_some()
+            && matches!(placement, ParameterPlacement::Property(_))
+            && types.get(parameter_ref)?.access.as_deref() == Some("None")
+        {
+            inferences.push(Inference {
+                rule: "systemb-invisible-property-skipped",
+                detail: format!("{parameter_ref}: Access None, placed in a property; not written"),
+                reference: "docs/contracts/offline-systemb-link-tables.md",
+            });
+            continue;
         }
         // Only under the policy ETS was observed with (ADR-0161).
         if matches!(placement, ParameterPlacement::Property(_))
@@ -1011,10 +1132,12 @@ fn build_image_selected(
             *time_values.entry(unit.to_string()).or_default() += 1;
         }
     }
-    let properties = if code
-        .parameters
-        .values()
-        .any(|placement| matches!(placement, ParameterPlacement::Property(_)))
+    // System B: an active property placement was refused above (policy "None").
+    let properties = if layout.system_b().is_none()
+        && code
+            .parameters
+            .values()
+            .any(|placement| matches!(placement, ParameterPlacement::Property(_)))
     {
         if layout != ImageLayout::Easy3 || experimental.is_some() {
             return Err(ImageError::Unsupported {
@@ -1067,6 +1190,7 @@ fn build_image_selected(
         .collect();
     let views = crate::query::com_object_views(conn, program_id, &ref_ids, None)?;
     let mut objects = Vec::with_capacity(ref_ids.len());
+    let mut read_on_init = BTreeSet::new();
     for ref_id in &ref_ids {
         let view = views.get(*ref_id).ok_or_else(|| ImageError::Unsupported {
             what: format!("{ref_id}: no such ComObjectRef"),
@@ -1094,7 +1218,9 @@ fn build_image_selected(
             request.flag_overrides.get(*ref_id),
             &mut inferences,
         )?;
-        if requested_read_on_init {
+        if requested_read_on_init && layout.system_b().is_some() {
+            read_on_init.insert(object.number);
+        } else if requested_read_on_init {
             if layout.legacy() {
                 return Err(ImageError::Unsupported {
                     what: format!(
@@ -1121,6 +1247,7 @@ fn build_image_selected(
             let table = match layout {
                 ImageLayout::Easy3 => write_group_object_table(&image.octets[*start..], &objects)
                     .map_err(ImageError::GroupObjects)?,
+                ImageLayout::SystemB(_) => unreachable!("SystemB has no object span"),
                 ImageLayout::System1 | ImageLayout::System2 => {
                     knx_core::commissioning::legacy_object_table::rewrite(
                         if layout == ImageLayout::System1 {
@@ -1138,7 +1265,7 @@ fn build_image_selected(
             };
             image.octets[*start..].copy_from_slice(&table);
         }
-        None if !objects.is_empty() => {
+        None if !objects.is_empty() && layout.system_b().is_none() => {
             return Err(ImageError::Unsupported {
                 what: "active group objects, but no ComObjectTable placement".to_string(),
             });
@@ -1158,7 +1285,21 @@ fn build_image_selected(
             object: link.object,
         });
     }
+    let mut system_b = None;
     match (&code.address_table, &code.association_table) {
+        (Some(addresses), Some(associations)) if layout.system_b().is_some() => {
+            let capacity = TableCapacity {
+                group_addresses: max_entries(addresses),
+                associations: max_entries(associations),
+            };
+            system_b = Some(system_b_tables(
+                layout.system_b().unwrap_or(AssociationFormat::Format1),
+                &objects,
+                &read_on_init,
+                &request.links,
+                capacity,
+            )?);
+        }
         (Some(addresses), Some(associations)) => {
             let capacity = TableCapacity {
                 group_addresses: max_entries(addresses),
@@ -1169,6 +1310,7 @@ fn build_image_selected(
                     build_group_tables(request.individual_address, &request.links, capacity)
                         .map_err(ImageError::GroupTables)?
                 }
+                ImageLayout::SystemB(_) => unreachable!("handled by the guarded arm"),
                 ImageLayout::System1 | ImageLayout::System2 => {
                     let (id, start, _) =
                         group_objects
@@ -1230,7 +1372,7 @@ fn build_image_selected(
         });
     }
     check_masks(&code, &segments)?;
-    Ok(DownloadImage {
+    let image = DownloadImage {
         code,
         segments,
         parameters,
@@ -1240,6 +1382,75 @@ fn build_image_selected(
         parameter_fields,
         table_writes,
         properties,
+    };
+    Ok((image, system_b))
+}
+
+/// Generates the System-B tables; ASAP = object number.
+fn system_b_tables(
+    format: AssociationFormat,
+    objects: &[ActiveObject],
+    read_on_init: &BTreeSet<u8>,
+    links: &[Link],
+    capacity: TableCapacity,
+) -> Result<SystemBTables, ImageError> {
+    use knx_core::commissioning::{systemb_group_tables as groups, systemb_object_table as table};
+    let unsupported = |what: String| ImageError::Unsupported { what };
+    if let Some(zero) = objects.iter().find(|object| object.number == 0) {
+        return Err(unsupported(format!(
+            "SystemB object number {} is not an ASAP",
+            zero.number
+        )));
+    }
+    let highest = objects
+        .iter()
+        .map(|object| object.number)
+        .max()
+        .unwrap_or(0);
+    let disabled = table::ActiveObject {
+        number: 0,
+        flags: ObjectFlags {
+            update: false,
+            transmit: false,
+            write: false,
+            read: false,
+            communication: false,
+            priority: TransmissionPriority::System,
+        },
+        read_on_initialisation: false,
+        value_type: table::ValueType::from_code(0),
+    };
+    let descriptors: Vec<table::ActiveObject> = (1..=u16::from(highest))
+        .map(|number| {
+            objects
+                .iter()
+                .find(|object| u16::from(object.number) == number)
+                .map_or(table::ActiveObject { number, ..disabled }, |object| {
+                    table::ActiveObject {
+                        number,
+                        flags: object.flags,
+                        read_on_initialisation: read_on_init.contains(&object.number),
+                        value_type: table::ValueType::from_code(object.value_type.code()),
+                    }
+                })
+        })
+        .collect();
+    let objects_table = table::build_complete(&descriptors, u16::MAX)
+        .map_err(|error| unsupported(error.to_string()))?;
+    let links: Vec<groups::Link> = links
+        .iter()
+        .map(|link| groups::Link {
+            object: u16::from(link.object),
+            group_address: link.group_address,
+            sending: link.sending,
+        })
+        .collect();
+    let tables = groups::build(format, u16::from(highest), &links, capacity)
+        .map_err(|error| unsupported(error.to_string()))?;
+    Ok(SystemBTables {
+        address: tables.address_table,
+        association: tables.association_table,
+        objects: objects_table,
     })
 }
 
@@ -1991,7 +2202,14 @@ fn check_masks(code: &ProgramCode, segments: &[SegmentImage]) -> Result<(), Imag
     for image in segments {
         let (Some(mask), Some(base)) = (
             image.mask.as_deref(),
-            code.segment(&image.id).and_then(|s| s.data.as_deref()),
+            code.segment(&image.id)
+                .and_then(|s| s.data.as_deref())
+                .or_else(|| {
+                    code.relative_segments
+                        .iter()
+                        .find(|s| s.id == image.id)
+                        .and_then(|s| s.data.as_deref())
+                }),
         ) else {
             continue;
         };
@@ -2103,6 +2321,8 @@ struct RefType {
     max: Option<String>,
     parameter_type: Option<String>,
     name: Option<String>,
+    /// `ParameterRef/@Access`, else `Parameter/@Access`.
+    access: Option<String>,
 }
 
 /// The program's parameter refs and their types, loaded once.
@@ -2333,7 +2553,8 @@ impl ParameterTypes {
     ) -> Result<Self, ImageError> {
         let mut stmt = conn.prepare(
             "SELECT pr.id, p.id, pt.kind, pt.size_in_bit, pt.base, pt.number_type,
-                    pt.min_inclusive, pt.max_inclusive, pt.id, p.name
+                    pt.min_inclusive, pt.max_inclusive, pt.id, p.name,
+                    COALESCE(pr.access, p.access)
              FROM parameter_ref pr
              JOIN parameter p ON p.program_id = pr.program_id AND p.id = pr.parameter_id
              LEFT JOIN parameter_type pt
@@ -2354,6 +2575,7 @@ impl ParameterTypes {
                         max: r.get(7)?,
                         parameter_type: r.get(8)?,
                         name: r.get(9)?,
+                        access: r.get(10)?,
                     },
                 ))
             })?

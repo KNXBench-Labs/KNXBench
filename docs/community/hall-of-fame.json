@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "repository": "KNXBench-Labs/KNXBench",
-  "generated_at": "2026-12-06T20:22:35Z",
+  "generated_at": "2026-12-22T08:44:54Z",
   "policy": {
     "excluded_logins": [
       "KNXBench-Labs",
@@ -439,7 +439,7 @@
     },
     {
       "login": "Cameloah",
-      "issues": 1,
+      "issues": 2,
       "replies": 0,
       "resolutions": 0,
       "pull_requests": 0,
@@ -447,15 +447,15 @@
       "pull_requests_closed": 0,
       "pull_requests_merged": 0,
       "xp_breakdown": {
-        "issues": 5,
+        "issues": 10,
         "replies": 0,
         "resolutions": 0,
         "pull_requests": 0
       },
-      "xp": 5,
+      "xp": 10,
       "rank": {
-        "minimum_xp": 0,
-        "title": "Telegram Trainee"
+        "minimum_xp": 10,
+        "title": "Bus Bug Scout"
       },
       "medals": [],
       "position": 3

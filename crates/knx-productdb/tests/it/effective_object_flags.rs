@@ -293,7 +293,7 @@ fn fixture(xml: &str) -> (tempfile::TempDir, knx_productdb::Connection, ImageReq
 fn resolve(
     conn: &knx_productdb::Connection,
     request: &ImageRequest,
-) -> Result<BTreeMap<u8, EffectiveObjectFlags>, ImageError> {
+) -> Result<BTreeMap<u16, EffectiveObjectFlags>, ImageError> {
     resolve_effective_object_flags(
         conn,
         &request.program_id,
@@ -661,8 +661,8 @@ fn unknown_program_missing_active_ref_and_invalid_numbers_never_become_known_emp
         ),
         (
             "Number=\"0\"",
-            "Number=\"256\"",
-            "O0_R: object number Some(256)",
+            "Number=\"65536\"",
+            "O0_R: object number Some(65536)",
         ),
         (
             "Number=\"0\"",

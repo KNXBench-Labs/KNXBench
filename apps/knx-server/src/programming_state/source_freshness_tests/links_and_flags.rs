@@ -206,17 +206,11 @@ fn missing_individual_address_refuses_objects_without_suppressing_parameter_comp
 
 #[test]
 fn link_mapping_refusals_do_not_hide_usable_flags() {
-    for case in 0..4 {
+    for case in 1..4 {
         let f = fixture(&OLD, &OLD);
         install_rich_project(&f.state);
         seed(&f.state);
         edit(&f.state, |p| match case {
-            0 => {
-                p.devices
-                    .com_object_mut(ComObjectInstanceId(1))
-                    .unwrap()
-                    .number = 256
-            }
             1 => {
                 p.devices
                     .com_object_mut(ComObjectInstanceId(1))

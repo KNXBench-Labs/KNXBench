@@ -43,7 +43,7 @@ pub struct RequestRecord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LinkRecord {
-    pub object: u8,
+    pub object: u16,
     pub group_address: u16,
     pub sending: bool,
 }

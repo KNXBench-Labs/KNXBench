@@ -329,36 +329,40 @@ fn after_download(
             // the source it is checked against and the defaults the written
             // values resolve to cannot come from different moments.
             let at = chrono::Utc::now();
-            let (now, source, resolved) = match state.product_db.as_ref() {
-                Some(owner) => owner
-                    .with_read(|conn| {
-                        let now = knx_productdb::image_request::image_request_for_device(
-                            conn, project, device,
-                        )
-                        .ok();
-                        let source = if end == DownloadEnd::Completed
-                            && source_still_plans(conn, written, partial, plan)
-                        {
-                            SourcePlan::Unchanged
-                        } else {
-                            SourcePlan::ChangedOrUnknown
-                        };
-                        // ADR-0173 §1: only a completed run from an unchanged
-                        // source records what its image was built from.
-                        let resolved = (source == SourcePlan::Unchanged)
-                            .then(|| {
-                                knx_productdb::dynamic::resolve_unscoped_values(
-                                    conn,
-                                    &written.program_id,
-                                    &written.values,
-                                )
-                                .ok()
-                            })
-                            .flatten()
-                            .map(|values| {
-                                let scoped_values =
-                                    knx_productdb::dynamic::resolve_scoped_values(&written.values);
-                                WrittenParameters {
+            let (now, source, resolved) =
+                match state.product_db.as_ref() {
+                    Some(owner) => owner
+                        .with_read(|conn| {
+                            let now = knx_productdb::image_request::image_request_for_device(
+                                conn, project, device,
+                            )
+                            .ok();
+                            let source = if end == DownloadEnd::Completed
+                                && source_still_plans(conn, written, partial, plan)
+                            {
+                                SourcePlan::Unchanged
+                            } else {
+                                SourcePlan::ChangedOrUnknown
+                            };
+                            // ADR-0173 §1: only a completed run from an unchanged
+                            // source records what its image was built from.
+                            let resolved =
+                                (source == SourcePlan::Unchanged)
+                                    .then(|| {
+                                        knx_productdb::dynamic::resolve_unscoped_values(
+                                            conn,
+                                            &written.program_id,
+                                            &written.values,
+                                        )
+                                        .ok()
+                                    })
+                                    .flatten()
+                                    .map(|values| {
+                                        let scoped_values =
+                                            knx_productdb::dynamic::resolve_scoped_values(
+                                                &written.values,
+                                            );
+                                        WrittenParameters {
                                     values,
                                     scoped_values,
                                     object_flags:
@@ -369,22 +373,26 @@ fn after_download(
                                             &written.flag_overrides,
                                         )
                                         .ok()
-                                        .map(|flags| {
+                                        // Stored numbers are one octet; past
+                                        // 255 (System B) the flags stay unknown.
+                                        .and_then(|flags| {
                                             flags
                                                 .into_iter()
-                                                .map(|(number, flags)| (number, flags.into()))
+                                                .map(|(number, flags)| {
+                                                    Some((u8::try_from(number).ok()?, flags.into()))
+                                                })
                                                 .collect()
                                         }),
                                     at,
                                 }
-                            });
-                        Ok::<_, std::convert::Infallible>((now, source, resolved))
-                    })
-                    .ok()
-                    .and_then(Result::ok)
-                    .unwrap_or((None, SourcePlan::ChangedOrUnknown, None)),
-                None => (None, SourcePlan::ChangedOrUnknown, None),
-            };
+                                    });
+                            Ok::<_, std::convert::Infallible>((now, source, resolved))
+                        })
+                        .ok()
+                        .and_then(Result::ok)
+                        .unwrap_or((None, SourcePlan::ChangedOrUnknown, None)),
+                    None => (None, SourcePlan::ChangedOrUnknown, None),
+                };
             let settlement =
                 settle_download(partial, end, written, now.as_ref(), source, resolved, at);
             let subject = match end {

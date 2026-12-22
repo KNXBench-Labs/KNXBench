@@ -398,7 +398,7 @@ pub enum ImageError {
     /// A link names a group object the chosen values do not activate.
     InactiveObject {
         /// The object number.
-        object: u8,
+        object: u16,
     },
     /// The project states a priority for an active object that is not the
     /// product's selected literal; writing the product priority would
@@ -1327,7 +1327,7 @@ fn build_image_parts(
     }
 
     // 3. Group addresses.
-    let numbers: BTreeSet<u8> = objects.iter().map(|object| object.number).collect();
+    let numbers: BTreeSet<u16> = objects.iter().map(|object| object.number).collect();
     let mut table_writes = Vec::new();
     if let Some(link) = request
         .links
@@ -1455,7 +1455,7 @@ fn system_b_tables(
     format: AssociationFormat,
     span: u16,
     objects: &[ActiveObject],
-    read_on_init: &BTreeSet<u8>,
+    read_on_init: &BTreeSet<u16>,
     links: &[Link],
     capacity: TableCapacity,
 ) -> Result<SystemBTables, ImageError> {
@@ -1471,7 +1471,7 @@ fn system_b_tables(
         .iter()
         .map(|object| object.number)
         .max()
-        .map_or(span, |number| span.max(u16::from(number)));
+        .map_or(span, |number| span.max(number));
     let disabled = table::ActiveObject {
         number: 0,
         flags: ObjectFlags {
@@ -1489,7 +1489,7 @@ fn system_b_tables(
         .map(|number| {
             objects
                 .iter()
-                .find(|object| u16::from(object.number) == number)
+                .find(|object| object.number == number)
                 .map_or(table::ActiveObject { number, ..disabled }, |object| {
                     table::ActiveObject {
                         number,
@@ -1505,7 +1505,7 @@ fn system_b_tables(
     let links: Vec<groups::Link> = links
         .iter()
         .map(|link| groups::Link {
-            object: u16::from(link.object),
+            object: link.object,
             group_address: link.group_address,
             sending: link.sending,
         })
@@ -3249,7 +3249,7 @@ mod tests {
         IndividualAddress::new(1, 1, 67).expect("valid")
     }
 
-    fn link(object: u8, raw: u16, sending: bool) -> Link {
+    fn link(object: u16, raw: u16, sending: bool) -> Link {
         Link {
             object,
             group_address: GroupAddress::from_raw(raw),
@@ -3536,7 +3536,7 @@ mod tests {
             r#"<ComObjectRefRef RefId="O-1_R-2" /><ComObjectRefRef RefId="O-0_R-1" /></when>"#,
         );
         let image = build(&xml, &[], vec![]).expect("builds");
-        let numbers: Vec<u8> = image.objects.iter().map(|object| object.number).collect();
+        let numbers: Vec<u16> = image.objects.iter().map(|object| object.number).collect();
         assert_eq!(numbers, vec![0, 1]);
     }
 

@@ -82,7 +82,7 @@ fn the_houses_instance_flags_are_in_the_image_as_on_the_devices() {
         let object = image
             .objects
             .iter()
-            .find(|o| o.number == number)
+            .find(|o| o.number == u16::from(number))
             .unwrap_or_else(|| panic!("{address} object {number} not active"));
         assert_eq!(
             config_octet(object.flags),

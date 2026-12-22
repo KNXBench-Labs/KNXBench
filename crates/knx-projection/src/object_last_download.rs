@@ -57,7 +57,7 @@ pub struct DownloadFlagDifference {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct DownloadObjectDifference {
-    pub number: u8,
+    pub number: u16,
     pub instance_id: Option<u32>,
     pub links: Vec<DownloadLinkDifference>,
     pub flags: Option<DownloadFlagDifference>,

@@ -76,7 +76,7 @@ pub fn resolve_effective_object_flags(
     program_id: &str,
     values: &BTreeMap<String, String>,
     overrides: &BTreeMap<String, FlagOverrides>,
-) -> Result<BTreeMap<u8, EffectiveObjectFlags>, ImageError> {
+) -> Result<BTreeMap<u16, EffectiveObjectFlags>, ImageError> {
     Ok(
         resolve_effective_object_flags_with_refs(conn, program_id, values, overrides, &[])?
             .into_iter()
@@ -96,7 +96,7 @@ pub fn resolve_effective_object_flags_with_refs(
     values: &BTreeMap<String, String>,
     overrides: &BTreeMap<String, FlagOverrides>,
     module_instances: &[knx_core::ModuleInstance],
-) -> Result<BTreeMap<u8, ActiveObjectFlags>, ImageError> {
+) -> Result<BTreeMap<u16, ActiveObjectFlags>, ImageError> {
     let code = load_program_code(conn, program_id)?
         .ok_or_else(|| ImageError::UnknownProgram(program_id.to_string()))?;
     let types = ParameterTypes::load(conn, program_id, &code)?.admitting_floats();
@@ -146,9 +146,9 @@ pub fn resolve_effective_object_flags_with_refs(
     Ok(resolved.into_iter().collect())
 }
 
-pub(super) fn object_number(reference: &str, view: &ComObjectView) -> Result<u8, ImageError> {
+pub(super) fn object_number(reference: &str, view: &ComObjectView) -> Result<u16, ImageError> {
     view.number
-        .and_then(|number| u8::try_from(number).ok())
+        .and_then(|number| u16::try_from(number).ok())
         .ok_or_else(|| ImageError::Unsupported {
             what: format!("{reference}: object number {:?}", view.number),
         })

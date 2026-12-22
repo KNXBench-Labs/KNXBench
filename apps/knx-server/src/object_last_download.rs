@@ -105,7 +105,7 @@ fn compare(
                 .program_id,
         ));
     }
-    let mut differing: BTreeMap<u8, DownloadObjectDifference> = BTreeMap::new();
+    let mut differing: BTreeMap<u16, DownloadObjectDifference> = BTreeMap::new();
     let entry = |number| DownloadObjectDifference {
         number,
         instance_id: None,
@@ -126,7 +126,12 @@ fn compare(
             let was: BTreeMap<_, _> = baseline
                 .links
                 .iter()
-                .map(|link| ((link.object, link.group_address.raw()), link.sending))
+                .map(|link| {
+                    (
+                        (u16::from(link.object), link.group_address.raw()),
+                        link.sending,
+                    )
+                })
                 .collect();
             let now: BTreeMap<_, _> = current
                 .iter()
@@ -205,8 +210,12 @@ fn compare(
                 .as_ref()
                 .expect("usable flags have a header");
             result.flags.at = Some(baseline.at.to_rfc3339_opts(SecondsFormat::AutoSi, true));
-            let was = stored_flags.expect("usable flags are known");
-            let now: BTreeMap<u8, WrittenObjectFlags> = active
+            let was: BTreeMap<u16, WrittenObjectFlags> = stored_flags
+                .expect("usable flags are known")
+                .iter()
+                .map(|(number, flags)| (u16::from(*number), *flags))
+                .collect();
+            let now: BTreeMap<u16, WrittenObjectFlags> = active
                 .iter()
                 .map(|(number, active)| (*number, active.flags.into()))
                 .collect();
@@ -231,9 +240,7 @@ fn compare(
             .com_objects
             .iter()
             .filter_map(|id| input.project.devices.com_object(*id))
-            .filter(|object| {
-                object.module_instance.is_none() && object.number == u16::from(*number)
-            })
+            .filter(|object| object.module_instance.is_none() && object.number == *number)
             .collect();
         let linked: Vec<_> = rows
             .iter()

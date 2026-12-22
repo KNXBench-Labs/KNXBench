@@ -20,7 +20,7 @@ pub enum LegacyGroupTableError {
     /// Existing common validation: duplicates, broadcast, sending or capacities.
     Links(GroupTableError),
     /// A link names a descriptor not present in the source object table.
-    ObjectOutOfTable { number: u8, count: u8 },
+    ObjectOutOfTable { number: u16, count: u8 },
 }
 impl fmt::Display for LegacyGroupTableError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -52,7 +52,7 @@ pub fn build(
     capacity: TableCapacity,
 ) -> Result<GroupTables, LegacyGroupTableError> {
     for link in links {
-        if link.object >= object_count {
+        if link.object >= u16::from(object_count) {
             return Err(LegacyGroupTableError::ObjectOutOfTable {
                 number: link.object,
                 count: object_count,
@@ -99,13 +99,14 @@ pub fn build(
     for number in 0..object_count {
         let sending = links
             .iter()
-            .find(|link| link.object == number && link.sending);
+            .find(|link| link.object == u16::from(number) && link.sending);
         associations.extend_from_slice(&[sending.map_or(0xFE, tsap), number]);
     }
     let mut receivers: Vec<_> = links.iter().filter(|link| !link.sending).collect();
     receivers.sort_by_key(|link| (link.object, link.group_address));
     for link in receivers {
-        associations.extend_from_slice(&[tsap(link), link.object]);
+        let object = u8::try_from(link.object).expect("below object_count, checked above");
+        associations.extend_from_slice(&[tsap(link), object]);
     }
     Ok(GroupTables {
         address_table: common.address_table,

@@ -30,7 +30,7 @@ pub enum LegacyObjectError {
     /// Type 1 has no Update Enable field; do not silently drop an enabled flag.
     UpdateNotSupported {
         /// Active group-object number.
-        number: u8,
+        number: u16,
     },
 }
 
@@ -81,7 +81,7 @@ pub fn rewrite(
     }
     let mut seen = BTreeSet::new();
     for object in active {
-        if object.number >= size {
+        if object.number >= u16::from(size) {
             return Err(GroupObjectTableError::ObjectOutOfTable {
                 number: object.number,
                 size,

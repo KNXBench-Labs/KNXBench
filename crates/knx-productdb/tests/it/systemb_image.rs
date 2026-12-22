@@ -143,6 +143,26 @@ fn visible_property_parameters_and_other_policies_refuse() {
 }
 
 #[test]
+fn an_object_past_255_is_linked_with_its_full_number() {
+    let xml = default_program().replace(r#"Number="4""#, r#"Number="300""#);
+    let (_dir, conn, mut request) = fixture(&xml);
+    for link in &mut request.links {
+        if link.object == 4 {
+            link.object = 300;
+        }
+    }
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    // Sender first per ASAP: (TSAP 1 → 2), (TSAP 2 → 300), (TSAP 1 → 300).
+    assert_eq!(
+        built.tables.association,
+        [0, 3, 0, 1, 0, 2, 0, 2, 0x01, 0x2C, 0, 1, 0x01, 0x2C]
+    );
+    // 300 descriptors after the count; object 300's is the last.
+    assert_eq!(built.tables.objects[..2], [0x01, 0x2C]);
+    assert_eq!(built.tables.objects[600..], [0x6F, 8]);
+}
+
+#[test]
 fn a_high_priority_object_is_written_as_normal() {
     let xml = default_program().replace(r#"Number="4""#, r#"Number="4" Priority="High""#);
     let (_dir, conn, request) = fixture(&xml);
@@ -233,7 +253,7 @@ fn module_program(second_base: &str) -> String {
 fn module_objects_are_numbered_base_plus_local() {
     let (_dir, conn, request) = fixture(&module_program("20"));
     let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
-    let numbers: Vec<u8> = built.image.objects.iter().map(|o| o.number).collect();
+    let numbers: Vec<u16> = built.image.objects.iter().map(|o| o.number).collect();
     assert_eq!(numbers, [2, 4, 11, 21]);
     let objects = &built.tables.objects;
     assert_eq!(u16::from_be_bytes([objects[0], objects[1]]), 21);
@@ -276,7 +296,7 @@ fn the_object_table_spans_inactive_static_and_module_objects() {
     let (_dir, conn, request) =
         fixture(&module_program("20").replace("</ChannelIndependentBlock>", &unused));
     let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
-    let numbers: Vec<u8> = built.image.objects.iter().map(|o| o.number).collect();
+    let numbers: Vec<u16> = built.image.objects.iter().map(|o| o.number).collect();
     assert_eq!(numbers, [2, 4, 11, 21], "M-3 is not active");
     assert_eq!(
         span(&module_program("20").replace("</ChannelIndependentBlock>", &unused)).0,

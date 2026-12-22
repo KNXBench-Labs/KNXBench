@@ -94,7 +94,11 @@ fn builds_relative_segment_and_all_three_tables() {
     let rules: Vec<_> = built.image.inferences.iter().map(|i| i.rule).collect();
     assert_eq!(
         rules,
-        ["systemb-source-image", "systemb-invisible-property-skipped"]
+        [
+            "systemb-source-image",
+            "systemb-invisible-property-skipped",
+            "systemb-object-table-span"
+        ]
     );
 }
 
@@ -206,6 +210,52 @@ fn module_objects_are_numbered_base_plus_local() {
         .inferences
         .iter()
         .any(|i| i.rule == "module-object-number" && i.detail.contains("object 21")));
+}
+
+/// The object table spans the highest number the program defines: an MDT
+/// device rejected its parameters after a table cut at the last active object.
+#[test]
+fn the_object_table_spans_inactive_static_and_module_objects() {
+    let span = |xml: &str| {
+        let (_dir, conn, request) = fixture(xml);
+        let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+        let objects = built.tables.objects;
+        assert_eq!(objects.len(), 2 + 2 * usize::from(objects[1]));
+        assert!(built
+            .image
+            .inferences
+            .iter()
+            .any(|i| i.rule == "systemb-object-table-span"));
+        (u16::from_be_bytes([objects[0], objects[1]]), objects)
+    };
+    let unreferenced = r#"<ComObject Id="O-9" Name="z" Text="z" Number="9" FunctionText="" ObjectSize="1 Bit" ReadFlag="Disabled" WriteFlag="Enabled" CommunicationFlag="Enabled" TransmitFlag="Disabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" /></ComObjectTable>"#;
+    let (count, objects) = span(&default_program().replace("</ComObjectTable>", unreferenced));
+    assert_eq!(count, 9);
+    assert_eq!(&objects[2 + 2 * 4..], &[0; 10], "objects 5-9 disabled");
+    // M-3 (base 40) sits in a branch P's default 7 never takes.
+    let unused = format!(
+        r#"<choose ParamRefId="P_R"><when test="0"><Module Id="{ID}_MD-1_M-3" RefId="{ID}_MD-1"><NumericArg RefId="{ID}_MD-1_A-1" Value="40" /></Module></when></choose></ChannelIndependentBlock>"#
+    );
+    let (_dir, conn, request) =
+        fixture(&module_program("20").replace("</ChannelIndependentBlock>", &unused));
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    let numbers: Vec<u8> = built.image.objects.iter().map(|o| o.number).collect();
+    assert_eq!(numbers, [2, 4, 11, 21], "M-3 is not active");
+    assert_eq!(
+        span(&module_program("20").replace("</ChannelIndependentBlock>", &unused)).0,
+        41
+    );
+}
+
+#[test]
+fn a_module_object_without_base_number_refuses_the_span() {
+    let xml = module_program("20").replace(&format!(r#" BaseNumber="{ID}_MD-1_A-1""#), "");
+    let (_dir, conn, request) = fixture(&xml);
+    let result = build_system_b_image(&conn, &request, AssociationFormat::Format1);
+    assert!(
+        matches!(&result, Err(ImageError::Unsupported { what }) if what.contains("has no BaseNumber")),
+        "{result:?}"
+    );
 }
 
 #[test]

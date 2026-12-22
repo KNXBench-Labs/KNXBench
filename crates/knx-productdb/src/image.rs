@@ -93,6 +93,7 @@ pub mod float;
 pub(crate) mod inactive_selection;
 mod legacy_source;
 mod object_flags;
+mod object_span;
 pub mod property;
 mod system1;
 
@@ -1331,8 +1332,18 @@ fn build_image_parts(
                 group_addresses: max_entries(addresses),
                 associations: max_entries(associations),
             };
+            let span = object_span::program_object_span(conn, program_id, &code)?;
+            inferences.push(Inference {
+                rule: "systemb-object-table-span",
+                detail: format!(
+                    "object table spans object 1 to {span}, the program's highest object \
+                     number, unused objects disabled, as an MDT device's factory table did"
+                ),
+                reference: "docs/research/2026-12-23-systemb-object-table-span.md",
+            });
             system_b = Some(system_b_tables(
                 layout.system_b().unwrap_or(AssociationFormat::Format1),
+                span,
                 &objects,
                 &read_on_init,
                 &request.links,
@@ -1425,9 +1436,11 @@ fn build_image_parts(
     Ok((image, system_b))
 }
 
-/// Generates the System-B tables; ASAP = object number.
+/// Generates the System-B tables; ASAP = object number, objects 1 to at
+/// least `span` (a device may refuse a shorter object table).
 fn system_b_tables(
     format: AssociationFormat,
+    span: u16,
     objects: &[ActiveObject],
     read_on_init: &BTreeSet<u8>,
     links: &[Link],
@@ -1445,7 +1458,7 @@ fn system_b_tables(
         .iter()
         .map(|object| object.number)
         .max()
-        .unwrap_or(0);
+        .map_or(span, |number| span.max(u16::from(number)));
     let disabled = table::ActiveObject {
         number: 0,
         flags: ObjectFlags {
@@ -1459,7 +1472,7 @@ fn system_b_tables(
         read_on_initialisation: false,
         value_type: table::ValueType::from_code(0),
     };
-    let descriptors: Vec<table::ActiveObject> = (1..=u16::from(highest))
+    let descriptors: Vec<table::ActiveObject> = (1..=highest)
         .map(|number| {
             objects
                 .iter()
@@ -1484,7 +1497,7 @@ fn system_b_tables(
             sending: link.sending,
         })
         .collect();
-    let tables = groups::build(format, u16::from(highest), &links, capacity)
+    let tables = groups::build(format, highest, &links, capacity)
         .map_err(|error| unsupported(error.to_string()))?;
     Ok(SystemBTables {
         address: tables.address_table,

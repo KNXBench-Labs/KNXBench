@@ -93,6 +93,7 @@ const LOG_SOURCES: &[&str] = &[
 const COMMAND_SOURCES: &[&str] = &[
     "AddComObjects",
     "AddFunctionMember",
+    "AddModuleInstances",
     "Batch",
     "CreateArea",
     "CreateBuildingPart",
@@ -119,6 +120,7 @@ const COMMAND_SOURCES: &[&str] = &[
     "MoveProjectNote",
     "ReaddressGroupAddress",
     "RemoveAddedComObjects",
+    "RemoveAddedModuleInstances",
     "RemoveDeviceConfigProfile",
     "RemoveFunctionMember",
     "RemoveProjectNote",

@@ -105,6 +105,10 @@ impl Devices {
         self.module_instances.insert(m.id, m);
     }
 
+    pub fn remove_module_instance(&mut self, id: ModuleInstanceId) -> Option<ModuleInstance> {
+        self.module_instances.remove(&id)
+    }
+
     pub fn module_instance(&self, id: ModuleInstanceId) -> Option<&ModuleInstance> {
         self.module_instances.get(&id)
     }

@@ -1,6 +1,9 @@
-//! Adds newly configured communication objects without replacing existing instances.
+//! Adds newly configured communication objects and module instances, never replacing any.
 use super::{Command, CommandError, IdKind};
-use crate::{ComObjectInstance, ComObjectInstanceId, DeviceId, ProgramDefaults, Project};
+use crate::{
+    ComObjectInstance, ComObjectInstanceId, DeviceId, ModuleInstance, ModuleInstanceId,
+    ProgramDefaults, Project,
+};
 use std::collections::HashSet;
 
 pub(super) fn add(
@@ -102,4 +105,67 @@ pub(super) fn remove(
         objects,
         program_defaults: defaults,
     })
+}
+
+pub(super) fn add_modules(
+    project: &mut Project,
+    device: DeviceId,
+    instances: &[ModuleInstance],
+) -> Result<Command, CommandError> {
+    project
+        .devices
+        .get(device)
+        .ok_or(CommandError::DeviceNotFound(device))?;
+    let mut ids = HashSet::new();
+    for instance in instances {
+        // One instance per module source and counter, as an import yields.
+        let taken = project.devices.module_instances().any(|m| {
+            m.device == device
+                && (m.source.ets_id == instance.source.ets_id
+                    || m.instance_ets_id == instance.instance_ets_id)
+        });
+        if instance.device != device || taken {
+            return Err(CommandError::InvalidComObjectBatch(device));
+        }
+        if !ids.insert(instance.id) || project.devices.module_instance(instance.id).is_some() {
+            return Err(CommandError::IdInUse {
+                kind: IdKind::ModuleInstance,
+                id: instance.id.0,
+            });
+        }
+    }
+    for instance in instances {
+        project.devices.insert_module_instance(instance.clone());
+    }
+    Ok(Command::RemoveAddedModuleInstances {
+        device,
+        ids: instances.iter().map(|m| m.id).collect(),
+    })
+}
+
+pub(super) fn remove_modules(
+    project: &mut Project,
+    device: DeviceId,
+    ids: &[ModuleInstanceId],
+) -> Result<Command, CommandError> {
+    let mut instances = Vec::with_capacity(ids.len());
+    for id in ids {
+        let instance = project
+            .devices
+            .module_instance(*id)
+            .filter(|m| m.device == device)
+            .ok_or(CommandError::InvalidComObjectBatch(device))?;
+        if project
+            .devices
+            .com_objects()
+            .any(|o| o.module_instance == Some(*id))
+        {
+            return Err(CommandError::InvalidComObjectBatch(device));
+        }
+        instances.push(instance.clone());
+    }
+    for id in ids {
+        project.devices.remove_module_instance(*id);
+    }
+    Ok(Command::AddModuleInstances { device, instances })
 }

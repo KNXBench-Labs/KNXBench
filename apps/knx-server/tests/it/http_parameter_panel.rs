@@ -2866,3 +2866,62 @@ async fn a_module_scoped_choose_shows_the_same_field_set_without_any_stored_valu
         "no stored rows anywhere: both instantiations see the identical program default"
     );
 }
+
+/// A parameter that activates a static `Module` creates its `_MI-1` instance
+/// and the object numbered `BaseNumber` argument + local `Number`, in one
+/// undoable step.
+#[tokio::test]
+async fn activating_a_static_module_creates_its_instance_and_numbered_object() {
+    let program = WRITE_PROGRAM
+        .replace(
+            "<Module Id=\"MOD-1_M-1\" RefId=\"MD-1\" />",
+            "<choose ParamRefId=\"P-2_R-1\"><when test=\"1\"><Module Id=\"A-1_MD-1_M-1\" RefId=\"MD-1\"><NumericArg RefId=\"MD-1_A-1\" Value=\"20\" /></Module></when></choose>",
+        )
+        .replace(
+            "<ModuleDef Id=\"MD-1\" Name=\"module\">\n<Static>",
+            "<ModuleDef Id=\"MD-1\" Name=\"module\"><Arguments><Argument Id=\"MD-1_A-1\" Name=\"ObjBase\" /></Arguments>\n<Static><ComObjects><ComObject Id=\"A-1_MD-1_O-2-2\" Number=\"2\" BaseNumber=\"MD-1_A-1\" ObjectSize=\"1 Bit\" /></ComObjects><ComObjectRefs><ComObjectRef Id=\"A-1_MD-1_O-2-2_R-1\" RefId=\"A-1_MD-1_O-2-2\" /></ComObjectRefs>",
+        )
+        .replace(
+            "<ParameterRefRef RefId=\"MOD-1_P-1_R-1\" />\n</Dynamic>",
+            "<ParameterRefRef RefId=\"MOD-1_P-1_R-1\" /><ComObjectRefRef RefId=\"A-1_MD-1_O-2-2_R-1\" />\n</Dynamic>",
+        );
+    assert!(program.contains("BaseNumber") && program.contains("<choose ParamRefId=\"P-2_R-1\">"));
+    let (_dir, products) = temp_product_db(&program);
+    let state = Arc::new(state_with_device_and_modules(products, vec![], vec![]));
+    let before = state.project.lock().unwrap().clone().unwrap();
+    let app = knx_server::app(Arc::clone(&state), None);
+    let (status, result) = post_panel(app.clone(), 1, "P-2_R-1", "1").await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    {
+        let guard = state.project.lock().unwrap();
+        let p = guard.as_ref().unwrap();
+        let instances: Vec<_> = p.devices.module_instances().collect();
+        assert_eq!(instances.len(), 1);
+        let instance = instances[0];
+        assert_eq!(
+            (
+                instance.source.ets_id.as_str(),
+                instance.instance_ets_id.as_str()
+            ),
+            ("MD-1_M-1", "MD-1_M-1_MI-1")
+        );
+        assert_eq!(instance.arguments[0].0.ets_id, "MD-1_A-1");
+        assert_eq!(instance.arguments[0].1, "20");
+        let object = p
+            .devices
+            .com_objects()
+            .find(|o| o.module_instance == Some(instance.id))
+            .expect("module object");
+        assert_eq!(
+            (object.source.ets_id.as_str(), object.number),
+            ("MD-1_M-1_MI-1_O-2-2_R-1", 22)
+        );
+    }
+    let undo = app
+        .oneshot(Request::post("/api/undo").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(undo.status(), StatusCode::OK);
+    let after = state.project.lock().unwrap().clone().unwrap();
+    assert_eq!(after.devices, before.devices);
+}

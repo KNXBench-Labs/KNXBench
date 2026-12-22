@@ -143,6 +143,20 @@ fn visible_property_parameters_and_other_policies_refuse() {
 }
 
 #[test]
+fn a_high_priority_object_is_written_as_normal() {
+    let xml = default_program().replace(r#"Number="4""#, r#"Number="4" Priority="High""#);
+    let (_dir, conn, request) = fixture(&xml);
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    // Object 4's config octet: priority bits 11b (low) become 01b (normal).
+    assert_eq!(built.tables.objects, [0, 4, 0, 0, 0x17, 0, 0, 0, 0x6D, 8]);
+    assert!(built
+        .image
+        .inferences
+        .iter()
+        .any(|i| i.rule == "systemb-high-is-normal"));
+}
+
+#[test]
 fn legacy_patch_always_on_an_active_parameter_writes_its_value() {
     let flagged = default_program().replace(
         r#"Id="P" Name="p""#,

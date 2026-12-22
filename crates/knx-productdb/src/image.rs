@@ -159,6 +159,10 @@ pub const UNDECLARED_TEXT_WINDOWS_1252: &str = "undeclared-text-windows-1252";
 /// [`Inference::rule`]: `Priority="Alert"` is written as urgent, `10b`.
 pub const ALERT_IS_URGENT: &str = "alert-is-urgent";
 
+/// [`Inference::rule`]: on System B, `Priority="High"` is written as
+/// normal, `01b`, the priority KNX calls high.
+pub const SYSTEMB_HIGH_IS_NORMAL: &str = "systemb-high-is-normal";
+
 /// [`Inference::rule`]: an enabled `ReadOnInitFlag` has no bit on `070nh`.
 pub const READ_ON_INIT_NOT_ON_070N: &str = "read-on-init-not-on-070n";
 
@@ -1264,6 +1268,7 @@ fn build_image_parts(
             ref_id,
             view,
             request.flag_overrides.get(*ref_id),
+            layout.system_b().is_some(),
             &mut inferences,
         )?;
         if requested_read_on_init && layout.system_b().is_some() {
@@ -2327,6 +2332,7 @@ fn active_object(
     ref_id: &str,
     view: &crate::query::ComObjectView,
     overrides: Option<&FlagOverrides>,
+    system_b: bool,
     inferences: &mut Vec<Inference>,
 ) -> Result<(ActiveObject, bool), ImageError> {
     let unsupported = |why: String| ImageError::Unsupported {
@@ -2354,6 +2360,16 @@ fn active_object(
                 reference: "RESEARCH §19.18",
             });
             TransmissionPriority::Urgent
+        }
+        // `070nh` base images contradict any reading of `High` (§19.18);
+        // System B has no base image, the table is generated.
+        Some("High") if system_b => {
+            inferences.push(Inference {
+                rule: SYSTEMB_HIGH_IS_NORMAL,
+                detail: format!("{ref_id}: Priority High is written as normal (01b)"),
+                reference: "docs/research/2026-12-22-systemb-high-priority.md",
+            });
+            TransmissionPriority::Normal
         }
         Some(other) => return Err(unsupported(format!("Priority {other:?}"))),
     };

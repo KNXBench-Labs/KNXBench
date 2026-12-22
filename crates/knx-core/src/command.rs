@@ -235,6 +235,16 @@ pub enum Command {
         device: DeviceId,
         ids: Vec<ComObjectInstanceId>,
     },
+    /// Adds instances of the device's static modules; the inverse removes only these.
+    AddModuleInstances {
+        device: DeviceId,
+        instances: Vec<crate::ModuleInstance>,
+    },
+    /// Internal inverse; refuses an instance an object still names.
+    RemoveAddedModuleInstances {
+        device: DeviceId,
+        ids: Vec<crate::ModuleInstanceId>,
+    },
     /// Writes one `ParameterInstance`'s raw value as a user edit —
     /// overwriting `raw` in place if `(device, ets_id)` already names an
     /// entry in `installations[0].parameters`, else inserting a new one.
@@ -947,6 +957,7 @@ pub enum IdKind {
     ParameterInstance,
     Function,
     FunctionMember,
+    ModuleInstance,
 }
 
 impl fmt::Display for IdKind {
@@ -962,6 +973,7 @@ impl fmt::Display for IdKind {
             IdKind::ParameterInstance => "parameter instance",
             IdKind::Function => "function",
             IdKind::FunctionMember => "function member",
+            IdKind::ModuleInstance => "module instance",
         })
     }
 }
@@ -1205,6 +1217,10 @@ fn check_id_free(project: &Project, kind: IdKind, id: u32) -> Result<(), Command
             .iter()
             .flat_map(|f| &f.members)
             .any(|m| m.id == crate::FunctionMemberId(id)),
+        IdKind::ModuleInstance => project
+            .devices
+            .module_instance(crate::ModuleInstanceId(id))
+            .is_some(),
     };
     if taken {
         Err(CommandError::IdInUse { kind, id })
@@ -2540,6 +2556,12 @@ impl Command {
             } => object_commands::add(project, *device, objects, program_defaults),
             Command::RemoveAddedComObjects { device, ids } => {
                 object_commands::remove(project, *device, ids)
+            }
+            Command::AddModuleInstances { device, instances } => {
+                object_commands::add_modules(project, *device, instances)
+            }
+            Command::RemoveAddedModuleInstances { device, ids } => {
+                object_commands::remove_modules(project, *device, ids)
             }
             Command::SetComObjectDescription {
                 com_object,

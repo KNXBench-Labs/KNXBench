@@ -162,3 +162,69 @@ fn duplicate_ids_and_wrong_owners_refuse_without_any_mutation() {
         assert_eq!(p, before);
     }
 }
+fn module(id: u32, ets_id: &str) -> ModuleInstance {
+    ModuleInstance {
+        id: ModuleInstanceId(id),
+        device: DeviceId(1),
+        source: SourceRef {
+            path: ets_id.into(),
+            ets_id: ets_id.into(),
+        },
+        repeat_index: String::new(),
+        instance_ets_id: format!("{ets_id}_MI-1"),
+        arguments: vec![],
+    }
+}
+#[test]
+fn module_instances_batch_with_their_objects_and_undo_in_reverse() {
+    let mut p = project();
+    let before = p.clone();
+    let mut owned = object(25);
+    owned.module_instance = Some(ModuleInstanceId(1));
+    let cmd = Command::Batch(vec![
+        Command::AddModuleInstances {
+            device: DeviceId(1),
+            instances: vec![module(1, "MD-1_M-93")],
+        },
+        Command::AddComObjects {
+            device: DeviceId(1),
+            objects: vec![owned],
+            program_defaults: vec![],
+        },
+    ]);
+    let inverse = cmd.apply(&mut p).unwrap();
+    let after = p.clone();
+    assert!(p.devices.module_instance(ModuleInstanceId(1)).is_some());
+    let redo = inverse.apply(&mut p).unwrap();
+    assert_eq!(p, before);
+    redo.apply(&mut p).unwrap();
+    assert_eq!(p, after);
+}
+#[test]
+fn module_instances_refuse_duplicates_and_removal_while_owned() {
+    let mut p = project();
+    let add = |instances| Command::AddModuleInstances {
+        device: DeviceId(1),
+        instances,
+    };
+    let inverse = add(vec![module(1, "MD-1_M-93")]).apply(&mut p).unwrap();
+    let snapshot = p.clone();
+    // Same id, same module source, or a foreign device: nothing changes.
+    let mut foreign = module(3, "MD-1_M-4");
+    foreign.device = DeviceId(9);
+    for instances in [
+        vec![module(1, "MD-1_M-1")],
+        vec![module(2, "MD-1_M-93")],
+        vec![module(2, "MD-1_M-1"), module(2, "MD-1_M-4")],
+        vec![foreign],
+    ] {
+        assert!(add(instances).apply(&mut p).is_err());
+        assert_eq!(p, snapshot);
+    }
+    let mut owned = object(25);
+    owned.module_instance = Some(ModuleInstanceId(1));
+    p.devices.insert_com_object(owned);
+    let owned_state = p.clone();
+    assert!(inverse.apply(&mut p).is_err());
+    assert_eq!(p, owned_state);
+}

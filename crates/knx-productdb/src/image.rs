@@ -163,6 +163,10 @@ pub const ALERT_IS_URGENT: &str = "alert-is-urgent";
 /// normal, `01b`, the priority KNX calls high.
 pub const SYSTEMB_HIGH_IS_NORMAL: &str = "systemb-high-is-normal";
 
+/// [`Inference::rule`]: System-B `TypeFloat` parameters use ADR-0169's
+/// memory encoding, observed for ETS on `0705h` only.
+pub const SYSTEMB_FLOAT_AS_MEMORY: &str = "systemb-float-as-memory";
+
 /// [`Inference::rule`]: an enabled `ReadOnInitFlag` has no bit on `070nh`.
 pub const READ_ON_INIT_NOT_ON_070N: &str = "read-on-init-not-on-070n";
 
@@ -750,7 +754,10 @@ fn build_image_parts(
         Vec::new()
     };
     let types = ParameterTypes::load(conn, program_id, &code)?;
-    let types = if layout == ImageLayout::Easy3 && experimental.is_none() {
+    // System B's parameter segment is a memory image like Easy-3's.
+    let types = if (layout == ImageLayout::Easy3 || layout.system_b().is_some())
+        && experimental.is_none()
+    {
         types.admitting_floats()
     } else {
         types
@@ -1146,6 +1153,19 @@ fn build_image_parts(
     }
     if layout.system_b().is_some() {
         refuse_inactive_legacy_patch(&code, &written, &written_scoped)?;
+        let floats = parameter_fields
+            .iter()
+            .filter(|field| matches!(field.value, AttributedValue::Float { .. }))
+            .count();
+        if floats > 0 {
+            inferences.push(Inference {
+                rule: SYSTEMB_FLOAT_AS_MEMORY,
+                detail: format!(
+                    "{floats} TypeFloat parameter(s) written as in a memory image (ADR-0169)"
+                ),
+                reference: "docs/adr/0169-float-parameters.md",
+            });
+        }
     }
     // Every time value written, by unit; invisible ones placed in a
     // property are added where their defaults are taken.

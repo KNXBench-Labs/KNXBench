@@ -163,6 +163,35 @@ fn an_object_past_255_is_linked_with_its_full_number() {
 }
 
 #[test]
+fn a_float_parameter_is_written_as_big_endian_binary32() {
+    let float = r#"<ParameterType Id="PF" Name="f"><TypeFloat Encoding="IEEE-754 Single" minInclusive="0" maxInclusive="25.5" /></ParameterType></ParameterTypes>"#;
+    let parameter = r#"<Parameter Id="F" Name="f" ParameterType="PF" Value="2.000000000000000E-001"><Memory CodeSegment="RS" Offset="8" BitOffset="0" /></Parameter></Parameters>"#;
+    let xml = default_program()
+        .replace(r#"Size="8""#, r#"Size="12""#)
+        .replacen("</ParameterTypes>", float, 1)
+        .replacen("</Parameters>", parameter, 1)
+        .replace(
+            r#"<ParameterRef Id="P_R" RefId="P" />"#,
+            r#"<ParameterRef Id="P_R" RefId="P" /><ParameterRef Id="F_R" RefId="F" />"#,
+        )
+        .replace(
+            r#"<ParameterRefRef RefId="P_R" />"#,
+            r#"<ParameterRefRef RefId="P_R" /><ParameterRefRef RefId="F_R" />"#,
+        );
+    let (_dir, conn, request) = fixture(&xml);
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    assert_eq!(
+        built.image.segment("RS").unwrap().octets[8..12],
+        [0x3E, 0x4C, 0xCC, 0xCD]
+    );
+    assert!(built
+        .image
+        .inferences
+        .iter()
+        .any(|i| i.rule == "systemb-float-as-memory"));
+}
+
+#[test]
 fn a_high_priority_object_is_written_as_normal() {
     let xml = default_program().replace(r#"Number="4""#, r#"Number="4" Priority="High""#);
     let (_dir, conn, request) = fixture(&xml);

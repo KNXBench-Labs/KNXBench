@@ -201,3 +201,4 @@ the old one gets `Status: Superseded by ADR-NNNN`.
 | [0193](0193-beta-exit-catalogue-accepted-with-q2-q5-amendments.md) | Beta exit catalogue accepted again; Q2-Q5 recorded as dated amendments | Accepted | 2026-11-29 |
 | [0194](0194-home-assistant-export-scope.md) | WP-56 Home Assistant export scope: YAML entity snippets first, allowlisted DPTs, never a `.knxproj` | Proposed | 2026-12-18 |
 | [0195](0195-open-object-directory-mapping-contract.md) | Open mapping contract between device-configuration modules and the open coupler object directory | Accepted | 2026-12-19 |
+| [0196](0196-static-module-instances-are-created-from-the-program.md) | Static module instances are created from the program | Proposed | 2026-12-22 |

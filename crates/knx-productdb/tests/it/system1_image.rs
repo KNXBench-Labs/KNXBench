@@ -273,7 +273,7 @@ fn legacy_patch_presence_tracks_direct_parameters_and_union_members_not_extensio
         let (_dir, conn, request) = fixture(&xml);
         let before = conn.total_changes();
         let code = knx_productdb::code::load_program_code(&conn, &request.program_id).unwrap().unwrap();
-        assert_eq!(code.has_legacy_patch_always, expected);
+        assert_eq!(code.has_legacy_patch_always(), expected);
         let result = build_system1_image(&conn, &request);
         if expected {
             assert!(matches!(result, Err(knx_productdb::image::ImageError::Unsupported { ref what })

@@ -317,7 +317,7 @@ pub fn preview_system2_probe(
         declared_order: plan.declared_order,
         fields: plan.fields,
         skipped: plan.skipped,
-        has_uninterpreted_legacy_patch: code.has_legacy_patch_always,
+        has_uninterpreted_legacy_patch: code.has_legacy_patch_always(),
         diagnostics,
     })
 }

@@ -231,7 +231,7 @@ fn public_up258_package_pins_the_documented_refusals() {
         priority_statements: Default::default(),
         module_instances: Vec::new(),
     };
-    assert!(code.has_legacy_patch_always);
+    assert!(code.has_legacy_patch_always());
     let before = conn.total_changes();
     let image =
         build_system2_image(&conn, &request).expect_err("the real source is not fully witnessed");

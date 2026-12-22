@@ -143,6 +143,29 @@ fn visible_property_parameters_and_other_policies_refuse() {
 }
 
 #[test]
+fn legacy_patch_always_on_an_active_parameter_writes_its_value() {
+    let flagged = default_program().replace(
+        r#"Id="P" Name="p""#,
+        r#"Id="P" Name="p" LegacyPatchAlways="true""#,
+    );
+    let (_dir, conn, mut request) = fixture(&flagged);
+    request.values.insert("P_R".into(), "200".into());
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    assert_eq!(built.image.segment("RS").unwrap().octets[5], 200);
+}
+
+#[test]
+fn legacy_patch_always_on_an_inactive_parameter_refuses() {
+    let hidden = r#"<Parameter Id="Q" Name="q" ParameterType="PT" Value="9" LegacyPatchAlways="true"><Memory CodeSegment="RS" Offset="6" BitOffset="0" /></Parameter></Parameters>"#;
+    let xml = default_program().replacen("</Parameters>", hidden, 1);
+    assert_eq!(
+        refusal(&xml),
+        "SystemB LegacyPatchAlways on Q, inactive or in a module, \
+         requires a separate source interpretation"
+    );
+}
+
+#[test]
 fn a_link_to_an_inactive_object_refuses() {
     let (_dir, conn, mut request) = fixture(&default_program());
     request.links.push(TableLink {

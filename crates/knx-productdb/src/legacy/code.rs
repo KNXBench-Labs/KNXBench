@@ -56,7 +56,7 @@
 //!   `.vd5`'s `07B0h` programs) belongs to a merged procedure. Nothing
 //!   documents how one merges, so such a row is unmodelled.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use rusqlite::{Connection, OptionalExtension};
@@ -584,7 +584,7 @@ pub fn load_legacy_program_code(
         options: BTreeMap::new(),
         has_download_invisible_parameters: false,
         has_fixup_list: false, // Legacy projection has no XML FixupList declaration.
-        has_legacy_patch_always: false, // Presence tracks the XML attribute only.
+        legacy_patch_always: BTreeSet::new(), // Presence tracks the XML attribute only.
         // This XML matcher is not an EX-IM rights/safety assessment.
         customer_adjustable: Default::default(),
         // EX-IM `program_plugin` rows are not mapped (KL-006): not refused here.

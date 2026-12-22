@@ -701,7 +701,12 @@ fn build_image_parts(
     // The strict source-image entries require this unresolved declaration to
     // be closed. Easy3 keeps its existing inference policy; changing its
     // established source/execution contract is a separate compatibility task.
-    if layout != ImageLayout::Easy3 && experimental.is_none() && code.has_legacy_patch_always {
+    // System B admits it once every flagged parameter is shown active below.
+    if layout != ImageLayout::Easy3
+        && layout.system_b().is_none()
+        && experimental.is_none()
+        && code.has_legacy_patch_always()
+    {
         return Err(ImageError::Unsupported {
             what: format!(
                 "{} LegacyPatchAlways requires a separate source interpretation",
@@ -1135,6 +1140,9 @@ fn build_image_parts(
         }
         written.insert(parameter.to_string(), (parameter_ref.to_string(), value));
     }
+    if layout.system_b().is_some() {
+        refuse_inactive_legacy_patch(&code, &written, &written_scoped)?;
+    }
     // Every time value written, by unit; invisible ones placed in a
     // property are added where their defaults are taken.
     let mut time_values: BTreeMap<String, usize> = BTreeMap::new();
@@ -1504,6 +1512,32 @@ fn system_b_tables(
         association: tables.association_table,
         objects: objects_table,
     })
+}
+
+/// `LegacyPatchAlways` only changes what an inactive parameter writes: an
+/// active one writes its value either way. So a System-B image is exact
+/// when every flagged parameter in memory was written active, outside any
+/// module (an instance may leave it inactive); any other case is refused.
+fn refuse_inactive_legacy_patch(
+    code: &ProgramCode,
+    written: &BTreeMap<String, (String, Encoded)>,
+    written_scoped: &BTreeMap<(Vec<i64>, String), (String, Encoded)>,
+) -> Result<(), ImageError> {
+    let scoped = |id: &String| written_scoped.keys().any(|(_, parameter)| parameter == id);
+    match code
+        .legacy_patch_always
+        .iter()
+        .filter(|id| code.parameters.contains_key(*id))
+        .find(|id| !written.contains_key(*id) || scoped(id))
+    {
+        Some(id) => Err(ImageError::Unsupported {
+            what: format!(
+                "SystemB LegacyPatchAlways on {id}, inactive or in a module, \
+                 requires a separate source interpretation"
+            ),
+        }),
+        None => Ok(()),
+    }
 }
 
 /// ADR-0171: the invisible parameters an active `Assign` sets, with the value
@@ -3187,7 +3221,7 @@ mod tests {
             let code = crate::code::load_program_code(&conn, &req.program_id)
                 .unwrap()
                 .unwrap();
-            assert!(code.has_legacy_patch_always);
+            assert!(code.has_legacy_patch_always());
             let image = build_download_image(&conn, &req)
                 .expect("strict System1/System2 work must not redefine the existing Easy3 policy");
             assert_eq!(image.segments, original.segments);

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "repository": "KNXBench-Labs/KNXBench",
-  "generated_at": "2026-12-23T14:53:22Z",
+  "generated_at": "2026-12-23T15:15:41Z",
   "policy": {
     "excluded_logins": [
       "KNXBench-Labs",
@@ -415,6 +415,32 @@
       "position": 1
     },
     {
+      "login": "Cameloah",
+      "issues": 2,
+      "replies": 1,
+      "resolutions": 0,
+      "pull_requests": 1,
+      "pull_requests_open": 0,
+      "pull_requests_closed": 0,
+      "pull_requests_merged": 1,
+      "xp_breakdown": {
+        "issues": 10,
+        "replies": 1,
+        "resolutions": 0,
+        "pull_requests": 25
+      },
+      "xp": 36,
+      "rank": {
+        "minimum_xp": 25,
+        "title": "Group Address Gumshoe"
+      },
+      "medals": [
+        "Patch Pilot",
+        "Green Merge Ribbon"
+      ],
+      "position": 2
+    },
+    {
       "login": "hagbardZ",
       "issues": 1,
       "replies": 3,
@@ -435,31 +461,6 @@
         "title": "Bus Bug Scout"
       },
       "medals": [],
-      "position": 2
-    },
-    {
-      "login": "Cameloah",
-      "issues": 2,
-      "replies": 1,
-      "resolutions": 0,
-      "pull_requests": 1,
-      "pull_requests_open": 1,
-      "pull_requests_closed": 0,
-      "pull_requests_merged": 0,
-      "xp_breakdown": {
-        "issues": 10,
-        "replies": 1,
-        "resolutions": 0,
-        "pull_requests": 5
-      },
-      "xp": 16,
-      "rank": {
-        "minimum_xp": 10,
-        "title": "Bus Bug Scout"
-      },
-      "medals": [
-        "Patch Pilot"
-      ],
       "position": 3
     }
   ]

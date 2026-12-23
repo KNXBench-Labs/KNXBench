@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "repository": "KNXBench-Labs/KNXBench",
-  "generated_at": "2026-12-23T15:15:41Z",
+  "generated_at": "2026-12-23T19:24:52Z",
   "policy": {
     "excluded_logins": [
       "KNXBench-Labs",
@@ -419,17 +419,17 @@
       "issues": 2,
       "replies": 1,
       "resolutions": 0,
-      "pull_requests": 1,
-      "pull_requests_open": 0,
+      "pull_requests": 2,
+      "pull_requests_open": 1,
       "pull_requests_closed": 0,
       "pull_requests_merged": 1,
       "xp_breakdown": {
         "issues": 10,
         "replies": 1,
         "resolutions": 0,
-        "pull_requests": 25
+        "pull_requests": 30
       },
-      "xp": 36,
+      "xp": 41,
       "rank": {
         "minimum_xp": 25,
         "title": "Group Address Gumshoe"

@@ -359,6 +359,9 @@ pub struct ProgramCode {
     /// `Static/Parameters` placements by parameter id. A parameter with
     /// no placement (it lives nowhere in memory) has no entry.
     pub parameters: BTreeMap<String, ParameterPlacement>,
+    /// `ModuleDef/Static/ComObjects/ComObject/@BaseNumber` by `ComObject/@Id`: the
+    /// argument whose bound value plus the local `@Number` is the object number.
+    pub module_object_bases: BTreeMap<String, String>,
     /// `Static/ParameterTypes/ParameterType/TypeTime/@Unit` by parameter
     /// type id, verbatim; `None` where a `TypeTime` declares no unit. The
     /// database stores no unit column (ADR-0041), and a time value's

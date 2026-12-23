@@ -291,6 +291,21 @@ impl Parser<'_> {
                     );
                     None
                 }
+                (ModuleScope::Static, "ComObjects") if !child.empty => {
+                    // Only `@BaseNumber` is read; the objects themselves come from
+                    // the database. The subtree is consumed here.
+                    while let Some(object) = self.next_inside("ComObjects")? {
+                        if object.name == "ComObject" {
+                            let a = &object.attributes;
+                            if let (Some(id), Some(base)) = (a.get("Id"), a.get("BaseNumber")) {
+                                code.module_object_bases
+                                    .insert(id.to_string(), base.to_string());
+                            }
+                        }
+                        self.skip(&object)?;
+                    }
+                    Some((ModuleScope::Consumed, Occurrence::Static(index)))
+                }
                 (ModuleScope::Parameters, "Union") => {
                     Some((ModuleScope::Union, Occurrence::Union(index)))
                 }

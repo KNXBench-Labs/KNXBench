@@ -972,3 +972,86 @@ fn base_offset_resolves_by_argument_id() {
     let image = build(&conn, &request).unwrap();
     assert_eq!(image.segment("S").unwrap().octets[6], 1);
 }
+
+/// Two static `Module`s of `MD` binding `Base` 10 and 20; the module object
+/// has local `Number` 2 and takes its base from `Base` (by argument Id).
+fn numbered_program(second_base: &str) -> String {
+    PROGRAM
+        .replace(
+            "</ParameterRefs>\n</Static>",
+            r#"</ParameterRefs>
+<ComObjects><ComObject Id="MD_O-2" Name="m" Text="m" Number="2" BaseNumber="MD_A-1" FunctionText="" ObjectSize="1 Bit" ReadFlag="Disabled" WriteFlag="Enabled" CommunicationFlag="Enabled" TransmitFlag="Disabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" /></ComObjects>
+<ComObjectRefs><ComObjectRef Id="MD_O-2_R-1" RefId="MD_O-2" /></ComObjectRefs>
+</Static>"#,
+        )
+        .replace(
+            r#"<Dynamic><ParameterRefRef RefId="MP_R" /></Dynamic>"#,
+            r#"<Dynamic><ParameterRefRef RefId="MP_R" /><ComObjectRefRef RefId="MD_O-2_R-1" /></Dynamic>"#,
+        )
+        .replace(
+            r#"<Module Id="MI_M-1" RefId="MD"><NumericArg RefId="MD_A-1" Value="4" /></Module>"#,
+            &format!(
+                r#"<Module Id="MI_M-1" RefId="MD"><NumericArg RefId="MD_A-1" Value="10" /></Module><Module Id="MI_M-2" RefId="MD"><NumericArg RefId="MD_A-1" Value="{second_base}" /></Module>"#
+            ),
+        )
+}
+
+/// Each active module object's number, by `Module/@Id`.
+fn module_object_numbers(xml: &str) -> Vec<(String, Result<u16, String>)> {
+    let (_dir, conn, _) = fixture(xml);
+    let code = knx_productdb::code::load_program_code(&conn, ID)
+        .unwrap()
+        .unwrap();
+    let evaluation = evaluate_device(&conn, ID, Vec::new(), &[]).unwrap();
+    let mut numbers: Vec<_> = evaluation
+        .activation
+        .com_object_refs
+        .iter()
+        .filter_map(|active| {
+            let scope = active.scope.as_ref()?;
+            let view = knx_productdb::query::com_object_view(&conn, ID, &active.ref_id, None)
+                .unwrap()
+                .unwrap();
+            let number = knx_productdb::image::module_object_number(
+                &conn,
+                ID,
+                &code,
+                &active.ref_id,
+                scope,
+                &view,
+            );
+            Some((
+                scope.module_id.clone().unwrap_or_default(),
+                number.map_err(|e| e.to_string()),
+            ))
+        })
+        .collect();
+    numbers.sort();
+    numbers
+}
+
+#[test]
+fn a_module_object_is_numbered_by_its_base_argument_plus_its_local_number() {
+    assert_eq!(
+        module_object_numbers(&numbered_program("20")),
+        [
+            ("MI_M-1".to_string(), Ok(12)),
+            ("MI_M-2".to_string(), Ok(22))
+        ]
+    );
+}
+
+#[test]
+fn an_unusable_module_object_number_is_refused_by_name() {
+    for (base, cause) in [
+        ("x", "BaseNumber argument"),
+        ("65534", "object number 65536"),
+    ] {
+        let numbers = module_object_numbers(&numbered_program(base));
+        let (_, second) = &numbers[1];
+        assert!(
+            matches!(second, Err(e) if e.contains(cause)),
+            "{base}: {numbers:?}"
+        );
+    }
+}

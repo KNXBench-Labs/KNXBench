@@ -579,6 +579,22 @@ mod tests {
         assert_eq!(nodes[0].activation, ComObjectActivation::Undetermined);
     }
 
+    /// A `Button` runs a script only when clicked and has no children, so
+    /// it cannot hide a ref: an object nothing activates stays `Inactive`.
+    #[test]
+    fn a_button_leaves_an_unactivated_object_inactive() {
+        let trees = ProgramTrees::single(DynamicTree::from_nodes(vec![
+            nd(1, None, "Dynamic"),
+            channel(2, 1, "CH-1", "A"),
+            nd(3, Some(2), "Button"),
+            com_ref(4, 2, "O-1"),
+        ]));
+        let keys = HashMap::from([(1, unscoped("O-1")), (2, unscoped("O-2"))]);
+        let nodes = run(&trees, &keys, &[], &HashMap::new(), &[1, 2]);
+        assert_eq!(nodes[0].activation, ComObjectActivation::Active);
+        assert_eq!(nodes[1].activation, ComObjectActivation::Inactive);
+    }
+
     fn instance(id: u32, ref_id: &str) -> knx_core::ModuleInstance {
         knx_core::ModuleInstance {
             id: knx_core::ModuleInstanceId(id),

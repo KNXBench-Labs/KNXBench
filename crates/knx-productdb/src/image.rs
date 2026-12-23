@@ -1569,9 +1569,11 @@ fn activate_values(
             // leaf under a `when` naming a `ParameterBlock`). The image
             // holds no titles, so the walk leaving it unrecognized decides
             // nothing here. Anything *below* one is still named by its own
-            // `RefBelowSkippedNode` and still refuses the image.
+            // `RefBelowSkippedNode` and still refuses the image. A `Button`
+            // runs a script only when clicked and holds no value, so the
+            // image is the same with or without it.
             Diagnostic::UnrecognizedNode { kind, .. }
-                if kind == "Rename" || kind == "ParameterBlockRename" => {}
+                if kind == "Rename" || kind == "ParameterBlockRename" || kind == "Button" => {}
             _ => undecided.push(scoped.clone()),
         }
     }
@@ -3251,6 +3253,29 @@ mod tests {
                 ),
                 other => panic!("{kind}: expected Evaluation, got {other}"),
             }
+        }
+    }
+
+    #[test]
+    fn a_button_does_not_hold_up_the_image_but_a_reference_below_one_does() {
+        let button = PROGRAM.replace(
+            r#"<when test="1">"#,
+            r#"<when test="1"><Button Id="B-1" Text="Reset" EventHandler="reset" />"#,
+        );
+        build(&button, &[], vec![]).expect("a Button holds no value");
+
+        let hiding = PROGRAM.replace(
+            r#"<when test="1">"#,
+            r#"<when test="1"><Button Id="B-1" Text="x"><ParameterRefRef RefId="P-2_R-2" /></Button>"#,
+        );
+        match build(&hiding, &[], vec![]).unwrap_err() {
+            ImageError::Evaluation(diagnostics) => assert!(
+                diagnostics
+                    .iter()
+                    .all(|d| matches!(d.diagnostic, Diagnostic::RefBelowSkippedNode { .. })),
+                "{diagnostics:?}"
+            ),
+            other => panic!("expected Evaluation, got {other}"),
         }
     }
 

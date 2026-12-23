@@ -1342,7 +1342,7 @@ impl Diagnostic {
 
     /// Whether this diagnostic can stand between a ref and its activation
     /// (ISSUE-08): after it, "not activated" may be wrong, not just
-    /// conditional. `false` only for the two that cannot:
+    /// conditional. `false` only for the three that cannot:
     ///
     /// - `NoBranchMatched`: the `choose` read a known value and no `when`
     ///   covers it. Activating nothing is the evaluator's `[A]` rule, and
@@ -1351,6 +1351,9 @@ impl Diagnostic {
     ///   the same evidence.
     /// - `UnresolvedTextPlaceholder`: about label text, never about which
     ///   refs activate.
+    /// - `UnrecognizedNode` of a `Button`: a script handler that runs only
+    ///   when clicked and never has children; a ref placed below one is
+    ///   still reported as `RefBelowSkippedNode`.
     ///
     /// Every other variant means some subtree was not walked or not walked
     /// with a known value, so an object not activated may still be.
@@ -1359,6 +1362,7 @@ impl Diagnostic {
             Diagnostic::NoBranchMatched { .. } | Diagnostic::UnresolvedTextPlaceholder { .. } => {
                 false
             }
+            Diagnostic::UnrecognizedNode { kind, .. } if kind == "Button" => false,
             Diagnostic::UnparsableTest { .. }
             | Diagnostic::UnresolvedParamRef { .. }
             | Diagnostic::UnsupportedControlKind { .. }

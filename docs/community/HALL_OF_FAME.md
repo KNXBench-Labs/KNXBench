@@ -10,9 +10,9 @@ with the details. You do not need to write code to earn a place here.
 | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | 1 | [@thengsty](https://github.com/thengsty) | Application Apocalypse Survivor | 🏅 Golden Bus Probe<br>🏅 Double-Decade Fault Finder<br>🏅 Topology Treasure Hunter<br>🏅 Four-Line Fault Patrol<br>🏅 Loose End Lasso<br>🏅 Regression Repair Ribbon<br>🏅 Acknowledgement Ace<br>🏅 Closed-Loop Champion<br>🏅 Quarter-Century Quencher<br>🏅 Topology Peacekeeper<br>🏅 Phantom Fault Buster<br>🏅 Bus Serenity Badge<br>🏅 Patch Pilot<br>🏅 Green Merge Ribbon | **688** | 43 | 48 | 40 | 1 | 0 | 1 | 0 | 215 issue + 48 reply + 400 completion + 25 PR |
 | 2 | [@hagbardZ](https://github.com/hagbardZ) | Bus Bug Scout | — | **18** | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 5 issue + 3 reply + 10 completion + 0 PR |
-| 3 | [@Cameloah](https://github.com/Cameloah) | Bus Bug Scout | — | **10** | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 10 issue + 0 reply + 0 completion + 0 PR |
+| 3 | [@Cameloah](https://github.com/Cameloah) | Bus Bug Scout | 🏅 Patch Pilot | **16** | 2 | 1 | 0 | 1 | 1 | 0 | 0 | 10 issue + 1 reply + 0 completion + 5 PR |
 
-*Snapshot: 2026-12-22T08:44:54Z.*
+*Snapshot: 2026-12-23T14:53:22Z.*
 
 ## How the points work
 

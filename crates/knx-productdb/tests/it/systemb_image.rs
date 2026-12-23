@@ -162,3 +162,159 @@ fn the_memory_builders_still_refuse_relative_segments() {
     };
     assert!(what.contains("relative"), "{what}");
 }
+
+/// Two static instances of `MD-1`, whose object (local 1) takes its base from
+/// argument `A-1`; a module `choose` no value matches and a `Button` decide nothing.
+fn module_program(second_base: &str) -> String {
+    default_program()
+        .replace(
+            "<AddressTable",
+            &format!(
+                r#"<ModuleDefs><ModuleDef Id="{ID}_MD-1" Name="ch"><Arguments><Argument Id="{ID}_MD-1_A-1" Name="B" /></Arguments><Static>
+<Parameters><Parameter Id="{ID}_MD-1_P-1" Name="mp" ParameterType="PT" Value="0" /></Parameters>
+<ParameterRefs><ParameterRef Id="{ID}_MD-1_P-1_R-1" RefId="{ID}_MD-1_P-1" /></ParameterRefs>
+<ComObjects><ComObject Id="{ID}_MD-1_O-2-1" Name="m" Text="m" Number="1" BaseNumber="{ID}_MD-1_A-1" FunctionText="" ObjectSize="1 Bit" ReadFlag="Disabled" WriteFlag="Enabled" CommunicationFlag="Enabled" TransmitFlag="Disabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" /></ComObjects>
+<ComObjectRefs><ComObjectRef Id="{ID}_MD-1_O-2-1_R-1" RefId="{ID}_MD-1_O-2-1" /></ComObjectRefs>
+</Static><Dynamic><ParameterRefRef RefId="{ID}_MD-1_P-1_R-1" /><ComObjectRefRef RefId="{ID}_MD-1_O-2-1_R-1" /><Button Id="BT" Text="x" EventHandler="h" />
+<choose ParamRefId="{ID}_MD-1_P-1_R-1"><when test="&gt;0"><ComObjectRefRef RefId="{ID}_MD-1_O-2-1_R-1" /></when></choose></Dynamic></ModuleDef></ModuleDefs>
+<AddressTable"#
+            ),
+        )
+        .replace(
+            "</ParameterBlock></ChannelIndependentBlock>",
+            &format!(
+                r#"</ParameterBlock><Module Id="{ID}_MD-1_M-1" RefId="{ID}_MD-1"><NumericArg RefId="{ID}_MD-1_A-1" Value="10" /></Module><Module Id="{ID}_MD-1_M-2" RefId="{ID}_MD-1"><NumericArg RefId="{ID}_MD-1_A-1" Value="{second_base}" /></Module></ChannelIndependentBlock>"#
+            ),
+        )
+}
+
+#[test]
+fn module_objects_are_numbered_base_plus_local() {
+    let (_dir, conn, request) = fixture(&module_program("20"));
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    let numbers: Vec<u8> = built.image.objects.iter().map(|o| o.number).collect();
+    assert_eq!(numbers, [2, 4, 11, 21]);
+    let objects = &built.tables.objects;
+    assert_eq!(u16::from_be_bytes([objects[0], objects[1]]), 21);
+    assert_ne!(
+        &objects[2 + 2 * 10..2 + 2 * 11],
+        &[0, 0],
+        "ASAP 11 described"
+    );
+    assert!(built
+        .image
+        .inferences
+        .iter()
+        .any(|i| i.rule == "module-object-number" && i.detail.contains("object 21")));
+}
+
+#[test]
+fn unusable_module_object_numbers_refuse() {
+    for (base, cause) in [
+        ("x", "BaseNumber argument"),
+        ("65535", "65535 + 1 exceeds 65535"),
+    ] {
+        let (_dir, conn, request) = fixture(&module_program(base));
+        let result = build_system_b_image(&conn, &request, AssociationFormat::Format1);
+        assert!(
+            matches!(&result, Err(ImageError::Unsupported { what }) if what.contains(cause)),
+            "{base}: {result:?}"
+        );
+    }
+}
+
+/// A linked module object must carry the number its instance computes; an
+/// imported local number (here 1) would land on another object and refuses.
+#[test]
+fn a_linked_module_object_needs_its_computed_number() {
+    use knx_core::*;
+    use knx_productdb::image_request::{image_request_for_device, DeviceRequestError};
+    let (_dir, conn, _) = fixture(&module_program("20"));
+    conn.execute(
+        "INSERT INTO hardware2program (id, manufacturer_id, hardware_id, application_program_ref, source_sha256) VALUES ('H2P', 'M-0002', 'H', ?1, '')",
+        [ID],
+    )
+    .unwrap();
+    let source = |id: &str| SourceRef {
+        path: id.into(),
+        ets_id: id.into(),
+    };
+    let project = |number: u16| {
+        let mut p = Project::new(Language("en".into()));
+        p.installations.push(Installation {
+            id: InstallationId(0),
+            name: "I".into(),
+            default_line: None,
+            multicast_address: None,
+            completion: CompletionStatus::FinishedDesign,
+            topology: Topology {
+                areas: vec![],
+                lines: vec![],
+                unassigned: vec![DeviceId(1)],
+            },
+            buildings: vec![],
+            group_ranges: vec![],
+            group_addresses: vec![GroupAddressEntry {
+                id: GroupAddressId(1),
+                source: source("GA-1"),
+                name: "a".into(),
+                address: GroupAddress::from_raw(0x0800),
+                central: false,
+                unfiltered: false,
+                range: None,
+                declared_dpt: Default::default(),
+                description: None,
+            }],
+            parameters: vec![],
+        });
+        p.devices.insert(DeviceInstance {
+            id: DeviceId(1),
+            source: source("D"),
+            name: "D".into(),
+            description: None,
+            address: Some("1.1.2".parse().unwrap()),
+            product_ref: String::new(),
+            program_ref: "H2P".into(),
+            commissioning: Default::default(),
+            visibility_calculated: true,
+            com_objects: vec![ComObjectInstanceId(1)],
+            binary_data: vec![],
+        });
+        p.devices.insert_module_instance(ModuleInstance {
+            id: ModuleInstanceId(1),
+            device: DeviceId(1),
+            source: source("MD-1_M-1"),
+            repeat_index: String::new(),
+            instance_ets_id: "MD-1_M-1_MI-1".into(),
+            arguments: vec![(source("MD-1_A-1"), "10".into())],
+        });
+        p.devices.insert_com_object(ComObjectInstance {
+            priority_edit: None,
+            saved_instance_priority: Default::default(),
+            id: ComObjectInstanceId(1),
+            source: source("MD-1_M-1_MI-1_O-2-1_R-1"),
+            device: DeviceId(1),
+            number,
+            text: Override::Absent,
+            description: Override::Absent,
+            dpt: Override::Absent,
+            flags: ResolvedFlags::none(),
+            size: None,
+            is_active: true,
+            links: vec![GroupLink {
+                ga: GroupAddressId(1),
+                direction: Direction::Send,
+            }],
+            module_instance: Some(ModuleInstanceId(1)),
+        });
+        p
+    };
+    let request = image_request_for_device(&conn, &project(11), DeviceId(1)).unwrap();
+    assert_eq!(request.links[0].object, 11);
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    assert_eq!(built.tables.association, [0, 1, 0, 1, 0, 11]);
+    assert!(matches!(
+        image_request_for_device(&conn, &project(1), DeviceId(1)),
+        Err(DeviceRequestError::ModuleObjectNumber { number: 1, ref cause, .. }) if cause.contains("numbers it 11")
+    ));
+}

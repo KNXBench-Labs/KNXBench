@@ -761,7 +761,17 @@ fn build_image_parts(
             types.value(parameter_ref, value)?;
         }
     }
-    let (values, mut activation) = activate(conn, request, &types)?;
+    let (values, mut activation) = match layout.system_b() {
+        Some(_) => activate_values(
+            conn,
+            program_id,
+            &request.values,
+            &types,
+            &request.module_instances,
+            true,
+        )?,
+        None => activate(conn, request, &types)?,
+    };
     if let Some(policy) = experimental {
         policy.extend_activation(&mut activation, &types)?;
         policy.validate_flag_overrides(request, &activation)?;
@@ -1191,10 +1201,39 @@ fn build_image_parts(
     let views = crate::query::com_object_views(conn, program_id, &ref_ids, None)?;
     let mut objects = Vec::with_capacity(ref_ids.len());
     let mut read_on_init = BTreeSet::new();
-    for ref_id in &ref_ids {
+    for (active, ref_id) in activation.com_object_refs.iter().zip(&ref_ids) {
         let view = views.get(*ref_id).ok_or_else(|| ImageError::Unsupported {
             what: format!("{ref_id}: no such ComObjectRef"),
         })?;
+        let numbered;
+        let view = match &active.scope {
+            None => view,
+            Some(scope) => {
+                // Every instance shares the ref id, so per-ref edits cannot say which one.
+                if request.flag_overrides.contains_key(*ref_id)
+                    || request.priority_statements.contains_key(*ref_id)
+                {
+                    return Err(ImageError::Unsupported {
+                        what: format!("{ref_id}: a flag or priority edit on a module object"),
+                    });
+                }
+                let number = module_object_number(conn, program_id, &code, ref_id, scope, view)?;
+                inferences.push(Inference {
+                    rule: "module-object-number",
+                    detail: format!(
+                        "{ref_id} in {:?}: object {number} = BaseNumber argument + local Number",
+                        scope.module_id
+                    ),
+                    reference:
+                        "docs/adr/0189-accepted-wp07-mapping-is-the-module-instance-authority.md",
+                });
+                numbered = crate::query::ComObjectView {
+                    number: Some(i64::from(number)),
+                    ..view.clone()
+                };
+                &numbered
+            }
+        };
         if let Some(stated) = request.priority_statements.get(*ref_id) {
             if view.priority.as_deref() != Some(stated.as_str()) {
                 return Err(ImageError::PriorityDiffers {
@@ -1573,13 +1612,31 @@ pub(crate) fn activate(
     request: &ImageRequest,
     types: &ParameterTypes,
 ) -> Result<(ValueMap, Activation), ImageError> {
-    activate_values(
+    let activated = activate_values(
         conn,
         &request.program_id,
         &request.values,
         types,
         &request.module_instances,
-    )
+        false,
+    )?;
+    refuse_module_objects(&activated.1)?;
+    Ok(activated)
+}
+
+/// Module object numbering (`BaseNumber` + local `Number`) is admitted for
+/// System B only; every other path refuses an active module-scoped ref by name.
+pub(crate) fn refuse_module_objects(activation: &Activation) -> Result<(), ImageError> {
+    match activation
+        .com_object_refs
+        .iter()
+        .find(|a| a.scope.is_some())
+    {
+        Some(active) => Err(ImageError::Unsupported {
+            what: format!("{}: a module instance", active.ref_id),
+        }),
+        None => Ok(()),
+    }
 }
 
 /// Validate one module-qualified value key against the explicit authority and
@@ -1706,6 +1763,7 @@ fn activate_values(
     choices: &BTreeMap<String, String>,
     types: &ParameterTypes,
     module_instances: &[knx_core::ModuleInstance],
+    system_b: bool,
 ) -> Result<(ValueMap, Activation), ImageError> {
     let mut supplied: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     let mut candidates: Vec<(String, String, String, String, String, String)> = Vec::new();
@@ -1771,9 +1829,10 @@ fn activate_values(
                 param_ref: Some(param_ref),
                 observed_value,
                 ..
-            } if scoped.scope.is_none() => {
+            } if scoped.scope.is_none() || system_b => {
                 // Nothing is active under a legal value no `when` covers;
-                // an illegal one is refused here.
+                // an illegal one is refused here. Inside a module (System B
+                // only) the value is the instance's own or the declared default.
                 types.value(param_ref, observed_value)?;
             }
             // A `Rename`/`ParameterBlockRename` leaf only retitles a
@@ -1791,21 +1850,6 @@ fn activate_values(
     }
     if !undecided.is_empty() {
         return Err(ImageError::Evaluation(undecided));
-    }
-    // Module-scoped ComObjectRefs stay refused by name: the group-object
-    // table arithmetic (`BaseNumber` argument + local `Number`) is counted
-    // in the WP-07 witness but not simulator-verified, so no object number
-    // is written for a module instance in this build. Module-scoped
-    // *parameters* are admitted below by `build_image_selected`, which
-    // resolves each instantiation's `BaseOffset` argument.
-    if let Some(active) = activation
-        .com_object_refs
-        .iter()
-        .find(|active| active.scope.is_some())
-    {
-        return Err(ImageError::Unsupported {
-            what: format!("{}: a module instance", active.ref_id),
-        });
     }
     Ok((values, activation))
 }

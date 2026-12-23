@@ -259,6 +259,14 @@ pub enum DeviceRequestError {
         number: u16,
         com_object_ref: String,
     },
+    /// A linked module object's number is not its instance's `BaseNumber`
+    /// argument plus its local `Number`, or that sum cannot be derived.
+    ModuleObjectNumber {
+        device: DeviceId,
+        number: u16,
+        com_object_ref: String,
+        cause: String,
+    },
 }
 
 impl fmt::Display for DeviceRequestError {
@@ -273,6 +281,16 @@ impl fmt::Display for DeviceRequestError {
             } => write!(
                 f,
                 "device {}: object {number} ({com_object_ref}) has links, but the parameters do not activate it",
+                device.0
+            ),
+            Self::ModuleObjectNumber {
+                device,
+                number,
+                com_object_ref,
+                cause,
+            } => write!(
+                f,
+                "device {}: linked module object {number} ({com_object_ref}): {cause}",
                 device.0
             ),
         }
@@ -335,6 +353,7 @@ fn check_linked_objects_are_active(
         .get(device)
         .ok_or(ProjectRequestError::UnknownDevice(device))?;
     let active = active_unscoped_com_object_refs(conn, program_id, &request.values)?;
+    let mut modules = None;
     for id in &instance.com_objects {
         let Some(object) = project.devices.com_object(*id) else {
             continue;
@@ -347,6 +366,37 @@ fn check_linked_objects_are_active(
             &object.source.ets_id,
             object.module_instance.is_some(),
         );
+        if let Some(module) = object.module_instance {
+            let numbers = match &mut modules {
+                Some(numbers) => numbers,
+                None => modules.insert(active_module_object_numbers(conn, program_id, request)?),
+            };
+            let module = project
+                .devices
+                .module_instance(module)
+                .map(|m| format!("{program_id}_{}", m.source.ets_id));
+            let refuse = |cause: String| DeviceRequestError::ModuleObjectNumber {
+                device,
+                number: object.number,
+                com_object_ref: com_object_ref.clone(),
+                cause,
+            };
+            match numbers.get(&(module.unwrap_or_default(), com_object_ref.clone())) {
+                None => {
+                    return Err(DeviceRequestError::LinkOnInactiveObject {
+                        device,
+                        number: object.number,
+                        com_object_ref,
+                    })
+                }
+                Some(Err(cause)) => return Err(refuse(cause.clone())),
+                Some(Ok(expected)) if *expected != object.number => {
+                    return Err(refuse(format!("the program numbers it {expected}")))
+                }
+                Some(Ok(_)) => {}
+            }
+            continue;
+        }
         if !active.contains(com_object_ref.as_str()) {
             return Err(DeviceRequestError::LinkOnInactiveObject {
                 device,
@@ -356,6 +406,44 @@ fn check_linked_objects_are_active(
         }
     }
     Ok(())
+}
+
+/// Each active module object's number (or why it has none), by `Module/@Id`
+/// and `ComObjectRef` id.
+type ModuleObjectNumbers = BTreeMap<(String, String), Result<u16, String>>;
+
+fn active_module_object_numbers(
+    conn: &Connection,
+    program_id: &str,
+    request: &ImageRequest,
+) -> Result<ModuleObjectNumbers, DeviceRequestError> {
+    let supplied = request.values.clone().into_iter().collect();
+    let values = resolve_values(conn, program_id, &supplied)?;
+    let activation = evaluate(&load_program_trees(conn, program_id)?, &values);
+    let code = crate::code::load_program_code(conn, program_id)
+        .map_err(|e| e.to_string())
+        .and_then(|code| code.ok_or_else(|| "no retained program code".to_string()));
+    let mut numbers = BTreeMap::new();
+    for active in &activation.com_object_refs {
+        let Some(scope) = &active.scope else { continue };
+        let number = crate::query::com_object_view(conn, program_id, &active.ref_id, None)?
+            .ok_or_else(|| "no such ComObjectRef".to_string())
+            .and_then(|view| Ok((view, code.as_ref().map_err(Clone::clone)?)))
+            .and_then(|(view, code)| {
+                crate::image::module_object_number(
+                    conn,
+                    program_id,
+                    code,
+                    &active.ref_id,
+                    scope,
+                    &view,
+                )
+                .map_err(|e| e.to_string())
+            });
+        let module = scope.module_id.clone().unwrap_or_default();
+        numbers.insert((module, active.ref_id.clone()), number);
+    }
+    Ok(numbers)
 }
 
 /// The `ComObjectRef` ids the program's `Dynamic` tree activates outside

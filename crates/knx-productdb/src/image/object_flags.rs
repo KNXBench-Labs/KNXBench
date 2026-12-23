@@ -107,7 +107,8 @@ pub fn resolve_effective_object_flags_with_refs(
         types.value(reference, value)?;
     }
     let (resolved_values, activation) =
-        activate_values(conn, program_id, values, &types, module_instances)?;
+        activate_values(conn, program_id, values, &types, module_instances, false)?;
+    super::refuse_module_objects(&activation)?;
     // A Background Assign can write an invisible controller after evaluation.
     // Share the image's consistency check before calling its object set known:
     // the activation must agree with the values the image would actually write.

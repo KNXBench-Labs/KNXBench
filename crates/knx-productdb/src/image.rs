@@ -1599,6 +1599,44 @@ fn activate_values(
     Ok((values, activation))
 }
 
+/// A module object's number: its `ComObject/@BaseNumber` argument, as bound in
+/// `scope`, plus its local `@Number`. Anything unbound or non-numeric refuses.
+pub fn module_object_number(
+    conn: &Connection,
+    program_id: &str,
+    code: &ProgramCode,
+    ref_id: &str,
+    scope: &crate::dynamic::evaluate::ModuleScope,
+    view: &crate::query::ComObjectView,
+) -> Result<u16, ImageError> {
+    let refuse = |why: String| ImageError::Unsupported {
+        what: format!("{ref_id}: {why}"),
+    };
+    let object: String = conn
+        .query_row(
+            "SELECT com_object_id FROM com_object_ref WHERE program_id = ?1 AND id = ?2",
+            [program_id, ref_id],
+            |r| r.get(0),
+        )
+        .map_err(|e| refuse(format!("no ComObject ({e})")))?;
+    let base_arg = code
+        .module_object_bases
+        .get(&object)
+        .ok_or_else(|| refuse(format!("module object {object} has no BaseNumber")))?;
+    let raw = scope
+        .argument_by_id(base_arg)
+        .or_else(|| scope.argument(base_arg))
+        .ok_or_else(|| refuse(format!("BaseNumber argument {base_arg:?} unbound")))?;
+    let base: u32 = raw
+        .parse()
+        .map_err(|_| refuse(format!("BaseNumber argument {base_arg:?} is {raw:?}")))?;
+    let local = view
+        .number
+        .and_then(|n| u32::try_from(n).ok())
+        .ok_or_else(|| refuse("no local Number".into()))?;
+    u16::try_from(base + local).map_err(|_| refuse(format!("object number {}", base + local)))
+}
+
 /// `[A]` (ADR-0086, RESEARCH §19.12) The parameters not written because a
 /// later member of their union holds the bits they share, and the
 /// inference that says so for each.

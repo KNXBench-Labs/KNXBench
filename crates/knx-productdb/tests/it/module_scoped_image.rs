@@ -1045,7 +1045,8 @@ fn a_module_object_is_numbered_by_its_base_argument_plus_its_local_number() {
 fn an_unusable_module_object_number_is_refused_by_name() {
     for (base, cause) in [
         ("x", "BaseNumber argument"),
-        ("65534", "object number 65536"),
+        ("65534", "65534 + 2 exceeds 65535"),
+        ("4294967295", "4294967295 + 2 exceeds 65535"),
     ] {
         let numbers = module_object_numbers(&numbered_program(base));
         let (_, second) = &numbers[1];

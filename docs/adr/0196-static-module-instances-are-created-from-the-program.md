@@ -20,6 +20,15 @@ generated object table types (ASAPs 1, 4–9, 16, 25, 31, 32, 35, …, 98) match
 factory table of an AKS-0416.04S. Assumed: Project Schema 23 §1.2.5.18 names a
 static module's one instance `<Module RefId>_MI-1`.
 
+How the device check was done (2026-12-22, authorized by the device's owner):
+one AKS-0416.04S still holding its factory application (only its
+individual address had been set) on a table-top test bench, no installation
+attached, reached over a KNXnet/IP tunnel. Read only: `A_PropertyValue_Read`
+of the object table's load object (PID 7 table reference, PID 27 memory
+control block), then `A_Memory_Read` of the table it points to. The table
+it was compared with came from a local System-B image build, which is not
+part of this change.
+
 ## Decision
 
 When an edit activates a module object and the program-side `Module/@Id`

@@ -1456,12 +1456,8 @@ pub struct BoundArgument {
 }
 
 impl ModuleScope {
-    /// The value bound to `name` in *this* scope. Deliberately not
-    /// recursive up the `parent` chain: `Identifier50_t` names a
-    /// `ModuleDef`'s own argument (**[D]**, §1.1.3.9), the corpus has no
-    /// nested `Module` at all to show otherwise (**[V]**), and inventing
-    /// outer-scope inheritance would be inventing semantics.
-    /// Looked up by `Argument/@Id`, as `Memory/@BaseOffset` refers to it.
+    /// The value bound to the argument with `Argument/@Id` `id` in this
+    /// scope, as `Memory/@BaseOffset` and `ComObject/@BaseNumber` refer to it.
     pub fn argument_by_id(&self, id: &str) -> Option<&str> {
         self.arguments
             .iter()
@@ -1469,7 +1465,11 @@ impl ModuleScope {
             .map(|a| a.value.as_str())
     }
 
-    /// The value bound to the argument named `name` in this scope.
+    /// The value bound to `name` in *this* scope. Deliberately not
+    /// recursive up the `parent` chain: `Identifier50_t` names a
+    /// `ModuleDef`'s own argument (**[D]**, §1.1.3.9), the corpus has no
+    /// nested `Module` at all to show otherwise (**[V]**), and inventing
+    /// outer-scope inheritance would be inventing semantics.
     pub fn argument(&self, name: &str) -> Option<&str> {
         self.arguments
             .iter()

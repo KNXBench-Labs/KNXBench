@@ -1634,7 +1634,9 @@ pub fn module_object_number(
         .number
         .and_then(|n| u32::try_from(n).ok())
         .ok_or_else(|| refuse("no local Number".into()))?;
-    u16::try_from(base + local).map_err(|_| refuse(format!("object number {}", base + local)))
+    base.checked_add(local)
+        .and_then(|n| u16::try_from(n).ok())
+        .ok_or_else(|| refuse(format!("object number {base} + {local} exceeds 65535")))
 }
 
 /// `[A]` (ADR-0086, RESEARCH §19.12) The parameters not written because a

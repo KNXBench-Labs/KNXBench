@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "repository": "KNXBench-Labs/KNXBench",
-  "generated_at": "2026-12-23T19:24:52Z",
+  "generated_at": "2026-12-24T12:33:53Z",
   "policy": {
     "excluded_logins": [
       "KNXBench-Labs",
@@ -420,19 +420,19 @@
       "replies": 1,
       "resolutions": 0,
       "pull_requests": 2,
-      "pull_requests_open": 1,
+      "pull_requests_open": 0,
       "pull_requests_closed": 0,
-      "pull_requests_merged": 1,
+      "pull_requests_merged": 2,
       "xp_breakdown": {
         "issues": 10,
         "replies": 1,
         "resolutions": 0,
-        "pull_requests": 30
+        "pull_requests": 50
       },
-      "xp": 41,
+      "xp": 61,
       "rank": {
-        "minimum_xp": 25,
-        "title": "Group Address Gumshoe"
+        "minimum_xp": 50,
+        "title": "Topology Trouble Detective"
       },
       "medals": [
         "Patch Pilot",

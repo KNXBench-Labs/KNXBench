@@ -88,6 +88,7 @@ mod system2_probe_preview;
 mod system2_procedure_candidate;
 mod system2_program_code;
 mod system2_public_package;
+mod systemb_image;
 mod text_parameter_refs;
 mod v16_rewind;
 mod v17_rewind;

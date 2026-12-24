@@ -276,7 +276,7 @@ Program/catalogue/hardware/master translations are ingested. Remaining semantics
 ### 68. Repeated-module activation
 
 **Ledger status:** `ACCEPTED_BOUNDARY` ([KL-68](status/LEDGER.md#snapshot-ids)).
-Own instance values are readable without sibling/default substitution. Software-scope acceptance (2 December 2026), WP-48 F14 (ADR-0189 Proposed): module-qualified stored values are also written per instance at image building with explicit ModuleInstance authority and named refusals. This covers bounded offline per-instance image bytes only, not released-product, hardware or download acceptance. Repeat-driven activation and general repeated-module editing remain unsupported.
+Own instance values are readable without sibling/default substitution. Software-scope acceptance (2 December 2026), WP-48 F14 (ADR-0189 Proposed): module-qualified stored values are also written per instance at image building with explicit ModuleInstance authority and named refusals. This covers bounded offline per-instance image bytes only, not released-product, hardware or download acceptance. Repeat-driven activation and general repeated-module editing remain unsupported. A static `Module` (no `Repeat`, not nested) gets its `_MI-1` instance from the program when a parameter activates its objects ([ADR-0196](adr/0196-static-module-instances-are-created-from-the-program.md), Proposed); the `_MI-1` id and the stored argument ids (`MD-n_A-m`, program prefix stripped) are not verified against an ETS export, and download images still refuse module objects.
 [Details and history](limitations/KL-068-repeated-module-activation.md)
 
 <a id="catalogue-kl-069"></a>

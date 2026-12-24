@@ -21,8 +21,13 @@ activated module objects. Caption matching is no substitute.
 ## Current state
 
 Read-only own instance values and unscoped object creation are delivered. A
-parameter write that would activate a module object not already represented
-by an imported instance is refused as a whole; the project stays unchanged.
+parameter write that activates an object of a static `Module` (no `MI-`
+counter, not nested) creates that module's `_MI-1` instance from the program's
+literal arguments and numbers the object `BaseNumber` + local `Number`
+([ADR-0196](../adr/0196-static-module-instances-are-created-from-the-program.md),
+Proposed). Any other write that would activate a module object not already
+represented by an imported instance is refused as a whole; the project stays
+unchanged. Download images still refuse module objects.
 
 **WP07-S1 (14 November 2026; ships in Alpha 22):** an imported module
 object with unresolved own instance authority projects `Undetermined` without

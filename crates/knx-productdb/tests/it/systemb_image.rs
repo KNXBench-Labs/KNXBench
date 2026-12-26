@@ -333,6 +333,24 @@ fn the_object_table_spans_inactive_static_and_module_objects() {
     );
 }
 
+/// An inactive instance widens the table, but its object stays disabled.
+#[test]
+fn an_inactive_module_instance_sets_the_span_but_not_its_objects() {
+    // M-3 (base 40) sits in a branch P's default 7 never takes.
+    let inactive = format!(
+        r#"<choose ParamRefId="P_R"><when test="0"><Module Id="{ID}_MD-1_M-3" RefId="{ID}_MD-1"><NumericArg RefId="{ID}_MD-1_A-1" Value="40" /></Module></when></choose></ChannelIndependentBlock>"#
+    );
+    let xml = module_program("20").replace("</ChannelIndependentBlock>", &inactive);
+    let (_dir, conn, request) = fixture(&xml);
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    let objects = &built.tables.objects;
+    let descriptor = |asap: usize| &objects[2 * asap..2 * asap + 2];
+    assert_eq!(u16::from_be_bytes([objects[0], objects[1]]), 41);
+    assert_ne!(descriptor(21), [0, 0], "M-2 object described");
+    assert_eq!(descriptor(41), [0, 0], "M-3 object disabled");
+    assert!(!built.image.objects.iter().any(|o| o.number == 41));
+}
+
 #[test]
 fn a_module_object_without_base_number_refuses_the_span() {
     let xml = module_program("20").replace(&format!(r#" BaseNumber="{ID}_MD-1_A-1""#), "");

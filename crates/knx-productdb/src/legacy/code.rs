@@ -585,6 +585,7 @@ pub fn load_legacy_program_code(
         has_download_invisible_parameters: false,
         has_fixup_list: false, // Legacy projection has no XML FixupList declaration.
         legacy_patch_always: BTreeSet::new(), // Presence tracks the XML attribute only.
+        module_legacy_patch_always: BTreeSet::new(),
         // This XML matcher is not an EX-IM rights/safety assessment.
         customer_adjustable: Default::default(),
         // EX-IM `program_plugin` rows are not mapped (KL-006): not refused here.

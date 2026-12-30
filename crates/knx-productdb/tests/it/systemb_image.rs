@@ -279,6 +279,43 @@ fn module_program(second_base: &str) -> String {
 }
 
 #[test]
+fn legacy_patch_always_on_module_parameters_refuses_with_or_without_activation() {
+    let id = format!("{ID}_MD-1_P-2");
+    let xml = module_program("20")
+        .replace(r#"Size="8" LoadStateMachine"#, r#"Size="32" LoadStateMachine"#)
+        .replace(
+            r#"Value="0" /></Parameters>"#,
+            &format!(r#"Value="0" /><Parameter Id="{id}" Name="patch" ParameterType="PT" Value="9"><Memory CodeSegment="RS" Offset="0" BitOffset="0" BaseOffset="{ID}_MD-1_A-1" /></Parameter></Parameters>"#),
+        )
+        .replace(
+            &format!(r#"RefId="{ID}_MD-1_P-1" /></ParameterRefs>"#),
+            &format!(r#"RefId="{ID}_MD-1_P-1" /><ParameterRef Id="{id}_R-1" RefId="{id}" /></ParameterRefs>"#),
+        );
+    let inactive = &xml;
+    let active = xml.replace(
+        &format!(r#"<ParameterRefRef RefId="{ID}_MD-1_P-1_R-1" />"#),
+        &format!(
+            r#"<ParameterRefRef RefId="{ID}_MD-1_P-1_R-1" /><ParameterRefRef RefId="{id}_R-1" />"#
+        ),
+    );
+    for (xml, expected) in [(inactive, 0), (&active, 9)] {
+        let (_dir, conn, request) = fixture(xml);
+        let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+        let octets = &built.image.segment("RS").unwrap().octets;
+        assert_eq!([octets[10], octets[20]], [expected; 2]);
+
+        let flagged = xml.replace(
+            r#"Name="patch""#,
+            r#"Name="patch" LegacyPatchAlways="true""#,
+        );
+        assert_eq!(
+            refusal(&flagged),
+            format!("SystemB LegacyPatchAlways on {id}, inactive or in a module, requires a separate source interpretation")
+        );
+    }
+}
+
+#[test]
 fn module_objects_are_numbered_base_plus_local() {
     let (_dir, conn, request) = fixture(&module_program("20"));
     let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();

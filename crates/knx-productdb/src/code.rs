@@ -345,9 +345,12 @@ pub struct ProgramCode {
     /// Presence of source `Static/FixupList`, even an empty declaration.
     /// Contents remain in the original XML; no fixup semantics are inferred.
     pub has_fixup_list: bool,
-    /// Ids of the Static parameters and Union members that carry
+    /// Ids of the root Static parameters and Union members that carry
     /// `LegacyPatchAlways`, whatever its value. Original XML is retained.
     pub legacy_patch_always: BTreeSet<String>,
+    /// Module parameters and union members that carry `LegacyPatchAlways`.
+    /// An absent Id does not erase the declaration. System B checks these separately.
+    pub module_legacy_patch_always: BTreeSet<Option<String>>,
     /// Ordered declarations in the bounded regular-write policy scope, with private raw evidence.
     pub customer_adjustable: CustomerAdjustableDeclarations,
     /// `Static/Extension/@EtsDownloadPlugin`, the GUID of the vendor
@@ -378,7 +381,7 @@ pub struct ProgramCode {
 }
 
 impl ProgramCode {
-    /// Whether any parameter carries `LegacyPatchAlways`.
+    /// Whether any root parameter carries `LegacyPatchAlways`.
     pub fn has_legacy_patch_always(&self) -> bool {
         !self.legacy_patch_always.is_empty()
     }

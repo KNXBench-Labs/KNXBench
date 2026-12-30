@@ -709,7 +709,7 @@ fn build_image_parts(
     // The strict source-image entries require this unresolved declaration to
     // be closed. Easy3 keeps its existing inference policy; changing its
     // established source/execution contract is a separate compatibility task.
-    // System B admits it once every flagged parameter is shown active below.
+    // System B separately checks root writes and module declarations below.
     if layout != ImageLayout::Easy3
         && layout.system_b().is_none()
         && experimental.is_none()
@@ -1152,7 +1152,7 @@ fn build_image_parts(
         written.insert(parameter.to_string(), (parameter_ref.to_string(), value));
     }
     if layout.system_b().is_some() {
-        refuse_inactive_legacy_patch(&code, &written, &written_scoped)?;
+        refuse_unresolved_system_b_legacy_patch(&code, &written, &written_scoped)?;
         let floats = parameter_fields
             .iter()
             .filter(|field| matches!(field.value, AttributedValue::Float { .. }))
@@ -1539,22 +1539,28 @@ fn system_b_tables(
     })
 }
 
-/// `LegacyPatchAlways` only changes what an inactive parameter writes: an
-/// active one writes its value either way. So a System-B image is exact
-/// when every flagged parameter in memory was written active, outside any
-/// module (an instance may leave it inactive); any other case is refused.
-fn refuse_inactive_legacy_patch(
+/// A flagged root parameter with placement must be written by the active
+/// root path. Refuse module declarations independently of recorded writes:
+/// even an active instance cannot establish what an inactive one should write.
+fn refuse_unresolved_system_b_legacy_patch(
     code: &ProgramCode,
     written: &BTreeMap<String, (String, Encoded)>,
     written_scoped: &BTreeMap<(Vec<i64>, String), (String, Encoded)>,
 ) -> Result<(), ImageError> {
     let scoped = |id: &String| written_scoped.keys().any(|(_, parameter)| parameter == id);
-    match code
-        .legacy_patch_always
+    let flagged_module = code
+        .module_legacy_patch_always
         .iter()
-        .filter(|id| code.parameters.contains_key(*id))
-        .find(|id| !written.contains_key(*id) || scoped(id))
-    {
+        .next()
+        .map(|id| id.as_deref().unwrap_or("a module parameter without Id"));
+    let flagged_root = || {
+        code.legacy_patch_always
+            .iter()
+            .filter(|id| code.parameters.contains_key(*id))
+            .find(|id| !written.contains_key(*id) || scoped(id))
+            .map(String::as_str)
+    };
+    match flagged_module.or_else(flagged_root) {
         Some(id) => Err(ImageError::Unsupported {
             what: format!(
                 "SystemB LegacyPatchAlways on {id}, inactive or in a module, \

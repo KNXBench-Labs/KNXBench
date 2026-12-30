@@ -1,7 +1,7 @@
 //! Unreadable program code never hides a mask no download loads (RESEARCH §19.22).
 //!
 //! Synthetic: the KL-006 witness program (`M-FFF6`, one device at `1.1.7`)
-//! gains a `RelativeSegment` whose `Data` decodes to fewer octets than its
+//! gains a `RelativeSegment` whose `Data` decodes to more octets than its
 //! `Size`, so its code cannot be read. With a mask that does not load through
 //! memory, coverage and download preparation must name the mask, as they do
 //! for readable code; with a memory-mapped mask the unreadable code stays the
@@ -21,7 +21,7 @@ use knx_testsupport::vendor_plugin::{
     program_xml, HARDWARE2PROGRAM_REF, HARDWARE_XML, PRODUCT_REF, PROGRAM_ID, TARGET,
 };
 
-/// Two declared octets, one present: the reader refuses the whole code.
+/// One declared octet, two present: the reader refuses the whole code.
 fn unreadable(mask: &str) -> String {
     let xml = program_xml("")
         .replace(
@@ -31,8 +31,8 @@ fn unreadable(mask: &str) -> String {
         .replace(
             "<Code>",
             &format!(
-                "<Code><RelativeSegment Id=\"{PROGRAM_ID}_RS-1\" Offset=\"0\" Size=\"2\" \
-                 LoadStateMachine=\"4\"><Data>AQ==</Data></RelativeSegment>"
+                "<Code><RelativeSegment Id=\"{PROGRAM_ID}_RS-1\" Offset=\"0\" Size=\"1\" \
+                 LoadStateMachine=\"4\"><Data>AQI=</Data></RelativeSegment>"
             ),
         );
     assert!(xml.contains(mask) && xml.contains("RelativeSegment"));
@@ -46,7 +46,7 @@ fn categories(mask: &str) -> (String, String) {
     knx_productdb::ingest_file(&products, "M-FFF6/A.xml", unreadable(mask).as_bytes()).unwrap();
     knx_productdb::ingest_file(&products, "M-FFF6/Hardware.xml", HARDWARE_XML.as_bytes()).unwrap();
     let error = load_program_code(&products, PROGRAM_ID).expect_err("the code is unreadable");
-    assert!(error.to_string().contains("decodes to 1 octets"), "{error}");
+    assert!(error.to_string().contains("decodes to 2 octets"), "{error}");
 
     let rows = coverage(&products, None, &BTreeMap::new()).unwrap();
     assert_eq!(rows.len(), 1);

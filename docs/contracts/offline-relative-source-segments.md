@@ -49,7 +49,9 @@ semantics are invented from normative table layouts.
 - `Data`/`Mask` use the same base64/whitespace/CDATA and decoded-length checks as
   absolute segments. The extraction is shared, not a parallel decoder.
   Duplicate relative `Data` or `Mask`, child markup in a blob, invalid base64
-  and inconsistent declared size refuse explicitly.
+  and a blob longer than `Size` refuse explicitly. A shorter relative blob is
+  kept as shipped (real 07B0h programs ship a prefix; the allocation fills the
+  rest). Only the System-B image pads it: Data with `00h`, Mask with `FFh`.
 - Missing data remains `None`, including a very large declared size; it does
   not allocate a zero-filled buffer. Present empty data is distinct from absence.
   Mask bytes are retained but not interpreted as a write policy.

@@ -782,7 +782,9 @@ impl<'a> Parser<'a> {
         let decoded = BASE64.decode(compact.as_bytes()).map_err(|e| {
             self.malformed(format!("{kind} {id}: {} is not base64: {e}", child.name))
         })?;
-        if decoded.len() as u64 != u64::from(size) {
+        // A relative segment may ship a prefix; the allocation fills the rest.
+        let short_ok = kind == "RelativeSegment" && decoded.len() as u64 <= u64::from(size);
+        if decoded.len() as u64 != u64::from(size) && !short_ok {
             return Err(self.malformed(format!(
                 "{kind} {id}: {} decodes to {} octets, Size is {size}",
                 child.name,

@@ -17,9 +17,9 @@ pub struct RelativeSegment {
     pub size: u32,
     /// Source load-state-machine index, not an inferred interface-object index.
     pub load_state_machine: u8,
-    /// Base64-decoded source bytes; absent data is not synthesized.
+    /// Base64-decoded source bytes, at most `size`; nothing is synthesized.
     pub data: Option<Vec<u8>>,
-    /// Base64-decoded uninterpreted mask, if present.
+    /// Base64-decoded uninterpreted mask, at most `size`, if present.
     pub mask: Option<Vec<u8>>,
     /// All other source attributes, including unknown ones, unchanged.
     pub other: BTreeMap<String, String>,

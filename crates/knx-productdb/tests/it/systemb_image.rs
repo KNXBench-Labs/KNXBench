@@ -143,6 +143,92 @@ fn visible_property_parameters_and_other_policies_refuse() {
 }
 
 #[test]
+fn an_object_past_255_is_linked_with_its_full_number() {
+    let xml = default_program().replace(r#"Number="4""#, r#"Number="300""#);
+    let (_dir, conn, mut request) = fixture(&xml);
+    for link in &mut request.links {
+        if link.object == 4 {
+            link.object = 300;
+        }
+    }
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    // Sender first per ASAP: (TSAP 1 → 2), (TSAP 2 → 300), (TSAP 1 → 300).
+    assert_eq!(
+        built.tables.association,
+        [0, 3, 0, 1, 0, 2, 0, 2, 0x01, 0x2C, 0, 1, 0x01, 0x2C]
+    );
+    // 300 descriptors after the count; object 300's is the last.
+    assert_eq!(built.tables.objects[..2], [0x01, 0x2C]);
+    assert_eq!(built.tables.objects[600..], [0x6F, 8]);
+}
+
+#[test]
+fn a_float_parameter_is_written_as_big_endian_binary32() {
+    let float = r#"<ParameterType Id="PF" Name="f"><TypeFloat Encoding="IEEE-754 Single" minInclusive="0" maxInclusive="25.5" /></ParameterType></ParameterTypes>"#;
+    let parameter = r#"<Parameter Id="F" Name="f" ParameterType="PF" Value="2.000000000000000E-001"><Memory CodeSegment="RS" Offset="8" BitOffset="0" /></Parameter></Parameters>"#;
+    let xml = default_program()
+        .replace(r#"Size="8""#, r#"Size="12""#)
+        .replacen("</ParameterTypes>", float, 1)
+        .replacen("</Parameters>", parameter, 1)
+        .replace(
+            r#"<ParameterRef Id="P_R" RefId="P" />"#,
+            r#"<ParameterRef Id="P_R" RefId="P" /><ParameterRef Id="F_R" RefId="F" />"#,
+        )
+        .replace(
+            r#"<ParameterRefRef RefId="P_R" />"#,
+            r#"<ParameterRefRef RefId="P_R" /><ParameterRefRef RefId="F_R" />"#,
+        );
+    let (_dir, conn, request) = fixture(&xml);
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    assert_eq!(
+        built.image.segment("RS").unwrap().octets[8..12],
+        [0x3E, 0x4C, 0xCC, 0xCD]
+    );
+    assert!(built
+        .image
+        .inferences
+        .iter()
+        .any(|i| i.rule == "systemb-float-as-memory"));
+}
+
+#[test]
+fn a_high_priority_object_is_written_as_normal() {
+    let xml = default_program().replace(r#"Number="4""#, r#"Number="4" Priority="High""#);
+    let (_dir, conn, request) = fixture(&xml);
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    // Object 4's config octet: priority bits 11b (low) become 01b (normal).
+    assert_eq!(built.tables.objects, [0, 4, 0, 0, 0x17, 0, 0, 0, 0x6D, 8]);
+    assert!(built
+        .image
+        .inferences
+        .iter()
+        .any(|i| i.rule == "systemb-high-is-normal"));
+}
+
+#[test]
+fn legacy_patch_always_on_an_active_parameter_writes_its_value() {
+    let flagged = default_program().replace(
+        r#"Id="P" Name="p""#,
+        r#"Id="P" Name="p" LegacyPatchAlways="true""#,
+    );
+    let (_dir, conn, mut request) = fixture(&flagged);
+    request.values.insert("P_R".into(), "200".into());
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    assert_eq!(built.image.segment("RS").unwrap().octets[5], 200);
+}
+
+#[test]
+fn legacy_patch_always_on_an_inactive_parameter_refuses() {
+    let hidden = r#"<Parameter Id="Q" Name="q" ParameterType="PT" Value="9" LegacyPatchAlways="true"><Memory CodeSegment="RS" Offset="6" BitOffset="0" /></Parameter></Parameters>"#;
+    let xml = default_program().replacen("</Parameters>", hidden, 1);
+    assert_eq!(
+        refusal(&xml),
+        "SystemB LegacyPatchAlways on Q, inactive or in a module, \
+         requires a separate source interpretation"
+    );
+}
+
+#[test]
 fn a_link_to_an_inactive_object_refuses() {
     let (_dir, conn, mut request) = fixture(&default_program());
     request.links.push(TableLink {
@@ -193,10 +279,47 @@ fn module_program(second_base: &str) -> String {
 }
 
 #[test]
+fn legacy_patch_always_on_module_parameters_refuses_with_or_without_activation() {
+    let id = format!("{ID}_MD-1_P-2");
+    let xml = module_program("20")
+        .replace(r#"Size="8" LoadStateMachine"#, r#"Size="32" LoadStateMachine"#)
+        .replace(
+            r#"Value="0" /></Parameters>"#,
+            &format!(r#"Value="0" /><Parameter Id="{id}" Name="patch" ParameterType="PT" Value="9"><Memory CodeSegment="RS" Offset="0" BitOffset="0" BaseOffset="{ID}_MD-1_A-1" /></Parameter></Parameters>"#),
+        )
+        .replace(
+            &format!(r#"RefId="{ID}_MD-1_P-1" /></ParameterRefs>"#),
+            &format!(r#"RefId="{ID}_MD-1_P-1" /><ParameterRef Id="{id}_R-1" RefId="{id}" /></ParameterRefs>"#),
+        );
+    let inactive = &xml;
+    let active = xml.replace(
+        &format!(r#"<ParameterRefRef RefId="{ID}_MD-1_P-1_R-1" />"#),
+        &format!(
+            r#"<ParameterRefRef RefId="{ID}_MD-1_P-1_R-1" /><ParameterRefRef RefId="{id}_R-1" />"#
+        ),
+    );
+    for (xml, expected) in [(inactive, 0), (&active, 9)] {
+        let (_dir, conn, request) = fixture(xml);
+        let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+        let octets = &built.image.segment("RS").unwrap().octets;
+        assert_eq!([octets[10], octets[20]], [expected; 2]);
+
+        let flagged = xml.replace(
+            r#"Name="patch""#,
+            r#"Name="patch" LegacyPatchAlways="true""#,
+        );
+        assert_eq!(
+            refusal(&flagged),
+            format!("SystemB LegacyPatchAlways on {id}, inactive or in a module, requires a separate source interpretation")
+        );
+    }
+}
+
+#[test]
 fn module_objects_are_numbered_base_plus_local() {
     let (_dir, conn, request) = fixture(&module_program("20"));
     let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
-    let numbers: Vec<u8> = built.image.objects.iter().map(|o| o.number).collect();
+    let numbers: Vec<u16> = built.image.objects.iter().map(|o| o.number).collect();
     assert_eq!(numbers, [2, 4, 11, 21]);
     let objects = &built.tables.objects;
     assert_eq!(u16::from_be_bytes([objects[0], objects[1]]), 21);
@@ -239,12 +362,30 @@ fn the_object_table_spans_inactive_static_and_module_objects() {
     let (_dir, conn, request) =
         fixture(&module_program("20").replace("</ChannelIndependentBlock>", &unused));
     let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
-    let numbers: Vec<u8> = built.image.objects.iter().map(|o| o.number).collect();
+    let numbers: Vec<u16> = built.image.objects.iter().map(|o| o.number).collect();
     assert_eq!(numbers, [2, 4, 11, 21], "M-3 is not active");
     assert_eq!(
         span(&module_program("20").replace("</ChannelIndependentBlock>", &unused)).0,
         41
     );
+}
+
+/// An inactive instance widens the table, but its object stays disabled.
+#[test]
+fn an_inactive_module_instance_sets_the_span_but_not_its_objects() {
+    // M-3 (base 40) sits in a branch P's default 7 never takes.
+    let inactive = format!(
+        r#"<choose ParamRefId="P_R"><when test="0"><Module Id="{ID}_MD-1_M-3" RefId="{ID}_MD-1"><NumericArg RefId="{ID}_MD-1_A-1" Value="40" /></Module></when></choose></ChannelIndependentBlock>"#
+    );
+    let xml = module_program("20").replace("</ChannelIndependentBlock>", &inactive);
+    let (_dir, conn, request) = fixture(&xml);
+    let built = build_system_b_image(&conn, &request, AssociationFormat::Format1).unwrap();
+    let objects = &built.tables.objects;
+    let descriptor = |asap: usize| &objects[2 * asap..2 * asap + 2];
+    assert_eq!(u16::from_be_bytes([objects[0], objects[1]]), 41);
+    assert_ne!(descriptor(21), [0, 0], "M-2 object described");
+    assert_eq!(descriptor(41), [0, 0], "M-3 object disabled");
+    assert!(!built.image.objects.iter().any(|o| o.number == 41));
 }
 
 #[test]

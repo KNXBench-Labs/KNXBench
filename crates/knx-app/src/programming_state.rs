@@ -258,19 +258,28 @@ pub fn settle_download(
             let link_baseline = match (memory.group_addresses, source) {
                 (false, _) => LinkBaselineChange::Keep,
                 (true, SourcePlan::ChangedOrUnknown) => LinkBaselineChange::Remove,
-                (true, SourcePlan::Unchanged) => LinkBaselineChange::Record(LinkBaseline {
-                    program_id: written.program_id.clone(),
-                    links: written
+                (true, SourcePlan::Unchanged) => {
+                    // The stored baseline holds one-octet numbers; a link
+                    // past 255 (System B) leaves the evidence unknown.
+                    let links: Option<Vec<BaselineLink>> = written
                         .links
                         .iter()
-                        .map(|link| BaselineLink {
-                            object: link.object,
-                            group_address: link.group_address,
-                            sending: link.sending,
+                        .map(|link| {
+                            Some(BaselineLink {
+                                object: u8::try_from(link.object).ok()?,
+                                group_address: link.group_address,
+                                sending: link.sending,
+                            })
                         })
-                        .collect(),
-                    at,
-                }),
+                        .collect();
+                    links.map_or(LinkBaselineChange::Remove, |links| {
+                        LinkBaselineChange::Record(LinkBaseline {
+                            program_id: written.program_id.clone(),
+                            links,
+                            at,
+                        })
+                    })
+                }
             };
             let parameter_baseline = match (memory.parameters, source, resolved) {
                 (false, _, _) => BaselineChange::Keep,

@@ -48,8 +48,9 @@ use crate::{GroupAddress, IndividualAddress};
 /// transmits on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TableLink {
-    /// The group object number, which is the ASAP.
-    pub object: u8,
+    /// The group object number, which is the ASAP. System B tables take
+    /// 16 bits; this module's one-octet association table refuses above 255.
+    pub object: u16,
     /// The group address.
     pub group_address: GroupAddress,
     /// Whether this is the object's sending address.
@@ -83,12 +84,12 @@ pub enum GroupTableError {
     /// address a table entry can hold.
     BroadcastAddress {
         /// The object linked to it.
-        object: u8,
+        object: u16,
     },
     /// The same object is linked to the same group address twice.
     DuplicateLink {
         /// The object.
-        object: u8,
+        object: u16,
         /// The group address.
         group_address: GroupAddress,
     },
@@ -96,7 +97,12 @@ pub enum GroupTableError {
     /// transmits on exactly one (§4.17.9.4.1's *"sending association"*).
     SeveralSendingAddresses {
         /// The object.
-        object: u8,
+        object: u16,
+    },
+    /// An object number above 255, which one association octet cannot hold.
+    ObjectNumberTooLarge {
+        /// The object.
+        object: u16,
     },
     /// More group addresses than the device has room for, or than the one
     /// Length octet can count.
@@ -137,6 +143,10 @@ impl fmt::Display for GroupTableError {
             GroupTableError::SeveralSendingAddresses { object } => {
                 write!(f, "object {object} has more than one sending group address")
             }
+            GroupTableError::ObjectNumberTooLarge { object } => write!(
+                f,
+                "object {object} does not fit the one-octet association table (max 255)"
+            ),
             GroupTableError::TooManyGroupAddresses { count, capacity } => write!(
                 f,
                 "{count} group addresses, but the group address table holds {capacity}"
@@ -216,8 +226,14 @@ pub fn build_group_tables(
     };
     let mut associations: Vec<(u8, bool, u8)> = links
         .iter()
-        .map(|link| (link.object, !link.sending, tsap(link.group_address)))
-        .collect();
+        .map(|link| {
+            u8::try_from(link.object)
+                .map(|object| (object, !link.sending, tsap(link.group_address)))
+                .map_err(|_| GroupTableError::ObjectNumberTooLarge {
+                    object: link.object,
+                })
+        })
+        .collect::<Result<_, _>>()?;
     // By object, and within an object the sending association first
     // (§4.17.9.5), then by TSAP so the order is deterministic.
     associations.sort_unstable();
@@ -255,7 +271,7 @@ mod tests {
         GroupAddress::from_raw((main << 11) | (middle << 8) | sub)
     }
 
-    fn link(object: u8, group_address: GroupAddress, sending: bool) -> TableLink {
+    fn link(object: u16, group_address: GroupAddress, sending: bool) -> TableLink {
         TableLink {
             object,
             group_address,
@@ -422,6 +438,15 @@ mod tests {
     }
 
     #[test]
+    fn an_object_past_255_is_refused_by_the_one_octet_table() {
+        let links = [link(256, ga(1, 0, 1), true)];
+        assert_eq!(
+            build_group_tables(IndividualAddress::from_raw(0x1143), &links, ROOMY).unwrap_err(),
+            GroupTableError::ObjectNumberTooLarge { object: 256 }
+        );
+    }
+
+    #[test]
     fn two_sending_addresses_on_one_object_are_refused() {
         let error = build_group_tables(
             IndividualAddress::from_raw(0x1143),
@@ -439,9 +464,7 @@ mod tests {
     /// to fit.
     #[test]
     fn the_capacity_is_enforced() {
-        let links: Vec<TableLink> = (1..=3)
-            .map(|sub| link(sub as u8, ga(1, 0, sub), true))
-            .collect();
+        let links: Vec<TableLink> = (1..=3).map(|sub| link(sub, ga(1, 0, sub), true)).collect();
         let small = TableCapacity {
             group_addresses: 2,
             associations: 255,
@@ -472,7 +495,7 @@ mod tests {
     #[test]
     fn the_count_octets_bound_the_tables_too() {
         let links: Vec<TableLink> = (0..255u16)
-            .map(|n| link((n % 200) as u8, GroupAddress::from_raw(n + 1), false))
+            .map(|n| link(n % 200, GroupAddress::from_raw(n + 1), false))
             .collect();
         assert_eq!(
             build_group_tables(IndividualAddress::from_raw(0x1143), &links, ROOMY).unwrap_err(),
@@ -482,7 +505,7 @@ mod tests {
             }
         );
         let links: Vec<TableLink> = (0..256u16)
-            .map(|n| link((n % 128) as u8, GroupAddress::from_raw(n / 2 + 1), false))
+            .map(|n| link(n % 128, GroupAddress::from_raw(n / 2 + 1), false))
             .collect();
         let huge = TableCapacity {
             group_addresses: 1000,

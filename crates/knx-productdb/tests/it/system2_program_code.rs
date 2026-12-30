@@ -122,7 +122,7 @@ fn siemens_system2_preserves_the_whole_procedure_and_stays_not_executable() {
         priority_statements: Default::default(),
         module_instances: Vec::new(),
     };
-    assert!(code.has_legacy_patch_always);
+    assert!(code.has_legacy_patch_always());
     let before = conn.total_changes();
     let error = knx_productdb::image::build_system2_image(&conn, &image_request)
         .expect_err("this real source declares an uninterpreted patch policy");

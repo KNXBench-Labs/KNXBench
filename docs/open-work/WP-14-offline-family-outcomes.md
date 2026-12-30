@@ -4,6 +4,16 @@
 
 **Evidence route (8 November 2026):** clean-room observation is admitted by the owner ([OWN-01](OWN-01-owner-decisions.md#decisions-recorded--8-november-2026), [rules](../RESEARCH.md#evidence-routes)); no observation has been made for this package yet.
 
+## Current state (26 December 2026)
+
+System B has an offline image builder (`build_system_b_image`): relative
+parameter segments, generated address, association and Format-1 object tables,
+module objects numbered `BaseNumber` + local `Number`, object numbers up to
+65535. The object table spans object 1 to the program's highest object number;
+that is inference `systemb-object-table-span`, backed by
+[two MDT devices](../research/2026-12-23-systemb-object-table-span.md), not by
+ETS or the standard. Nothing plans or downloads these images yet.
+
 ## Task
 
 Three separately claimable family packages (the exact UP258 application is

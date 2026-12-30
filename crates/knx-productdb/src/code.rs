@@ -345,9 +345,12 @@ pub struct ProgramCode {
     /// Presence of source `Static/FixupList`, even an empty declaration.
     /// Contents remain in the original XML; no fixup semantics are inferred.
     pub has_fixup_list: bool,
-    /// Presence of unqualified `LegacyPatchAlways` on a Static parameter or
-    /// Union member, regardless of activation/value. Original XML is retained.
-    pub has_legacy_patch_always: bool,
+    /// Ids of the root Static parameters and Union members that carry
+    /// `LegacyPatchAlways`, whatever its value. Original XML is retained.
+    pub legacy_patch_always: BTreeSet<String>,
+    /// Module parameters and union members that carry `LegacyPatchAlways`.
+    /// An absent Id does not erase the declaration. System B checks these separately.
+    pub module_legacy_patch_always: BTreeSet<Option<String>>,
     /// Ordered declarations in the bounded regular-write policy scope, with private raw evidence.
     pub customer_adjustable: CustomerAdjustableDeclarations,
     /// `Static/Extension/@EtsDownloadPlugin`, the GUID of the vendor
@@ -378,6 +381,11 @@ pub struct ProgramCode {
 }
 
 impl ProgramCode {
+    /// Whether any root parameter carries `LegacyPatchAlways`.
+    pub fn has_legacy_patch_always(&self) -> bool {
+        !self.legacy_patch_always.is_empty()
+    }
+
     /// The segment with this id.
     pub fn segment(&self, id: &str) -> Option<&AbsoluteSegment> {
         self.segments.iter().find(|segment| segment.id == id)
@@ -853,11 +861,14 @@ impl<'a> Parser<'a> {
                         CustomerContext::RootParameter,
                         &child_path,
                     );
-                    code.has_legacy_patch_always |= child
+                    let id = self.parameter_id(&child)?;
+                    if child
                         .attributes
                         .evidence_value("LegacyPatchAlways")
-                        .is_some();
-                    let id = self.parameter_id(&child)?;
+                        .is_some()
+                    {
+                        code.legacy_patch_always.insert(id.clone());
+                    }
                     if let Some(placement) = self.parameter_placement(&child)? {
                         code.parameters.insert(id, placement);
                     }
@@ -945,10 +956,13 @@ impl<'a> Parser<'a> {
                     union = Some(child);
                 }
                 "Parameter" => {
-                    code.has_legacy_patch_always |= child
+                    if child
                         .attributes
                         .evidence_value("LegacyPatchAlways")
-                        .is_some();
+                        .is_some()
+                    {
+                        code.legacy_patch_always.insert(self.parameter_id(&child)?);
+                    }
                     let mut child_path = path.to_vec();
                     child_path.push(Occurrence::Parameter(ordinal));
                     code.customer_adjustable.observe(

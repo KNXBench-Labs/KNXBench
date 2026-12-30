@@ -329,6 +329,13 @@ impl Parser<'_> {
                     // parameter subtree is consumed here (through its closing
                     // tag), so the trailing `skip` must not run again.
                     let id = child.attributes.get("Id").map(str::to_string);
+                    if child
+                        .attributes
+                        .evidence_value("LegacyPatchAlways")
+                        .is_some()
+                    {
+                        code.module_legacy_patch_always.insert(id.clone());
+                    }
                     if !child.empty {
                         if let Some(placement) = module_parameter_placement_of(self, &child)? {
                             if let Some(id) = id {

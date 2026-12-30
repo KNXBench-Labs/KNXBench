@@ -182,7 +182,7 @@ fn permissions(
     if excluded.is_empty() {
         return Ok(permission);
     }
-    if image.code.has_legacy_patch_always || image.code.has_download_invisible_parameters {
+    if image.code.has_legacy_patch_always() || image.code.has_download_invisible_parameters {
         return Err(unresolved());
     }
     // Resolve the complete placement inventory, not just the fields the image happened to overlay.

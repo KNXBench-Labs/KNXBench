@@ -159,6 +159,14 @@ pub const UNDECLARED_TEXT_WINDOWS_1252: &str = "undeclared-text-windows-1252";
 /// [`Inference::rule`]: `Priority="Alert"` is written as urgent, `10b`.
 pub const ALERT_IS_URGENT: &str = "alert-is-urgent";
 
+/// [`Inference::rule`]: on System B, `Priority="High"` is written as
+/// normal, `01b`, the priority KNX calls high.
+pub const SYSTEMB_HIGH_IS_NORMAL: &str = "systemb-high-is-normal";
+
+/// [`Inference::rule`]: System-B `TypeFloat` parameters use ADR-0169's
+/// memory encoding, observed for ETS on `0705h` only.
+pub const SYSTEMB_FLOAT_AS_MEMORY: &str = "systemb-float-as-memory";
+
 /// [`Inference::rule`]: an enabled `ReadOnInitFlag` has no bit on `070nh`.
 pub const READ_ON_INIT_NOT_ON_070N: &str = "read-on-init-not-on-070n";
 
@@ -394,7 +402,7 @@ pub enum ImageError {
     /// A link names a group object the chosen values do not activate.
     InactiveObject {
         /// The object number.
-        object: u8,
+        object: u16,
     },
     /// The project states a priority for an active object that is not the
     /// product's selected literal; writing the product priority would
@@ -701,7 +709,12 @@ fn build_image_parts(
     // The strict source-image entries require this unresolved declaration to
     // be closed. Easy3 keeps its existing inference policy; changing its
     // established source/execution contract is a separate compatibility task.
-    if layout != ImageLayout::Easy3 && experimental.is_none() && code.has_legacy_patch_always {
+    // System B separately checks root writes and module declarations below.
+    if layout != ImageLayout::Easy3
+        && layout.system_b().is_none()
+        && experimental.is_none()
+        && code.has_legacy_patch_always()
+    {
         return Err(ImageError::Unsupported {
             what: format!(
                 "{} LegacyPatchAlways requires a separate source interpretation",
@@ -741,7 +754,10 @@ fn build_image_parts(
         Vec::new()
     };
     let types = ParameterTypes::load(conn, program_id, &code)?;
-    let types = if layout == ImageLayout::Easy3 && experimental.is_none() {
+    // System B's parameter segment is a memory image like Easy-3's.
+    let types = if (layout == ImageLayout::Easy3 || layout.system_b().is_some())
+        && experimental.is_none()
+    {
         types.admitting_floats()
     } else {
         types
@@ -1135,6 +1151,22 @@ fn build_image_parts(
         }
         written.insert(parameter.to_string(), (parameter_ref.to_string(), value));
     }
+    if layout.system_b().is_some() {
+        refuse_unresolved_system_b_legacy_patch(&code, &written, &written_scoped)?;
+        let floats = parameter_fields
+            .iter()
+            .filter(|field| matches!(field.value, AttributedValue::Float { .. }))
+            .count();
+        if floats > 0 {
+            inferences.push(Inference {
+                rule: SYSTEMB_FLOAT_AS_MEMORY,
+                detail: format!(
+                    "{floats} TypeFloat parameter(s) written as in a memory image (ADR-0169)"
+                ),
+                reference: "docs/adr/0169-float-parameters.md",
+            });
+        }
+    }
     // Every time value written, by unit; invisible ones placed in a
     // property are added where their defaults are taken.
     let mut time_values: BTreeMap<String, usize> = BTreeMap::new();
@@ -1256,6 +1288,7 @@ fn build_image_parts(
             ref_id,
             view,
             request.flag_overrides.get(*ref_id),
+            layout.system_b().is_some(),
             &mut inferences,
         )?;
         if requested_read_on_init && layout.system_b().is_some() {
@@ -1314,7 +1347,7 @@ fn build_image_parts(
     }
 
     // 3. Group addresses.
-    let numbers: BTreeSet<u8> = objects.iter().map(|object| object.number).collect();
+    let numbers: BTreeSet<u16> = objects.iter().map(|object| object.number).collect();
     let mut table_writes = Vec::new();
     if let Some(link) = request
         .links
@@ -1442,7 +1475,7 @@ fn system_b_tables(
     format: AssociationFormat,
     span: u16,
     objects: &[ActiveObject],
-    read_on_init: &BTreeSet<u8>,
+    read_on_init: &BTreeSet<u16>,
     links: &[Link],
     capacity: TableCapacity,
 ) -> Result<SystemBTables, ImageError> {
@@ -1458,7 +1491,7 @@ fn system_b_tables(
         .iter()
         .map(|object| object.number)
         .max()
-        .map_or(span, |number| span.max(u16::from(number)));
+        .map_or(span, |number| span.max(number));
     let disabled = table::ActiveObject {
         number: 0,
         flags: ObjectFlags {
@@ -1476,7 +1509,7 @@ fn system_b_tables(
         .map(|number| {
             objects
                 .iter()
-                .find(|object| u16::from(object.number) == number)
+                .find(|object| object.number == number)
                 .map_or(table::ActiveObject { number, ..disabled }, |object| {
                     table::ActiveObject {
                         number,
@@ -1492,7 +1525,7 @@ fn system_b_tables(
     let links: Vec<groups::Link> = links
         .iter()
         .map(|link| groups::Link {
-            object: u16::from(link.object),
+            object: link.object,
             group_address: link.group_address,
             sending: link.sending,
         })
@@ -1504,6 +1537,38 @@ fn system_b_tables(
         association: tables.association_table,
         objects: objects_table,
     })
+}
+
+/// A flagged root parameter with placement must be written by the active
+/// root path. Refuse module declarations independently of recorded writes:
+/// even an active instance cannot establish what an inactive one should write.
+fn refuse_unresolved_system_b_legacy_patch(
+    code: &ProgramCode,
+    written: &BTreeMap<String, (String, Encoded)>,
+    written_scoped: &BTreeMap<(Vec<i64>, String), (String, Encoded)>,
+) -> Result<(), ImageError> {
+    let scoped = |id: &String| written_scoped.keys().any(|(_, parameter)| parameter == id);
+    let flagged_module = code
+        .module_legacy_patch_always
+        .iter()
+        .next()
+        .map(|id| id.as_deref().unwrap_or("a module parameter without Id"));
+    let flagged_root = || {
+        code.legacy_patch_always
+            .iter()
+            .filter(|id| code.parameters.contains_key(*id))
+            .find(|id| !written.contains_key(*id) || scoped(id))
+            .map(String::as_str)
+    };
+    match flagged_module.or_else(flagged_root) {
+        Some(id) => Err(ImageError::Unsupported {
+            what: format!(
+                "SystemB LegacyPatchAlways on {id}, inactive or in a module, \
+                 requires a separate source interpretation"
+            ),
+        }),
+        None => Ok(()),
+    }
 }
 
 /// ADR-0171: the invisible parameters an active `Assign` sets, with the value
@@ -2293,6 +2358,7 @@ fn active_object(
     ref_id: &str,
     view: &crate::query::ComObjectView,
     overrides: Option<&FlagOverrides>,
+    system_b: bool,
     inferences: &mut Vec<Inference>,
 ) -> Result<(ActiveObject, bool), ImageError> {
     let unsupported = |why: String| ImageError::Unsupported {
@@ -2320,6 +2386,16 @@ fn active_object(
                 reference: "RESEARCH §19.18",
             });
             TransmissionPriority::Urgent
+        }
+        // `070nh` base images contradict any reading of `High` (§19.18);
+        // System B has no base image, the table is generated.
+        Some("High") if system_b => {
+            inferences.push(Inference {
+                rule: SYSTEMB_HIGH_IS_NORMAL,
+                detail: format!("{ref_id}: Priority High is written as normal (01b)"),
+                reference: "docs/research/2026-12-22-systemb-high-priority.md",
+            });
+            TransmissionPriority::Normal
         }
         Some(other) => return Err(unsupported(format!("Priority {other:?}"))),
     };
@@ -3187,7 +3263,7 @@ mod tests {
             let code = crate::code::load_program_code(&conn, &req.program_id)
                 .unwrap()
                 .unwrap();
-            assert!(code.has_legacy_patch_always);
+            assert!(code.has_legacy_patch_always());
             let image = build_download_image(&conn, &req)
                 .expect("strict System1/System2 work must not redefine the existing Easy3 policy");
             assert_eq!(image.segments, original.segments);
@@ -3199,7 +3275,7 @@ mod tests {
         IndividualAddress::new(1, 1, 67).expect("valid")
     }
 
-    fn link(object: u8, raw: u16, sending: bool) -> Link {
+    fn link(object: u16, raw: u16, sending: bool) -> Link {
         Link {
             object,
             group_address: GroupAddress::from_raw(raw),
@@ -3486,7 +3562,7 @@ mod tests {
             r#"<ComObjectRefRef RefId="O-1_R-2" /><ComObjectRefRef RefId="O-0_R-1" /></when>"#,
         );
         let image = build(&xml, &[], vec![]).expect("builds");
-        let numbers: Vec<u8> = image.objects.iter().map(|object| object.number).collect();
+        let numbers: Vec<u16> = image.objects.iter().map(|object| object.number).collect();
         assert_eq!(numbers, vec![0, 1]);
     }
 

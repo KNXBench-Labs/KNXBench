@@ -243,7 +243,7 @@ fn image_request(values: &[(&str, &str)], links: Vec<Link>) -> ImageRequest {
     }
 }
 
-fn link(object: u8, raw: u16, sending: bool) -> Link {
+fn link(object: u16, raw: u16, sending: bool) -> Link {
     Link {
         object,
         group_address: GroupAddress::from_raw(raw),
@@ -317,7 +317,7 @@ fn option_c_toggles_2_0_53_from_button_1_and_changes_only_what_it_must() {
     );
     let image = build_download_image(&conn, &request).expect("builds");
 
-    let numbers: Vec<u8> = image.objects.iter().map(|object| object.number).collect();
+    let numbers: Vec<u16> = image.objects.iter().map(|object| object.number).collect();
     assert_eq!(numbers, vec![0, 1], "Switch and Value for toggle");
 
     let parameters = &image

@@ -170,8 +170,9 @@ impl ObjectFlags {
 /// One object the application uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ActiveObject {
-    /// The group object number, the descriptor's index.
-    pub number: u8,
+    /// The group object number, the descriptor's index. System B numbers
+    /// reach past 255; this module's tables refuse them as out of table.
+    pub number: u16,
     /// Its flags.
     pub flags: ObjectFlags,
     /// Its value type.
@@ -196,14 +197,14 @@ pub enum GroupObjectTableError {
     /// An active object has no descriptor in the table.
     ObjectOutOfTable {
         /// The object.
-        number: u8,
+        number: u16,
         /// The table's Current Size.
         size: u8,
     },
     /// The same object is listed twice.
     DuplicateObject {
         /// The object.
-        number: u8,
+        number: u16,
     },
 }
 
@@ -254,7 +255,7 @@ pub fn write_group_object_table(
     }
     let mut seen = BTreeSet::new();
     for object in active {
-        if object.number >= size {
+        if object.number >= u16::from(size) {
             return Err(GroupObjectTableError::ObjectOutOfTable {
                 number: object.number,
                 size,
@@ -349,7 +350,7 @@ mod tests {
         }
     }
 
-    fn object(number: u8, flags: ObjectFlags) -> ActiveObject {
+    fn object(number: u16, flags: ObjectFlags) -> ActiveObject {
         ActiveObject {
             number,
             flags,

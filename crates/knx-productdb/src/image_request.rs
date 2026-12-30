@@ -92,8 +92,6 @@ pub enum ProjectRequestError {
         number: u16,
         com_objects: Vec<u32>,
     },
-    /// An object number the one-octet group object table cannot hold.
-    ObjectNumberTooLarge { device: DeviceId, number: u16 },
     /// More than one sending link on one object.
     SeveralSendingLinks {
         device: DeviceId,
@@ -181,11 +179,6 @@ impl fmt::Display for ProjectRequestError {
                 device.0,
                 com_objects.len(),
                 com_objects
-            ),
-            Self::ObjectNumberTooLarge { device, number } => write!(
-                f,
-                "device {}: object number {number} does not fit the group object table (max 255)",
-                device.0
             ),
             Self::SeveralSendingLinks {
                 device,
@@ -721,8 +714,6 @@ pub fn links(project: &Project, device: DeviceId) -> Result<Vec<Link>, ProjectRe
                 com_objects: holders.iter().copied().collect(),
             });
         }
-        let object_octet = u8::try_from(number)
-            .map_err(|_| ProjectRequestError::ObjectNumberTooLarge { device, number })?;
         // One association per group address: a device indicates every
         // association whose address matches, the sending one included
         // (Resources §4.17.3.3.2 / §4.17.9.4.2), so a send and a receive link
@@ -749,7 +740,7 @@ pub fn links(project: &Project, device: DeviceId) -> Result<Vec<Link>, ProjectRe
             associations
                 .into_iter()
                 .map(|(group_address, sending)| Link {
-                    object: object_octet,
+                    object: number,
                     group_address,
                     sending,
                 }),
@@ -1081,19 +1072,13 @@ mod tests {
         );
     }
 
+    /// System B tables take 16-bit numbers; one-octet formats refuse later.
     #[test]
-    fn an_object_number_above_one_octet_is_refused_only_when_linked() {
+    fn an_object_number_above_one_octet_is_kept() {
         let mut p = project();
-        object(&mut p, 10, 256, vec![]);
-        assert!(map(&p).is_ok());
         object(&mut p, 11, 300, vec![receive(1)]);
-        assert_eq!(
-            map(&p),
-            Err(ProjectRequestError::ObjectNumberTooLarge {
-                device: DeviceId(1),
-                number: 300,
-            })
-        );
+        let links = map(&p).unwrap().links;
+        assert_eq!(links.iter().map(|l| l.object).collect::<Vec<_>>(), [300]);
     }
 
     #[test]
@@ -1380,7 +1365,7 @@ mod tests {
         });
         object(&mut p, 12, 1, vec![receive(2)]);
         object(&mut p, 10, 0, vec![receive(2), send(1)]);
-        let objects: Vec<(u8, bool, u16)> = map(&p)
+        let objects: Vec<(u16, bool, u16)> = map(&p)
             .unwrap()
             .links
             .iter()

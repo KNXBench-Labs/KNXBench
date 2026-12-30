@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "repository": "KNXBench-Labs/KNXBench",
-  "generated_at": "2026-12-24T15:07:10Z",
+  "generated_at": "2026-12-30T05:56:56Z",
   "policy": {
     "excluded_logins": [
       "KNXBench-Labs",
@@ -420,16 +420,16 @@
       "replies": 1,
       "resolutions": 0,
       "pull_requests": 3,
-      "pull_requests_open": 1,
+      "pull_requests_open": 0,
       "pull_requests_closed": 0,
-      "pull_requests_merged": 2,
+      "pull_requests_merged": 3,
       "xp_breakdown": {
         "issues": 10,
         "replies": 1,
         "resolutions": 0,
-        "pull_requests": 55
+        "pull_requests": 75
       },
-      "xp": 66,
+      "xp": 86,
       "rank": {
         "minimum_xp": 50,
         "title": "Topology Trouble Detective"

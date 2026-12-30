@@ -353,10 +353,10 @@ bus probe is shipped — this one is certified for Markdown only.
 | Place | Bug hunter | Rank & title | Medal | XP | Issues | Replies | Resolved | PRs | Open PRs | Merged PRs | Closed unmerged | XP sources |
 | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | 1 | [@thengsty](https://github.com/thengsty) | Application Apocalypse Survivor | 🏅 Golden Bus Probe<br>🏅 Double-Decade Fault Finder<br>🏅 Topology Treasure Hunter<br>🏅 Four-Line Fault Patrol<br>🏅 Loose End Lasso<br>🏅 Regression Repair Ribbon<br>🏅 Acknowledgement Ace<br>🏅 Closed-Loop Champion<br>🏅 Quarter-Century Quencher<br>🏅 Topology Peacekeeper<br>🏅 Phantom Fault Buster<br>🏅 Bus Serenity Badge<br>🏅 Patch Pilot<br>🏅 Green Merge Ribbon | **688** | 43 | 48 | 40 | 1 | 0 | 1 | 0 | 215 issue + 48 reply + 400 completion + 25 PR |
-| 2 | [@Cameloah](https://github.com/Cameloah) | Topology Trouble Detective | 🏅 Patch Pilot<br>🏅 Green Merge Ribbon | **91** | 2 | 1 | 0 | 4 | 1 | 3 | 0 | 10 issue + 1 reply + 0 completion + 80 PR |
+| 2 | [@Cameloah](https://github.com/Cameloah) | Commissioning Chaos Tamer | 🏅 Patch Pilot<br>🏅 Green Merge Ribbon | **111** | 2 | 1 | 0 | 4 | 0 | 4 | 0 | 10 issue + 1 reply + 0 completion + 100 PR |
 | 3 | [@hagbardZ](https://github.com/hagbardZ) | Bus Bug Scout | — | **18** | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 5 issue + 3 reply + 10 completion + 0 PR |
 
-*Snapshot: 2026-12-30T09:51:27Z. Maintainers and the scoreboard bot sit this one out.*
+*Snapshot: 2026-12-30T22:13:58Z. Maintainers and the scoreboard bot sit this one out.*
 <!-- HALL-OF-FAME:END -->
 
 [All ranks, scoring rules and the full honour roll](docs/community/HALL_OF_FAME.md).

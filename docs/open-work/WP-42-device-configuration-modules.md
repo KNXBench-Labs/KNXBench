@@ -60,6 +60,23 @@ stored KNXBench exports are offline only. D0 evidence covers the silent minimum,
 not the paired application. WP-42.5 remains WAITING, the KNXBench consumer track
 stays PAUSED, and hardware actions still need separate explicit owner Go.
 
+### D0 firmware milestones
+
+Firmware-side implementation lives in the private OpenFirmware repository; this
+list tracks only the KNXBench-visible milestones and their acceptance evidence:
+
+- **WP-42.SS-D0-1** — D0 gap audit and contract closure: every difference
+  between the silent D0 minimum and a paired application is either implemented
+  or explicitly out of scope, with the contract updated. Evidence: updated
+  `BUS-COUPLER-CONTRACT.md` plus the firmware-side offline checks.
+- **WP-42.SS-D0-2** — paired offline acceptance (step 2 above): real D0 and D1
+  applications together against a simulated BCU, with the traced command and
+  feedback path recorded. No real device mapping is inferred.
+- **WP-42.SS-D0-3** — shared object model (step 3 above) reflected in KNXBench
+  validation and export; WP-42.5 used only after its own package closes.
+- **WP-42.SS-D0-4** — recovery qualification gate (step 5 above) remains a
+  separate owner decision; no hardware action follows from the offline steps.
+
 ## Requested outcome
 
 Edit, validate and export a device's own configuration (for the first device:

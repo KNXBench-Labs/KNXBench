@@ -31,20 +31,26 @@ Owner priority accepted 2027-01-01, within SmartSensor only: one project with
 separate D0 (bus coupler) and D1 (operating unit) applications, keeping both
 original loaders and the mask BCU. Close D0 gaps before isolated D1 comfort work.
 
-1. Audit the D0 gaps and define the shared contract: object ownership, group
-   address (GA) mapping, datapoint type (DPT), direction and feedback. D1 owns
-   user interaction and feedback rendering; D0 owns bus-side mapping and
-   transport. Do not equate transport acknowledgement with application feedback.
-   [WP-42.5](../packages/WP42-5-open-object-directory.md#smartsensor-fit) is a
+1. Audit the D0 gaps against its contract and the D1 integration boundary.
+   Prepare only the minimal fixture bindings needed for paired offline
+   acceptance; this does not define the shared object model.
+2. Next observable acceptance: run the real D0 and D1 applications together
+   offline with a simulated BCU. Trace a typed D1 command through D0 to the
+   simulated BCU, then an independent incoming value back to D1's feedback
+   display; transport acknowledgement alone must not update it. Use fixture
+   bindings only; do not infer real device mappings from the result.
+3. Only after paired acceptance, define the shared object model as a distinct
+   milestone. D1 owns user interaction and feedback rendering; D0 owns bus-side
+   mapping and transport. Define object ownership and how object identity, group
+   address (GA), datapoint type (DPT), direction and feedback are represented and
+   validated. Keep transport acknowledgements distinct from application feedback
+   and leave unproven bindings unresolved.
+   [WP-42.5](../packages/WP42-5-open-object-directory.md#smartsensor-fit) is only a
    candidate for object metadata and binding validation, not a settled paired
    contract or a source of group addresses.
-2. Next observable acceptance: run the real D0 and D1 applications together
-   offline with a simulated BCU. Trace a typed D1 command to the simulated BCU,
-   then an independent incoming value back to D1's feedback display; transport
-   acknowledgement alone must not update it. Use fixture bindings only.
-3. Then validate and export the paired configuration in KNXBench and exercise
+4. Then validate and export the paired configuration in KNXBench and exercise
    a stored export end to end through that same offline path.
-4. Separately qualify original-pair recovery before hardware qualification.
+5. Separately qualify original-pair recovery before hardware qualification.
    Device identification, compare, download, verify and recovery workflows are
    future work, not capabilities delivered here.
 

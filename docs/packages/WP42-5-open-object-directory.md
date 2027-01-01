@@ -16,8 +16,9 @@ backward compatible with explicit object numbers.
 
 ### SmartSensor fit
 
-The [joint SmartSensor gap audit](../open-work/WP-42-device-configuration-modules.md#joint-smartsensor-delivery)
-will assess whether the directory fits the paired object and binding contract.
+The [joint SmartSensor shared object model milestone](../open-work/WP-42-device-configuration-modules.md#joint-smartsensor-delivery),
+after paired offline acceptance, will assess whether the directory fits the
+paired object and binding contract.
 It is a candidate for object metadata, not a decision about GA mapping or
 feedback ownership. The differential evidence covers raw object numbers only;
 it does not establish key resolution or pairing. WP-42.5 remains WAITING.

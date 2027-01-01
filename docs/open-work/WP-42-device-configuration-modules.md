@@ -25,6 +25,41 @@ The offline, project-read-only stored-document export (`knx devconf export-store
 PR #137 `1243d13ca`) is delivered as well; the physical download path stays a separate,
 unqualified follow-up.
 
+## Joint SmartSensor delivery
+
+Owner priority accepted 2027-01-01, within SmartSensor only: one project with
+separate D0 (bus coupler) and D1 (operating unit) applications, keeping both
+original loaders and the mask BCU. Close D0 gaps before isolated D1 comfort work.
+
+1. Audit the D0 gaps against its contract and the D1 integration boundary.
+   Prepare only the minimal fixture bindings needed for paired offline
+   acceptance; this does not define the shared object model.
+2. Next observable acceptance: run the real D0 and D1 applications together
+   offline with a simulated BCU. Trace a typed D1 command through D0 to the
+   simulated BCU, then an independent incoming value back to D1's feedback
+   display; transport acknowledgement alone must not update it. Use fixture
+   bindings only; do not infer real device mappings from the result.
+3. Only after paired acceptance, define the shared object model as a distinct
+   milestone. D1 owns user interaction and feedback rendering; D0 owns bus-side
+   mapping and transport. Define object ownership and how object identity, group
+   address (GA), datapoint type (DPT), direction and feedback are represented and
+   validated. Keep transport acknowledgements distinct from application feedback
+   and leave unproven bindings unresolved.
+   [WP-42.5](../packages/WP42-5-open-object-directory.md#smartsensor-fit) is only a
+   candidate for object metadata and binding validation, not a settled paired
+   contract or a source of group addresses.
+4. Then validate and export the paired configuration in KNXBench and exercise
+   a stored export end to end through that same offline path.
+5. Separately qualify original-pair recovery before hardware qualification.
+   Device identification, compare, download, verify and recovery workflows are
+   future work, not capabilities delivered here.
+
+Evidence is not interchangeable: the November 2026 D1 UI success is historical,
+not a current device claim. D1 controls and the firmware-side end-to-end test of
+stored KNXBench exports are offline only. D0 evidence covers the silent minimum,
+not the paired application. WP-42.5 remains WAITING, the KNXBench consumer track
+stays PAUSED, and hardware actions still need separate explicit owner Go.
+
 ## Requested outcome
 
 Edit, validate and export a device's own configuration (for the first device:

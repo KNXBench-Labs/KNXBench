@@ -91,6 +91,9 @@ needs its own primary source or authorised observation.
 - [WP-42](open-work/WP-42-device-configuration-modules.md) — pixel-accurate
   device preview (owner Q15). Downloading a configuration to a device needs
   its own qualification and authorisation and is not planned.
+  The [joint SmartSensor sequence](open-work/WP-42-device-configuration-modules.md#joint-smartsensor-delivery)
+  puts D0 gaps and paired offline firmware ahead of isolated D1 comfort features
+  within SmartSensor. It does not reorder the KNXBench roadmap.
 - [OWN-01](open-work/OWN-01-owner-decisions.md) — the SmartSensor bootloader
   follow-up is still open.
 

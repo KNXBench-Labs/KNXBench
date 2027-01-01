@@ -14,6 +14,14 @@ Define and implement an open, versioned `object-directory` package kind and
 the binding reference by symbolic key, with size/direction/DPT validation,
 backward compatible with explicit object numbers.
 
+### SmartSensor fit
+
+The [joint SmartSensor gap audit](../open-work/WP-42-device-configuration-modules.md#joint-smartsensor-delivery)
+will assess whether the directory fits the paired object and binding contract.
+It is a candidate for object metadata, not a decision about GA mapping or
+feedback ownership. The differential evidence covers raw object numbers only;
+it does not establish key resolution or pairing. WP-42.5 remains WAITING.
+
 ## Non-goals
 
 - Downloading a profile to a device, any bus, USB, flash or hardware work.
